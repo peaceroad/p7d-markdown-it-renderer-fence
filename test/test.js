@@ -1510,6 +1510,34 @@ const runApiShikiProviderMissingHighlighterTest = () => {
   }
 }
 
+const runApiFallbackOnProviderErrorExcludedTest = () => {
+  console.log('===========================================================')
+  console.log('api-fallback-on-provider-error-excluded')
+  try {
+    const mdApiFallbackExcluded = mdit({ html: true, langPrefix: 'language-' }).use(mditRendererFence, {
+      highlightRenderer: 'api',
+      customHighlight: {
+        provider: 'custom',
+        getRanges: () => {
+          throw new Error('provider failed')
+        },
+        fallback: 'markup',
+        fallbackOn: ['api-unsupported'],
+      },
+    }).use(mditAttrs)
+    assert.throws(
+      () => mdApiFallbackExcluded.render('```js\nconst x = 1\n```\n', {}),
+      /provider failed/,
+    )
+    console.log('Test: api-fallback-on-provider-error-excluded >>>')
+    return true
+  } catch (e) {
+    console.log('incorrect:')
+    console.log(e)
+    return false
+  }
+}
+
 const runApiShikiProviderExplanationTest = () => {
   console.log('===========================================================')
   console.log('api-shiki-provider-explanation')
@@ -2307,6 +2335,48 @@ try {
   console.log(md.render(mixedNewlineMarkdown))
 }
 
+console.log('===========================================================')
+console.log('canonical-data-pre-emphasis-inline')
+const canonicalDataPreEmphasisMarkdown = '```txt {data-pre-emphasis="2"}\na\nb\nc\n```\n'
+const canonicalDataPreEmphasisExpected = '<pre><code class="language-txt" data-pre-emphasis="2">a\n<span class="pre-lines-emphasis">b\n</span>c\n</code></pre>\n'
+try {
+  assert.strictEqual(md.render(canonicalDataPreEmphasisMarkdown), canonicalDataPreEmphasisExpected)
+  console.log('Test: canonical-data-pre-emphasis-inline >>>')
+} catch (e) {
+  pass = false
+  console.log('incorrect:')
+  console.log(md.render(canonicalDataPreEmphasisMarkdown))
+}
+
+console.log('===========================================================')
+console.log('invalid-decimal-emphasis-inline')
+const invalidDecimalEmphasisMarkdown = '```txt {em-lines="2.5"}\na\nb\nc\n```\n'
+const invalidDecimalEmphasisExpected = '<pre><code class="language-txt" data-pre-emphasis="2.5">a\nb\nc\n</code></pre>\n'
+try {
+  assert.strictEqual(md.render(invalidDecimalEmphasisMarkdown), invalidDecimalEmphasisExpected)
+  console.log('Test: invalid-decimal-emphasis-inline >>>')
+} catch (e) {
+  pass = false
+  console.log('incorrect:')
+  console.log(md.render(invalidDecimalEmphasisMarkdown))
+}
+
+console.log('===========================================================')
+console.log('samp-lang-option-inline')
+const mdNoExtraSampLang = mdit({ html: true, langPrefix: 'language-' }).use(mditRendererFence, { sampLang: '' }).use(mditAttrs)
+const mdSpecialSampLang = mdit({ html: true, langPrefix: 'language-' }).use(mditRendererFence, { sampLang: 'c++' }).use(mditAttrs)
+try {
+  assert.strictEqual(mdNoExtraSampLang.render('```\na\n```\n'), '<pre><code>a\n</code></pre>\n')
+  assert.strictEqual(mdNoExtraSampLang.render('```shell\na\n```\n'), '<pre><code class="language-shell">a\n</code></pre>\n')
+  assert.strictEqual(mdNoExtraSampLang.render('```samp\na\n```\n'), '<pre><samp>a\n</samp></pre>\n')
+  assert.strictEqual(mdSpecialSampLang.render('```c++\na\n```\n'), '<pre><samp class="language-c++">a\n</samp></pre>\n')
+  console.log('Test: samp-lang-option-inline >>>')
+} catch (e) {
+  pass = false
+  console.log('incorrect:')
+  console.log(e)
+}
+
 pass = runApiFixture({
   label: 'api-env-basic',
   mdInstance: mdApiCustom,
@@ -2354,6 +2424,7 @@ pass = runApiRendererAliasTest() && pass
 pass = runApiShikiProviderNoStylesTest() && pass
 pass = runApiShikiProviderMultiThemeTest() && pass
 pass = runApiShikiProviderMissingHighlighterTest() && pass
+pass = runApiFallbackOnProviderErrorExcludedTest() && pass
 pass = runApiShikiProviderExplanationTest() && pass
 pass = runApiShikiProviderHighlighterExplanationTest() && pass
 pass = runApiShikiProviderKeywordTest() && pass

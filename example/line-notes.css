@@ -10,6 +10,10 @@
   --line-note-line-height: inherit;
   --line-note-padding-block: 0.05rem;
   --line-note-padding-inline: 0.4rem;
+  --line-note-anchor-font-size: 0.92em;
+  --line-note-anchor-line-height: 1.15;
+  --line-note-anchor-padding-block: 0;
+  --line-note-anchor-padding-inline: 0.35rem;
   --line-note-radius: 0.25rem;
   --line-note-label-color: var(--line-note-color);
   --line-note-anchor-padding-block-end: 1.25em;
@@ -74,10 +78,12 @@
     inset-block-start: anchor(top);
     inset-inline-start: calc(anchor(right) + var(--line-note-inline-gap));
     inline-size: clamp(0px, calc(100% - anchor(right) - var(--line-note-inline-gap)), var(--line-note-width));
-    padding: var(--line-note-padding-block) var(--line-note-padding-inline);
+    padding: var(--line-note-anchor-padding-block) var(--line-note-anchor-padding-inline);
     border: 1px solid var(--line-note-border-color);
     border-radius: var(--line-note-radius);
     background: var(--line-note-background);
+    font-size: var(--line-note-anchor-font-size);
+    line-height: var(--line-note-anchor-line-height);
   }
 
   .pre-wrapper-line-notes[data-pre-line-notes-layout="anchor"] .pre-line-note::before {

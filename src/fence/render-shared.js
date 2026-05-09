@@ -103,7 +103,13 @@ const createCommonFenceOptionDefaults = (md) => {
 }
 
 const finalizeCommonFenceOption = (opt) => {
-  opt._sampReg = new RegExp('^(?:samp|' + opt.sampLang.split(',').join('|') + ')$')
+  const sampLangs = ['samp']
+  const extraSampLangs = String(opt.sampLang ?? '').split(',')
+  for (let i = 0; i < extraSampLangs.length; i++) {
+    const lang = extraSampLangs[i].trim()
+    if (lang) sampLangs.push(lang)
+  }
+  opt._sampLangSet = new Set(sampLangs)
   opt._attrOrderIndex = createAttrOrderIndexGetter(opt.attrsOrder || [])
   opt._attrOrderRankCache = new Map()
   return opt
@@ -179,14 +185,8 @@ const parseLineRangeList = (attrVal, parseValue) => {
   return result
 }
 
-const parsePositiveLineNumber = (val) => {
-  const num = Number(val)
-  if (!Number.isFinite(num) || num <= 0) return null
-  return num
-}
-
 const getEmphasizeLines = (attrVal) => {
-  return parseLineRangeList(attrVal, parsePositiveLineNumber)
+  return parseLineRangeList(attrVal, parsePositiveLineIndex)
 }
 
 const getLineNumberSkipRanges = (attrVal) => {
@@ -592,6 +592,7 @@ const prepareFenceRenderContext = (tokens, idx, opt) => {
           }
           break
         case 'data-pre-emphasis':
+          if (opt.setEmphasizeLines) emphasizeLines = getEmphasizeLines(val)
           dataPreEmphasisIndex = newAttrs.length
           newAttrs.push(attr)
           break

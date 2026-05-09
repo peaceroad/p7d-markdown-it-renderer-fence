@@ -40,7 +40,7 @@ const renderFenceMarkup = (context, md, opt, slf) => {
   const lineNotes = context.lineNotes
   const lineNoteIdPrefix = context.lineNoteIdPrefix
 
-  const isSamp = opt._sampReg.test(lang)
+  const isSamp = opt._sampLangSet.has(lang)
   const sourceContent = token.content
   let content = sourceContent
   let commentLines

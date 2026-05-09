@@ -50,7 +50,7 @@ const buildApiPreAttrs = (preWrapValue, wrapEnabled, opt) => {
 }
 
 const renderFenceApiOrPlain = (token, lang, md, opt, slf, env, startNumber, emphasizeLines, lineNumberSkipValue, lineNumberSetValue, wrapEnabled, preWrapValue, commentMarkValue, lineNotes, lineNoteIdPrefix, includePayload, timings) => {
-  const isSamp = opt._sampReg.test(lang)
+  const isSamp = opt._sampLangSet.has(lang)
   const tag = isSamp ? 'samp' : 'code'
   let content = md.utils.escapeHtml(token.content)
   const lineStrategy = opt.customHighlight.lineFeatureStrategy
@@ -135,7 +135,8 @@ const getFenceHtml = (context, md, opt, slf, env) => {
     emitFenceDecision(opt, apiDecisionBase)
     return html
   } catch (err) {
-    if (opt.customHighlight.fallback === 'plain' && shouldApplyApiFallbackForReason(opt.customHighlight, 'provider-error')) {
+    if (!shouldApplyApiFallbackForReason(opt.customHighlight, 'provider-error')) throw err
+    if (opt.customHighlight.fallback === 'plain') {
       const fallbackDecision = {
         renderer: 'api',
         includePayload: false,
