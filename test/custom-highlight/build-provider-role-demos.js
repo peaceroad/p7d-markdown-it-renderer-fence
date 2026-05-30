@@ -11,7 +11,7 @@ const __dirname = path.dirname(new URL(import.meta.url).pathname)
 const isWindows = process.platform === 'win32'
 const baseDir = isWindows ? __dirname.replace(/^\/+/, '').replace(/\//g, '\\') : __dirname
 
-const fixtures = JSON.parse(fs.readFileSync(path.join(baseDir, 'provider-keyword-fixtures.json'), 'utf-8'))
+const fixtures = JSON.parse(fs.readFileSync(path.join(baseDir, 'provider-role-fixtures.json'), 'utf-8'))
 const langs = Array.from(new Set(fixtures.map((f) => String(f.lang || '').trim()).filter(Boolean)))
 
 const shikiHighlighter = await createHighlighter({
@@ -27,7 +27,7 @@ const markdown = fixtures.map((fixture) => {
   return `## ${id}\n\`\`\`${lang}\n${body}\`\`\``
 }).join('\n\n') + '\n'
 
-const createMdShikiKeyword = () => mdit({ html: true, langPrefix: 'language-' })
+const createMdShikiRole = () => mdit({ html: true, langPrefix: 'language-' })
   .use(mditAttrs)
   .use(mditRendererFence, {
     highlightRenderer: 'api',
@@ -36,7 +36,7 @@ const createMdShikiKeyword = () => mdit({ html: true, langPrefix: 'language-' })
       highlighter: shikiHighlighter,
       theme: 'github-light',
       includeScopeStyles: false,
-      shikiScopeMode: 'keyword',
+      shikiScopeMode: 'role',
     },
   })
 
@@ -61,21 +61,34 @@ const commonCss = `
     pre { padding: 12px; border-radius: 8px; background: #f6f8fa; overflow: auto; margin: 0 0 12px; }
 `
 
-const shikiBucketCss = `
-    ::highlight(hl-shiki-keyword) { color: #D73A49; }
-    ::highlight(hl-shiki-number) { color: #005CC5; }
-    ::highlight(hl-shiki-string) { color: #032F62; }
-    ::highlight(hl-shiki-variable) { color: #24292E; }
-    ::highlight(hl-shiki-variable-parameter) { color: #E36209; }
-    ::highlight(hl-shiki-title-function) { color: #6F42C1; }
-    ::highlight(hl-shiki-title-class) { color: #6F42C1; }
-    ::highlight(hl-shiki-literal) { color: #005CC5; }
-    ::highlight(hl-shiki-comment) { color: #6A737D; }
-    ::highlight(hl-shiki-punctuation) { color: #24292E; }
-    ::highlight(hl-shiki-meta) { color: #24292E; }
-    ::highlight(hl-shiki-type) { color: #005CC5; }
-    ::highlight(hl-shiki-tag) { color: #22863A; }
-    ::highlight(hl-shiki-attribute) { color: #6F42C1; }
+const shikiRoleCss = `
+    ::highlight(hl-shiki-role-keyword) { color: #D73A49; }
+    ::highlight(hl-shiki-role-number) { color: #005CC5; }
+    ::highlight(hl-shiki-role-string) { color: #032F62; }
+    ::highlight(hl-shiki-role-string-unquoted) { color: #032F62; }
+    ::highlight(hl-shiki-role-literal) { color: #005CC5; }
+    ::highlight(hl-shiki-role-comment) { color: #6A737D; }
+    ::highlight(hl-shiki-role-meta-shebang) { color: #6A737D; }
+    ::highlight(hl-shiki-role-punctuation) { color: #24292E; }
+    ::highlight(hl-shiki-role-meta) { color: #24292E; }
+    ::highlight(hl-shiki-role-text) { color: #24292E; }
+    ::highlight(hl-shiki-role-type) { color: #005CC5; }
+    ::highlight(hl-shiki-role-type-name) { color: #005CC5; }
+    ::highlight(hl-shiki-role-type-primitive) { color: #005CC5; }
+    ::highlight(hl-shiki-role-title-function) { color: #6F42C1; }
+    ::highlight(hl-shiki-role-title-function-builtin) { color: #6F42C1; }
+    ::highlight(hl-shiki-role-title-class) { color: #6F42C1; }
+    ::highlight(hl-shiki-role-variable) { color: #24292E; }
+    ::highlight(hl-shiki-role-variable-plain) { color: #24292E; }
+    ::highlight(hl-shiki-role-variable-member) { color: #24292E; }
+    ::highlight(hl-shiki-role-variable-property) { color: #24292E; }
+    ::highlight(hl-shiki-role-variable-const) { color: #005CC5; }
+    ::highlight(hl-shiki-role-variable-this) { color: #005CC5; }
+    ::highlight(hl-shiki-role-variable-parameter) { color: #E36209; }
+    ::highlight(hl-shiki-role-namespace) { color: #005CC5; }
+    ::highlight(hl-shiki-role-tag) { color: #22863A; }
+    ::highlight(hl-shiki-role-tag-delimiter) { color: #24292E; }
+    ::highlight(hl-shiki-role-attribute) { color: #6F42C1; }
 `
 
 const hljsBucketCss = `
@@ -123,11 +136,11 @@ ${css}
 `
 }
 
-const shikiHtml = renderDemo('Custom Highlight API Demo (Shiki Keyword Coverage)', shikiBucketCss, createMdShikiKeyword())
+const shikiHtml = renderDemo('Custom Highlight API Demo (Shiki Role Coverage)', shikiRoleCss, createMdShikiRole())
 const hljsHtml = renderDemo('Custom Highlight API Demo (highlight.js Coverage)', hljsBucketCss, createMdHljs())
 
-fs.writeFileSync(path.join(baseDir, 'demo-api-shiki-keyword-major.html'), shikiHtml)
+fs.writeFileSync(path.join(baseDir, 'demo-api-shiki-role-major.html'), shikiHtml)
 fs.writeFileSync(path.join(baseDir, 'demo-api-hljs-major.html'), hljsHtml)
 
-console.log('Generated demo-api-shiki-keyword-major.html')
+console.log('Generated demo-api-shiki-role-major.html')
 console.log('Generated demo-api-hljs-major.html')

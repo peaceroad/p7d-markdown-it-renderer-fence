@@ -13,106 +13,57 @@ if (!payloadMatch) {
 }
 const payloadMap = JSON.parse(payloadMatch[1])
 
+const cssRules = Array.from(html.matchAll(/([^{}]+)\{([^{}]*)\}/g), (m) => ({
+  selector: String(m[1] || ''),
+  body: String(m[2] || ''),
+}))
+
+const extractCssColor = (body) => {
+  const colorMatch = /(?:^|;)\s*color\s*:\s*([^;]+)/i.exec(body)
+  return colorMatch ? String(colorMatch[1] || '').trim().toUpperCase() : ''
+}
+
 const cssHighlightNames = new Set()
-for (const m of html.matchAll(/::highlight\(([^)]+)\)\s*\{/g)) {
-  cssHighlightNames.add(m[1].trim())
+for (const rule of cssRules) {
+  for (const m of rule.selector.matchAll(/::highlight\(([^)]+)\)/g)) {
+    cssHighlightNames.add(m[1].trim())
+  }
 }
 
 const extractHighlightColorMap = (prefix) => {
   const out = {}
-  for (const m of html.matchAll(/::highlight\(([^)]+)\)\s*\{([^}]*)\}/g)) {
-    const name = String(m[1] || '').trim()
-    if (!name.startsWith(prefix)) continue
-    const css = String(m[2] || '')
-    const colorMatch = /(?:^|;)\s*color\s*:\s*([^;]+)/i.exec(css)
-    if (!colorMatch) continue
-    out[name] = String(colorMatch[1] || '').trim().toUpperCase()
+  for (const rule of cssRules) {
+    const color = extractCssColor(rule.body)
+    if (!color) continue
+    for (const m of rule.selector.matchAll(/::highlight\(([^)]+)\)/g)) {
+      const name = String(m[1] || '').trim()
+      if (!name.startsWith(prefix)) continue
+      out[name] = color
+    }
   }
   return out
 }
 
-const shikiKeywordColorFallback = extractHighlightColorMap('hl-shiki-')
+const shikiRoleColorFallback = extractHighlightColorMap('hl-shiki-')
+const hljsApiColorFallback = extractHighlightColorMap('hl-hljs-')
 
-const hljsApiColorFallback = {
-  'hl-hljs-addition': '#22863A',
-  'hl-hljs-attr': '#005CC5',
-  'hl-hljs-attribute': '#005CC5',
-  'hl-hljs-built_in': '#E36209',
-  'hl-hljs-bullet': '#735C0F',
-  'hl-hljs-code': '#6A737D',
-  'hl-hljs-comment': '#6A737D',
-  'hl-hljs-deletion': '#B31D28',
-  'hl-hljs-doctag': '#D73A49',
-  'hl-hljs-emphasis': '#24292E',
-  'hl-hljs-formula': '#6A737D',
-  'hl-hljs-keyword': '#D73A49',
-  'hl-hljs-literal': '#005CC5',
-  'hl-hljs-meta': '#005CC5',
-  'hl-hljs-name': '#22863A',
-  'hl-hljs-number': '#005CC5',
-  'hl-hljs-operator': '#005CC5',
-  'hl-hljs-quote': '#22863A',
-  'hl-hljs-regexp': '#032F62',
-  'hl-hljs-section': '#005CC5',
-  'hl-hljs-selector-attr': '#005CC5',
-  'hl-hljs-selector-class': '#005CC5',
-  'hl-hljs-selector-id': '#005CC5',
-  'hl-hljs-selector-pseudo': '#22863A',
-  'hl-hljs-selector-tag': '#22863A',
-  'hl-hljs-string': '#032F62',
-  'hl-hljs-strong': '#24292E',
-  'hl-hljs-subst': '#24292E',
-  'hl-hljs-symbol': '#E36209',
-  'hl-hljs-template-tag': '#D73A49',
-  'hl-hljs-template-variable': '#D73A49',
-  'hl-hljs-title': '#6F42C1',
-  'hl-hljs-title-class': '#6F42C1',
-  'hl-hljs-title-class-inherited': '#6F42C1',
-  'hl-hljs-title-function': '#6F42C1',
-  'hl-hljs-type': '#D73A49',
-  'hl-hljs-variable': '#005CC5',
-  'hl-hljs-variable-constant': '#005CC5',
-  'hl-hljs-variable-language': '#D73A49',
+const extractHljsMarkupClassColorMap = () => {
+  const out = new Map()
+  for (const rule of cssRules) {
+    const color = extractCssColor(rule.body)
+    if (!color) continue
+    for (const selector of rule.selector.split(',')) {
+      const classes = Array.from(selector.matchAll(/\.([A-Za-z0-9_-]+)/g), (m) => m[1])
+      for (const cls of classes) {
+        if (cls === 'hljs' || !cls.startsWith('hljs')) continue
+        out.set(cls, color)
+      }
+    }
+  }
+  return out
 }
 
-const hljsMarkupClassColor = new Map([
-  ['hljs-doctag', '#D73A49'],
-  ['hljs-keyword', '#D73A49'],
-  ['hljs-template-tag', '#D73A49'],
-  ['hljs-template-variable', '#D73A49'],
-  ['hljs-type', '#D73A49'],
-  ['hljs-variable.language_', '#D73A49'],
-  ['hljs-title', '#6F42C1'],
-  ['hljs-title.class_', '#6F42C1'],
-  ['hljs-title.class_.inherited__', '#6F42C1'],
-  ['hljs-title.function_', '#6F42C1'],
-  ['hljs-attr', '#005CC5'],
-  ['hljs-attribute', '#005CC5'],
-  ['hljs-literal', '#005CC5'],
-  ['hljs-meta', '#005CC5'],
-  ['hljs-number', '#005CC5'],
-  ['hljs-operator', '#005CC5'],
-  ['hljs-variable', '#005CC5'],
-  ['hljs-selector-attr', '#005CC5'],
-  ['hljs-selector-class', '#005CC5'],
-  ['hljs-selector-id', '#005CC5'],
-  ['hljs-regexp', '#032F62'],
-  ['hljs-string', '#032F62'],
-  ['hljs-built_in', '#E36209'],
-  ['hljs-symbol', '#E36209'],
-  ['hljs-comment', '#6A737D'],
-  ['hljs-code', '#6A737D'],
-  ['hljs-formula', '#6A737D'],
-  ['hljs-name', '#22863A'],
-  ['hljs-quote', '#22863A'],
-  ['hljs-selector-tag', '#22863A'],
-  ['hljs-selector-pseudo', '#22863A'],
-  ['hljs-subst', '#24292E'],
-  ['hljs-section', '#005CC5'],
-  ['hljs-bullet', '#735C0F'],
-  ['hljs-addition', '#22863A'],
-  ['hljs-deletion', '#B31D28'],
-])
+const hljsMarkupClassColor = extractHljsMarkupClassColorMap()
 
 const decodeHtmlEntities = (text) => {
   return text
@@ -275,7 +226,7 @@ const printSummary = () => {
     total: ids.length,
     shikiColor: ids.filter((id) => id.includes('-shiki-color-')).length,
     shikiSemantic: ids.filter((id) => id.includes('-shiki-semantic-')).length,
-    shikiKeyword: ids.filter((id) => id.includes('-shiki-keyword-')).length,
+    shikiRole: ids.filter((id) => id.includes('-shiki-role-')).length,
     hljsApi: ids.filter((id) => id.includes('-hljs-')).length,
     emptyRanges: ids.filter((id) => (payloadMap[id].ranges || []).length === 0).length,
   }
@@ -290,7 +241,7 @@ const printSummary = () => {
 
 const printParity = () => {
   console.log('\n=== Color Parity (ratio) ===')
-  console.log('lang      shiki-color  shiki-semantic shiki-keyword    hljs-api')
+  console.log('lang      shiki-color  shiki-semantic shiki-role    hljs-api')
   const sections = getLangSections()
   for (const item of sections) {
     const lang = item.lang
@@ -298,18 +249,18 @@ const printParity = () => {
     const hljsMarkup = toColorMapFromMarkupHljs(item.section)
     if (!shikiMarkup || !hljsMarkup) continue
 
-    const shikiColor = toColorMapFromPayload(resolvePayloadId(lang, 'shiki-color'), shikiKeywordColorFallback)
-    const shikiSemantic = toColorMapFromPayload(resolvePayloadId(lang, 'shiki-semantic'), shikiKeywordColorFallback)
-    const shikiKeyword = toColorMapFromPayload(resolvePayloadId(lang, 'shiki-keyword'), shikiKeywordColorFallback)
+    const shikiColor = toColorMapFromPayload(resolvePayloadId(lang, 'shiki-color'), shikiRoleColorFallback)
+    const shikiSemantic = toColorMapFromPayload(resolvePayloadId(lang, 'shiki-semantic'), shikiRoleColorFallback)
+    const shikiRole = toColorMapFromPayload(resolvePayloadId(lang, 'shiki-role'), shikiRoleColorFallback)
     const hljsApi = toColorMapFromPayload(resolvePayloadId(lang, 'hljs'), hljsApiColorFallback)
 
-    if (!shikiColor || !shikiSemantic || !shikiKeyword || !hljsApi) continue
+    if (!shikiColor || !shikiSemantic || !shikiRole || !hljsApi) continue
 
     const rColor = compareColorMaps(shikiColor, shikiMarkup).ratio.toFixed(3)
     const rSemantic = compareColorMaps(shikiSemantic, shikiMarkup).ratio.toFixed(3)
-    const rKeyword = compareColorMaps(shikiKeyword, shikiMarkup).ratio.toFixed(3)
+    const rRole = compareColorMaps(shikiRole, shikiMarkup).ratio.toFixed(3)
     const rHljs = compareColorMaps(hljsApi, hljsMarkup).ratio.toFixed(3)
-    console.log(`${pad(lang, 9)} ${pad(rColor, 12)} ${pad(rSemantic, 14)} ${pad(rKeyword, 16)} ${rHljs}`)
+    console.log(`${pad(lang, 9)} ${pad(rColor, 12)} ${pad(rSemantic, 14)} ${pad(rRole, 16)} ${rHljs}`)
   }
 }
 

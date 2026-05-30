@@ -78,9 +78,9 @@
     "id": "rust-rich",
     "lang": "rust",
     "code": "fn add(a: i32, b: i32) -> i32 { a + b }\nfn main() { let x = add(1, 2); println!(\"{}\", x); }\n",
-    "expectedCommonBuckets": ["keyword", "number", "string", "type", "variable"],
+    "expectedCommonBuckets": ["keyword", "number", "type", "variable"],
     "expectedShikiBuckets": ["text", "title-function"],
-    "expectedHljsBuckets": ["punctuation"]
+    "expectedHljsBuckets": ["punctuation", "string"]
   },
   {
     "id": "java-rich",

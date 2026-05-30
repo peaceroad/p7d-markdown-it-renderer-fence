@@ -5,7 +5,15 @@ import mditAttrs from 'markdown-it-attrs'
 import highlightjs from 'highlight.js'
 import { createHighlighter } from 'shiki'
 
-import mditRendererFence, { renderCustomHighlightPayloadScript } from '../index.js'
+import mditRendererFence, { renderCustomHighlightPayloadScript } from '@peaceroad/markdown-it-renderer-fence'
+import {
+  createRfBasicHighlightjsCustomHighlightOptions,
+  createRfBasicShikiCustomHighlightOptions,
+  rfBasicShikiRoleScopeColorVars,
+  rfBasicShikiTheme,
+  rfBasicShikiThemeName,
+  rfBasicSyntaxCssVars,
+} from '@peaceroad/markdown-it-renderer-fence/theme/rf-basic'
 
 const __dirname = path.dirname(new URL(import.meta.url).pathname)
 const isWindows = process.platform === 'win32'
@@ -621,23 +629,25 @@ for (const sample of samples) {
 
 const langs = samples.map((item) => item.lang)
 const shikiHighlighter = await createHighlighter({
-  themes: ['github-light'],
+  themes: [rfBasicShikiTheme],
   langs,
 })
 
-const hljsGithubCssPath = path.join(baseDir, '..', 'node_modules', 'highlight.js', 'styles', 'github.css')
-const hljsGithubCss = fs.readFileSync(hljsGithubCssPath, 'utf-8')
-
-const themePalette = {
-  text: '#24292e',
-  keyword: '#d73a49',
-  title: '#6f42c1',
-  constant: '#005cc5',
-  string: '#032f62',
-  builtIn: '#e36209',
-  comment: '#6a737d',
-  tag: '#22863a',
+const readCssWithImports = (filePath, seen = new Set()) => {
+  const normalizedPath = path.resolve(filePath)
+  if (seen.has(normalizedPath)) return ''
+  seen.add(normalizedPath)
+  const css = fs.readFileSync(normalizedPath, 'utf-8')
+  return css.replace(/@import\s+["']([^"']+)["'];/g, (_match, importPath) => {
+    const nextPath = path.resolve(path.dirname(normalizedPath), importPath)
+    return readCssWithImports(nextPath, seen)
+  })
 }
+
+const exampleThemeCssPath = path.join(baseDir, '..', 'theme', 'rf-basic', 'index.css')
+const exampleThemeCss = readCssWithImports(exampleThemeCssPath)
+
+const themePalette = rfBasicSyntaxCssVars
 
 const normalizeColor = (value, fallback) => {
   const color = String(value || '').trim().toLowerCase()
@@ -724,7 +734,7 @@ const buildHljsProviderData = (themeCss, scopePrefix = 'hl') => {
     }
   }
   // Emitter-derived scopes occasionally use names not present in theme selectors.
-  // Add only color-bearing aliases that should match github.css semantics.
+  // Add only color-bearing aliases that should match this example theme's semantics.
   if (!styleByScope.has('hljs-variable-constant') && styleByScope.has('hljs-variable')) {
     styleByScope.set('hljs-variable-constant', Object.assign({}, styleByScope.get('hljs-variable')))
   }
@@ -742,76 +752,14 @@ const buildHljsProviderData = (themeCss, scopePrefix = 'hl') => {
   return { cssText, scopeColorMap, styleByScope }
 }
 
-const shikiKeywordFallbackColors = {
-  keyword: themePalette.keyword,
-  'type-primitive': themePalette.keyword,
-  number: themePalette.constant,
-  string: themePalette.string,
-  'string-unquoted': themePalette.string,
-  variable: themePalette.builtIn,
-  'variable-this': themePalette.constant,
-  'variable-const': themePalette.constant,
-  'variable-member': themePalette.text,
-  'variable-plain': themePalette.text,
-  'variable-property': themePalette.builtIn,
-  'variable-parameter': themePalette.builtIn,
-  'title-function': themePalette.title,
-  'title-function-builtin': themePalette.constant,
-  'title-class': themePalette.title,
-  namespace: themePalette.title,
-  literal: themePalette.constant,
-  comment: themePalette.comment,
-  'meta-shebang': themePalette.comment,
-  punctuation: themePalette.text,
-  meta: themePalette.text,
-  type: themePalette.constant,
-  'type-name': themePalette.title,
-  tag: themePalette.tag,
-  'tag-delimiter': themePalette.text,
-  attribute: themePalette.title,
-  text: themePalette.text,
-}
+const shikiRoleScopeColorMap = new Map(
+  Object.entries(rfBasicShikiRoleScopeColorVars).map(([scopeName, color]) => [
+    scopeName,
+    normalizeColor(color, themePalette.text),
+  ]),
+)
 
-const shikiKeywordBucketOrder = [
-  'comment',
-  'meta-shebang',
-  'tag-delimiter',
-  'attribute',
-  'tag',
-  'variable-this',
-  'variable-const',
-  'variable-parameter',
-  'variable-member',
-  'variable-property',
-  'variable-plain',
-  'variable',
-  'string-unquoted',
-  'string',
-  'number',
-  'literal',
-  'type-primitive',
-  'keyword',
-  'type-name',
-  'type',
-  'namespace',
-  'title-function-builtin',
-  'title-function',
-  'title-class',
-  'punctuation',
-  'meta',
-  'text',
-]
-
-const shikiKeywordScopeColorMap = new Map()
-const shikiKeywordBuckets = Array.from(new Set(shikiKeywordBucketOrder))
-const shikiKeywordCss = shikiKeywordBuckets.map((bucket) => {
-  const color = normalizeColor(shikiKeywordFallbackColors[bucket], themePalette.text)
-  shikiKeywordScopeColorMap.set(`hl-shiki-${bucket}`, normalizeColor(color, themePalette.text))
-  return `::highlight(hl-shiki-${bucket}) { color: ${color}; }`
-}).join('\n    ')
-
-const hljsProviderData = buildHljsProviderData(hljsGithubCss, 'hl')
-const hljsProviderCss = hljsProviderData.cssText
+const hljsProviderData = buildHljsProviderData(exampleThemeCss, 'hl')
 const hljsApiScopeColorMap = hljsProviderData.scopeColorMap
 const hljsMarkupScopeColorMap = new Map()
 for (const [scopeName, style] of hljsProviderData.styleByScope.entries()) {
@@ -832,7 +780,7 @@ const createMarkupMdShikiInside = () => mdit({
     const target = lang || 'text'
     const html = shikiHighlighter.codeToHtml(code, {
       lang: target,
-      theme: 'github-light',
+      theme: rfBasicShikiThemeName,
       structure: 'inline',
     })
     return html.replace(/<br\s*\/?>/g, '\n')
@@ -860,10 +808,8 @@ const apiVariants = [
     note: 'Color-derived scope names + payload scopeStyles.',
     parity: 'Parity: closest to markup shiki-inside (theme-driven).',
     group: 'api',
-    makeOption: (sample, blockKey = 'sample') => ({
-      provider: 'shiki',
+    makeOption: (sample, blockKey = 'sample') => createRfBasicShikiCustomHighlightOptions({
       highlighter: shikiHighlighter,
-      theme: 'github-light',
       includeScopeStyles: true,
       shikiScopeMode: 'color',
       idPrefix: `ex-${sample.id}-${blockKey}-shiki-color-`,
@@ -875,28 +821,24 @@ const apiVariants = [
     note: 'Semantic scope names + payload scopeStyles.',
     parity: 'Parity: near (semantic scope grouping differs from span nesting).',
     group: 'api',
-    makeOption: (sample, blockKey = 'sample') => ({
-      provider: 'shiki',
+    makeOption: (sample, blockKey = 'sample') => createRfBasicShikiCustomHighlightOptions({
       highlighter: shikiHighlighter,
-      theme: 'github-light',
       includeScopeStyles: true,
       shikiScopeMode: 'semantic',
       idPrefix: `ex-${sample.id}-${blockKey}-shiki-semantic-`,
     }),
   },
   {
-    id: 'shiki-keyword',
-    label: 'API / Shiki / keyword',
+    id: 'shiki-role',
+    label: 'API / Shiki / role',
     note: 'Language-independent bucket names managed by CSS.',
     parity: 'Parity: normalized with rule engine buckets.',
     group: 'api',
-    makeOption: (sample, blockKey = 'sample') => ({
-      provider: 'shiki',
+    makeOption: (sample, blockKey = 'sample') => createRfBasicShikiCustomHighlightOptions({
       highlighter: shikiHighlighter,
-      theme: 'github-light',
       includeScopeStyles: false,
-      shikiScopeMode: 'keyword',
-      idPrefix: `ex-${sample.id}-${blockKey}-shiki-keyword-`,
+      shikiScopeMode: 'role',
+      idPrefix: `ex-${sample.id}-${blockKey}-shiki-role-`,
     }),
   },
   {
@@ -905,14 +847,10 @@ const apiVariants = [
     note: 'highlight.js scope names managed by CSS.',
     parity: 'Parity: near (scope flattening + API property limits).',
     group: 'api',
-    makeOption: (sample, blockKey = 'sample') => ({
-      provider: 'hljs',
+    makeOption: (sample, blockKey = 'sample') => createRfBasicHighlightjsCustomHighlightOptions({
+      hljs: highlightjs,
       includeScopeStyles: false,
       idPrefix: `ex-${sample.id}-${blockKey}-hljs-`,
-      hljsHighlight: (code, lang) => {
-        const target = (lang && highlightjs.getLanguage(lang)) ? lang : 'plaintext'
-        return highlightjs.highlight(code, { language: target })
-      },
     }),
   },
 ]
@@ -1165,11 +1103,11 @@ const aggregateMetrics = (metrics) => {
   }
 }
 
-const parityMetricOrder = ['shiki-color', 'shiki-semantic', 'shiki-keyword', 'hljs']
+const parityMetricOrder = ['shiki-color', 'shiki-semantic', 'shiki-role', 'hljs']
 const parityMetricLabel = new Map([
   ['shiki-color', 'Shiki/color'],
   ['shiki-semantic', 'Shiki/semantic'],
-  ['shiki-keyword', 'Shiki/keyword'],
+  ['shiki-role', 'Shiki/role'],
   ['hljs', 'highlight.js/api'],
 ])
 
@@ -1240,7 +1178,7 @@ const sectionHtml = samples.map((sample) => {
   const ratioTargetList = [
     { id: 'shiki-color', referenceGroup: 'shiki', fallbackScopeColorMap: null },
     { id: 'shiki-semantic', referenceGroup: 'shiki', fallbackScopeColorMap: null },
-    { id: 'shiki-keyword', referenceGroup: 'shiki', fallbackScopeColorMap: shikiKeywordScopeColorMap },
+    { id: 'shiki-role', referenceGroup: 'shiki', fallbackScopeColorMap: shikiRoleScopeColorMap },
     { id: 'hljs', referenceGroup: 'hljs', fallbackScopeColorMap: hljsApiScopeColorMap },
   ]
   for (const target of ratioTargetList) {
@@ -1293,7 +1231,7 @@ const sectionHtml = samples.map((sample) => {
     'markup-shiki-inside',
     'shiki-color',
     'shiki-semantic',
-    'shiki-keyword',
+    'shiki-role',
     'markup-hljs',
     'hljs',
   ]
@@ -1368,45 +1306,61 @@ const html = `<!doctype html>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Custom Highlight API Provider Matrix</title>
   <style>
-    body { margin: 24px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; line-height: 1.45; }
+${exampleThemeCss}
+
+    body { margin: 24px; color: oklch(22% 0.006 255); background: oklch(98.5% 0 0); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; line-height: 1.45; }
     h1 { margin: 0 0 8px; }
     h2 { margin: 24px 0 10px; font-size: 20px; }
-    h2 small { color: #6a737d; font-size: 14px; }
+    h2 small { color: oklch(42% 0.008 255); font-size: 14px; }
     h3 { margin: 0 0 6px; font-size: 15px; }
-    p { margin: 0 0 10px; color: #57606a; font-size: 13px; }
-    .parity-note { margin: 0 0 10px; color: #24292e; font-size: 12px; font-weight: 700; }
-    .sample-label { margin: 10px 0 6px; color: #57606a; font-size: 12px; font-weight: 700; }
+    p { margin: 0 0 10px; color: oklch(42% 0.008 255); font-size: 13px; }
+    .parity-note { margin: 0 0 10px; color: oklch(22% 0.006 255); font-size: 12px; font-weight: 700; }
+    .sample-label { margin: 10px 0 6px; color: oklch(42% 0.008 255); font-size: 12px; font-weight: 700; }
     .sample-label:first-of-type { margin-top: 0; }
     #runtime-status { margin: 0 0 18px; font-size: 14px; }
-    .summary { margin: 0 0 16px; color: #57606a; font-size: 14px; }
-    .summary--parity { color: #24292e; font-weight: 700; }
+    .summary { margin: 0 0 16px; color: oklch(42% 0.008 255); font-size: 14px; }
+    .summary--parity { color: oklch(22% 0.006 255); font-weight: 700; }
     .lang-section { margin: 0 0 26px; }
-    .ratio-language { color: #24292e; font-weight: 700; }
-    .parity-table-wrap { margin: 0 0 20px; overflow: auto; border: 1px solid #d0d7de; border-radius: 8px; }
-    .parity-table { width: 100%; border-collapse: collapse; min-width: 920px; background: #fff; font-size: 12px; }
-    .parity-table th, .parity-table td { border-bottom: 1px solid #d8dee4; padding: 6px 8px; text-align: right; white-space: nowrap; }
+    .ratio-language { color: oklch(22% 0.006 255); font-weight: 700; }
+    .parity-table-wrap { margin: 0 0 20px; overflow: auto; border: 1px solid oklch(84% 0.006 255); border-radius: 8px; }
+    .parity-table { width: 100%; border-collapse: collapse; min-width: 920px; background: oklch(99% 0 0); font-size: 12px; }
+    .parity-table th, .parity-table td { border-bottom: 1px solid oklch(87% 0.004 255); padding: 6px 8px; text-align: right; white-space: nowrap; }
     .parity-table th:first-child, .parity-table td:first-child { text-align: left; }
-    .parity-table thead th { background: #f6f8fa; color: #24292e; font-weight: 700; }
+    .parity-table thead th { background: oklch(96% 0 0); color: oklch(22% 0.006 255); font-weight: 700; }
     .parity-table tbody tr:last-child th, .parity-table tbody tr:last-child td { border-bottom: none; }
-    .parity-table a { color: #0969da; text-decoration: none; }
+    .parity-table a { color: oklch(46% 0.16 260); text-decoration: none; }
     .parity-table a:hover { text-decoration: underline; }
-    .parity-table small { color: #57606a; font-size: 11px; }
+    .parity-table small { color: oklch(42% 0.008 255); font-size: 11px; }
     .variant-grid { display: grid; gap: 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
     @media (max-width: 1280px) { .variant-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     @media (max-width: 860px) { .variant-grid { grid-template-columns: minmax(0, 1fr); } }
-    .variant-card { border: 1px solid #d0d7de; border-radius: 8px; padding: 12px; background: #fff; }
-    .variant-card--api { border-color: #c8e1ff; background: #f8fbff; }
-    .variant-card--markup { border-color: #d1fadf; background: #f8fffb; }
-    pre { margin: 0; padding: 12px; border-radius: 6px; background: #f6f8fa; color: ${themePalette.text}; overflow: auto; }
-
-    /* Shiki keyword buckets (CSS-managed) */
-    ${shikiKeywordCss}
-
-    /* highlight.js provider buckets (CSS-managed) */
-    ${hljsProviderCss}
-
-    /* highlight.js markup theme (span-based) */
-${hljsGithubCss}
+    .variant-card { border: 1px solid oklch(84% 0.006 255); border-radius: 8px; padding: 12px; background: oklch(97.4% 0 0); }
+    .variant-card--api { border-color: oklch(82% 0.025 255); background: oklch(97.4% 0 0); }
+    .variant-card--markup { border-color: oklch(82% 0.025 155); background: oklch(97.4% 0 0); }
+    .variant-card pre { padding: 12px; }
+    @media (prefers-color-scheme: dark) {
+      body { color: oklch(96% 0 0); background: oklch(13% 0.003 255); }
+      h2 small,
+      p,
+      .sample-label,
+      .summary,
+      .parity-table small { color: oklch(76% 0.006 255); }
+      .parity-note,
+      .summary--parity,
+      .ratio-language { color: oklch(96% 0 0); }
+      .parity-table-wrap,
+      .variant-card { border-color: oklch(36% 0.006 255); }
+      .parity-table { background: oklch(17% 0.004 255); }
+      .parity-table th,
+      .parity-table td { border-bottom-color: oklch(32% 0.006 255); }
+      .parity-table thead th { background: oklch(22% 0.004 255); color: oklch(96% 0 0); }
+      .parity-table a { color: oklch(78% 0.13 260); }
+      .variant-card,
+      .variant-card--api,
+      .variant-card--markup { background: oklch(15.5% 0.003 255); }
+      .variant-card--api { border-color: oklch(45% 0.04 255); }
+      .variant-card--markup { border-color: oklch(45% 0.04 155); }
+    }
   </style>
 </head>
 <body>

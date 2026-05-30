@@ -1,0 +1,71 @@
+/*! rf-basic highlightjs API scopes | MIT License */
+
+::highlight(hl-hljs-language-javascript),
+::highlight(hl-hljs-subst) {
+  color: var(--rf-code-fg);
+}
+
+::highlight(hl-hljs-keyword),
+::highlight(hl-hljs-built-in),
+::highlight(hl-hljs-built_in) {
+  color: var(--rf-syntax-keyword);
+}
+
+::highlight(hl-hljs-string) {
+  color: var(--rf-syntax-string);
+}
+
+::highlight(hl-hljs-number) {
+  color: var(--rf-syntax-number);
+}
+
+::highlight(hl-hljs-comment) {
+  color: var(--rf-syntax-comment);
+}
+
+::highlight(hl-hljs-literal) {
+  color: var(--rf-syntax-literal);
+}
+
+::highlight(hl-hljs-type) {
+  color: var(--rf-syntax-type);
+}
+
+::highlight(hl-hljs-title),
+::highlight(hl-hljs-title-function),
+::highlight(hl-hljs-title-class),
+::highlight(hl-hljs-title-function-invoke),
+::highlight(hl-hljs-function),
+::highlight(hl-hljs-class) {
+  color: var(--rf-syntax-title);
+}
+
+::highlight(hl-hljs-variable),
+::highlight(hl-hljs-variable-constant),
+::highlight(hl-hljs-variable-language),
+::highlight(hl-hljs-params),
+::highlight(hl-hljs-property) {
+  color: var(--rf-syntax-variable);
+}
+
+::highlight(hl-hljs-tag),
+::highlight(hl-hljs-name),
+::highlight(hl-hljs-selector-pseudo) {
+  color: var(--rf-syntax-tag);
+}
+
+::highlight(hl-hljs-attr),
+::highlight(hl-hljs-attribute),
+::highlight(hl-hljs-selector-class) {
+  color: var(--rf-syntax-attribute);
+}
+
+::highlight(hl-hljs-punctuation),
+::highlight(hl-hljs-meta),
+::highlight(hl-hljs-operator) {
+  color: var(--rf-syntax-punctuation);
+}
+
+::highlight(hl-hljs-symbol) {
+  color: var(--rf-syntax-literal);
+}

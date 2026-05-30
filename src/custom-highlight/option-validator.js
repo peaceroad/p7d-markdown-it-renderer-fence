@@ -1,7 +1,7 @@
 const warnedOptionIssues = new Set()
 
 const isWarnEnabled = () => {
-  if (typeof process === 'undefined' || !process || !process.env) return true
+  if (typeof process === 'undefined' || !process || !process.env) return false
   const mode = process.env.NODE_ENV
   return mode === 'development'
 }
@@ -20,7 +20,7 @@ const validProviderSet = new Set(['shiki', 'hljs', 'custom'])
 const validFallbackSet = new Set(['plain', 'markup'])
 const validTransportSet = new Set(['env', 'inline-script'])
 const validLineFeatureStrategySet = new Set(['hybrid', 'disable'])
-const validShikiScopeModeSet = new Set(['auto', 'color', 'semantic', 'keyword'])
+const validShikiScopeModeSet = new Set(['auto', 'color', 'semantic', 'role'])
 const knownCustomHighlightKeys = new Set([
   'provider',
   'getRanges',
@@ -32,9 +32,9 @@ const knownCustomHighlightKeys = new Set([
   'scopePrefix',
   'includeScopeStyles',
   'shikiScopeMode',
-  'shikiKeywordClassifier',
-  'shikiKeywordLangResolver',
-  'shikiKeywordLangAliases',
+  'shikiRoleClassifier',
+  'shikiRoleLangResolver',
+  'shikiRoleLangAliases',
   'highlighter',
   'hljsHighlight',
   'highlight',

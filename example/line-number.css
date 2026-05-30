@@ -2,8 +2,8 @@
   --line-number-width: 2em;
   --line-number-gap: 0.5em;
   --line-number-rule-gap: 0.25em;
-  --line-number-color: #666;
-  --line-number-rule-color: #ccc;
+  --line-number-color: var(--rf-line-number-fg, #666);
+  --line-number-rule-color: var(--rf-line-number-rule, #ccc);
 }
 
 pre :is(code, samp)[data-pre-start] .pre-line {

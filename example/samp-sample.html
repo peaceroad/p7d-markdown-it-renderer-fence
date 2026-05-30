@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>renderer-fence samp sample</title>
+  <link rel="stylesheet" href="./theme.css">
+  <link rel="stylesheet" href="./line-number.css">
+  <link rel="stylesheet" href="./line-notes.css">
+  <style>
+    :root {
+      color-scheme: light dark;
+      font-family: sans-serif;
+      --sample-border: var(--rf-code-border);
+      --sample-surface: var(--rf-code-bg);
+      --sample-text: var(--rf-code-fg);
+      --sample-muted: var(--rf-code-muted);
+    }
+
+    body {
+      margin: 2rem;
+      color: var(--sample-text);
+      background: Canvas;
+      line-height: 1.5;
+    }
+
+    main {
+      max-width: 72rem;
+      margin: 0 auto;
+    }
+
+    h1 {
+      margin-bottom: 0.5rem;
+    }
+
+    p {
+      margin-top: 0;
+      margin-bottom: 1.5rem;
+    }
+
+    p code {
+      display: inline;
+      padding: 0.1em 0.35em;
+      background: var(--sample-surface);
+      color: var(--sample-text);
+      font-family: ui-monospace, Menlo, Consolas, monospace;
+      font-size: 0.95em;
+      border-radius: 0.25rem;
+    }
+
+    section + section {
+      margin-top: 2rem;
+    }
+
+    .sample-grid {
+      display: grid;
+      gap: 1rem;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      align-items: start;
+    }
+
+    .panel {
+      min-width: 0;
+    }
+
+    .panel h3 {
+      margin: 0 0 0.5rem;
+      font-size: 1rem;
+    }
+
+    .panel p {
+      margin: 0 0 0.75rem;
+      color: var(--sample-muted);
+      font-size: 0.95rem;
+    }
+
+    .panel pre {
+      margin: 0;
+    }
+
+    .panel.source pre > code {
+      display: block;
+      overflow: auto;
+      padding: 1rem;
+      background: var(--sample-surface);
+      color: var(--sample-text);
+      font-family: ui-monospace, Menlo, Consolas, monospace;
+      font-size: 0.95rem;
+      border: 1px solid var(--sample-border);
+      border-radius: 0.5rem;
+      box-sizing: border-box;
+      white-space: pre-wrap;
+      overflow-wrap: break-word;
+      word-break: normal;
+    }
+
+    .terminal-prompt {
+      color: var(--rf-samp-prompt);
+      font-weight: 700;
+    }
+
+    .terminal-muted {
+      color: var(--rf-samp-muted);
+    }
+
+    @media (max-width: 860px) {
+      .sample-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Samp Block Sample</h1>
+    <p>This file shows visual contracts for <code>samp</code> fences. The same <code>theme.css</code> variables are used for light and dark mode; line-number and line-notes CSS also target <code>pre &gt; samp</code>.</p>
+
+    <section>
+      <h2>Plain terminal output</h2>
+      <div class="sample-grid">
+        <article class="panel source">
+          <h3>Markdown</h3>
+          <pre><code>```samp
+$ pwd
+/home/user/project
+
+$ npm test
+Passed all test.
+```</code></pre>
+        </article>
+        <article class="panel preview">
+          <h3>Preview</h3>
+          <p>Plain <code>samp</code> uses the same surface, foreground, and border tokens as <code>code</code>.</p>
+          <pre><samp><span class="terminal-prompt">$</span> pwd
+/home/user/project
+
+<span class="terminal-prompt">$</span> npm test
+Passed all test.
+</samp></pre>
+        </article>
+      </div>
+    </section>
+
+    <section>
+      <h2>Comment-mark output</h2>
+      <div class="sample-grid">
+        <article class="panel source">
+          <h3>Markdown</h3>
+          <pre><code>```samp {comment-mark="#"}
+# setup
+export NODE_ENV=test
+node script.js
+  # indented comment
+```</code></pre>
+        </article>
+        <article class="panel preview">
+          <h3>Preview</h3>
+          <p><code>comment-mark</code> works on <code>samp</code> blocks without requiring syntax highlighting.</p>
+          <pre><samp data-pre-comment-mark="#"><span class="pre-line-comment"># setup</span>
+export NODE_ENV=test
+node script.js
+<span class="pre-line-comment">  # indented comment</span>
+</samp></pre>
+        </article>
+      </div>
+    </section>
+
+    <section>
+      <h2>Line-numbered samp</h2>
+      <div class="sample-grid">
+        <article class="panel source">
+          <h3>Markdown</h3>
+          <pre><code>```samp {start="1" line-number-skip="2"}
+$ node --version
+v20.19.0
+$ npm --version
+10.8.2
+```</code></pre>
+        </article>
+        <article class="panel preview">
+          <h3>Preview</h3>
+          <p>The reference line-number stylesheet uses <code>:is(code, samp)</code>, so the same layout applies to terminal samples.</p>
+          <pre><samp data-pre-start="1" data-pre-line-number-skip="2" style="counter-set:pre-line-number 1;"><span class="pre-line"><span class="terminal-prompt">$</span> node --version</span>
+<span class="pre-line pre-line-no-number"><span class="terminal-muted">v20.19.0</span></span>
+<span class="pre-line"><span class="terminal-prompt">$</span> npm --version</span>
+<span class="pre-line"><span class="terminal-muted">10.8.2</span></span>
+</samp></pre>
+        </article>
+      </div>
+    </section>
+
+    <section>
+      <h2>Samp with sidecar notes</h2>
+      <div class="sample-grid">
+        <article class="panel source">
+          <h3>Markdown</h3>
+          <pre><code>```samp
+$ pwd
+/home/user/project
+```
+```line-notes
+1: command prompt
+2: command output
+```</code></pre>
+        </article>
+        <article class="panel preview">
+          <h3>Preview</h3>
+          <p>Line notes stay outside <code>samp</code>, preserving cleaner copy behavior.</p>
+          <div class="pre-wrapper-line-notes" data-pre-line-notes-layout="anchor"><pre><samp data-pre-line-notes="true"><span class="pre-line pre-line-has-end-note" data-pre-line-note-from="1" data-pre-line-note-to="1"><span class="pre-line-content" style="anchor-name:--pre-line-note-1;" aria-describedby="pre-line-note-samp-1"><span class="terminal-prompt">$</span> pwd</span></span>
+<span class="pre-line pre-line-has-end-note" data-pre-line-note-from="2" data-pre-line-note-to="2"><span class="pre-line-content" style="anchor-name:--pre-line-note-2;" aria-describedby="pre-line-note-samp-2">/home/user/project</span></span>
+</samp></pre><div class="pre-line-note-layer"><div id="pre-line-note-samp-1" class="pre-line-note" role="note" data-pre-line-note-from="1" data-pre-line-note-to="1" data-pre-line-note-label="1" style="position-anchor:--pre-line-note-1;">command prompt</div><div id="pre-line-note-samp-2" class="pre-line-note" role="note" data-pre-line-note-from="2" data-pre-line-note-to="2" data-pre-line-note-label="2" style="position-anchor:--pre-line-note-2;">command output</div></div></div>
+        </article>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

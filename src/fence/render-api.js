@@ -40,6 +40,9 @@ const shouldRuntimeFallback = (reason, opt = {}) => {
   return shouldApplyApiFallbackForReason(chOpt, reason)
 }
 
+const customHighlightEnvInitInstalledKey = '__rendererFenceCustomHighlightEnvInitInstalled'
+const customHighlightEnvInitOptionKey = '__rendererFenceCustomHighlightEnvInitOption'
+
 const mditRendererFenceCustomHighlight = (md, option) => {
   const opt = {
     ...createCommonFenceOptionDefaults(md),
@@ -69,7 +72,7 @@ const mditRendererFenceCustomHighlight = (md, option) => {
     opt.customHighlight._hasShikiHighlighter = !!(opt.customHighlight.highlighter && typeof opt.customHighlight.highlighter.codeToTokens === 'function')
     const tokenOptionBase = {}
     if (opt.customHighlight._singleTheme) tokenOptionBase.theme = opt.customHighlight._singleTheme
-    if (opt.customHighlight.shikiScopeMode === 'semantic' || opt.customHighlight.shikiScopeMode === 'keyword') {
+    if (opt.customHighlight.shikiScopeMode === 'semantic' || opt.customHighlight.shikiScopeMode === 'role') {
       tokenOptionBase.includeExplanation = 'scopeName'
     }
     opt.customHighlight._shikiTokenOptionBase = Object.keys(tokenOptionBase).length ? tokenOptionBase : null
@@ -78,17 +81,22 @@ const mditRendererFenceCustomHighlight = (md, option) => {
   finalizeCommonFenceOption(opt)
   installLineNotesCoreRule(md)
 
-  md.core.ruler.before('block', customHighlightEnvInitRuleName, (state) => {
-    const env = state && state.env
-    if (!env || typeof env !== 'object') return
-    if (opt.customHighlight.transport === 'env') {
-      env[customHighlightDataEnvKey] = {}
-      env[customHighlightSeqEnvKey] = 0
-      return
-    }
-    delete env[customHighlightDataEnvKey]
-    delete env[customHighlightSeqEnvKey]
-  })
+  md[customHighlightEnvInitOptionKey] = opt.customHighlight
+  if (!md[customHighlightEnvInitInstalledKey]) {
+    md[customHighlightEnvInitInstalledKey] = true
+    md.core.ruler.before('block', customHighlightEnvInitRuleName, (state) => {
+      const env = state && state.env
+      if (!env || typeof env !== 'object') return
+      const chOpt = md[customHighlightEnvInitOptionKey]
+      if (chOpt && chOpt.transport === 'env') {
+        env[customHighlightDataEnvKey] = {}
+        env[customHighlightSeqEnvKey] = 0
+        return
+      }
+      delete env[customHighlightDataEnvKey]
+      delete env[customHighlightSeqEnvKey]
+    })
+  }
 
   md.renderer.rules.fence = (tokens, idx, options, env, slf) => {
     const context = prepareFenceRenderContext(tokens, idx, opt)

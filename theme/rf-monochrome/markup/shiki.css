@@ -1,0 +1,27 @@
+/*! rf-monochrome Shiki markup overrides | MIT License */
+
+/*
+ * Shiki markup writes background/color as inline styles. The complete CSS
+ * preset maps monochrome source-code blocks to the shared code surface, while
+ * the standalone theme object can still be used as a currentColor theme.
+ */
+pre.rf-monochrome {
+  color: var(--rf-code-fg) !important;
+  background-color: var(--rf-code-bg) !important;
+}
+
+pre:has(> samp).rf-monochrome {
+  color: var(--rf-samp-fg) !important;
+  background-color: var(--rf-samp-bg) !important;
+  border-color: var(--rf-samp-border);
+}
+
+/*
+ * Shiki also emits font-weight/font-style inline. Limit this important override
+ * to monochrome `samp` blocks so normal one-color source-code blocks can still
+ * use bold/italic as their only syntax cues.
+ */
+pre:has(> samp).rf-monochrome span[style] {
+  font-style: normal !important;
+  font-weight: 400 !important;
+}

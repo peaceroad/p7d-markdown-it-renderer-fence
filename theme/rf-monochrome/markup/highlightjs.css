@@ -1,0 +1,134 @@
+/*! rf-monochrome highlightjs markup theme | MIT License */
+
+pre {
+  --rf-monochrome-fg: var(--rf-code-fg);
+  --rf-monochrome-bg: var(--rf-code-bg);
+  color: var(--rf-monochrome-fg);
+  background: var(--rf-monochrome-bg);
+}
+
+pre code,
+pre samp,
+.hljs {
+  color: var(--rf-monochrome-fg, var(--rf-code-fg));
+  background: transparent;
+  --rf-monochrome-comment-font-style: italic;
+  --rf-monochrome-meta-font-style: italic;
+  --rf-monochrome-meta-font-weight: 400;
+  --rf-monochrome-doctag-font-weight: 400;
+}
+
+/*
+ * `samp` represents terminal I/O. Keep the terminal surface inverted while
+ * suppressing per-token emphasis below, so command/output lines remain easy to
+ * distinguish from code.
+ */
+pre:has(> samp) {
+  --rf-monochrome-fg: var(--rf-samp-fg);
+  --rf-monochrome-bg: var(--rf-samp-bg);
+  color: var(--rf-monochrome-fg);
+  background: var(--rf-monochrome-bg);
+  border-color: var(--rf-samp-border);
+}
+
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-title.class_,
+.hljs-section,
+.hljs-name,
+.hljs-type,
+.hljs-strong {
+  color: var(--rf-monochrome-fg, var(--rf-code-fg));
+  font-weight: 700;
+}
+
+.hljs-title,
+.hljs-title.function_,
+.hljs-built_in,
+.hljs-function,
+.hljs-class {
+  color: var(--rf-monochrome-fg, var(--rf-code-fg));
+  font-weight: 400;
+}
+
+.hljs-comment,
+.hljs-quote,
+.hljs-emphasis {
+  color: var(--rf-monochrome-fg, var(--rf-code-fg));
+  /*
+   * Italic comments are useful in one-color Latin code samples, but CJK
+   * comments can become harder to read. Sites with many Japanese/Chinese/Korean
+   * comments can override --rf-monochrome-comment-font-style: normal.
+   */
+  font-style: var(--rf-monochrome-comment-font-style, italic);
+}
+
+.hljs-meta,
+.hljs-doctag {
+  color: var(--rf-monochrome-fg, var(--rf-code-fg));
+  font-style: var(--rf-monochrome-meta-font-style, italic);
+  font-weight: var(--rf-monochrome-meta-font-weight, 400);
+}
+
+.hljs-comment .hljs-doctag {
+  font-style: inherit;
+  font-weight: var(--rf-monochrome-doctag-font-weight, 400);
+}
+
+.hljs-comment .hljs-type,
+.hljs-comment .hljs-variable {
+  font-style: inherit;
+  font-weight: 400;
+}
+
+/*
+ * Keep terminal prompts one-color even when the color preset is loaded before
+ * this theme. The color preset intentionally gives `samp` prompts an accent
+ * color, and its selector is more specific than plain `.hljs-meta`.
+ */
+.hljs-meta.prompt_,
+pre:has(> samp) .hljs-meta.prompt_ {
+  color: var(--rf-monochrome-fg, var(--rf-code-fg));
+}
+
+.hljs-string,
+.hljs-regexp,
+.hljs-number,
+.hljs-literal,
+.hljs-symbol,
+.hljs-variable,
+.hljs-template-variable,
+.hljs-attr,
+.hljs-attribute,
+.hljs-selector-class,
+.hljs-selector-id,
+.hljs-property,
+.hljs-params,
+.hljs-subst,
+.hljs-tag,
+.hljs-punctuation,
+.hljs-operator,
+.hljs-bullet,
+.hljs-link,
+.hljs-addition,
+.hljs-deletion {
+  color: var(--rf-monochrome-fg, var(--rf-code-fg));
+  font-style: normal;
+  font-weight: 400;
+}
+
+.hljs-addition,
+.hljs-deletion {
+  background: transparent;
+}
+
+/*
+ * `samp` usually represents terminal I/O rather than source-code structure.
+ * Keep prompts and shell control words from becoming heavier than nearby
+ * commands/output; otherwise terminal snippets can look inconsistent.
+ */
+pre:has(> samp) [class^="hljs-"],
+pre:has(> samp) [class*=" hljs-"] {
+  font-style: normal;
+  font-weight: 400;
+}

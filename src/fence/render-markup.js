@@ -8,6 +8,7 @@ import {
   commentLineClass,
   emitFenceDecision,
   finalizeFenceTimings,
+  getCommentLineFlags,
   getLogicalLineCount,
   getNowMs,
   normalizeEmphasisRanges,
@@ -40,7 +41,7 @@ const renderFenceMarkup = (context, md, opt, slf) => {
   const lineNotes = context.lineNotes
   const lineNoteIdPrefix = context.lineNoteIdPrefix
 
-  const isSamp = opt._sampLangSet.has(lang)
+  const isSamp = context.isSamp
   const sourceContent = token.content
   let content = sourceContent
   let commentLines
@@ -140,14 +141,8 @@ const renderFenceMarkup = (context, md, opt, slf) => {
   if (!useHighlightPre && commentMarkValue && sourceContent.indexOf(commentMarkValue) !== -1) {
     ensureLogicalLineCounts()
     if (highlightedLogicalLineCount === sourceLogicalLineCount) {
-      const rawLines = sourceContent.split('\n')
-      for (let i = 0; i < rawLines.length; i++) {
-        if (rawLines[i].trimStart().startsWith(commentMarkValue)) {
-          if (!commentLines) commentLines = []
-          commentLines[i] = true
-          needComment = true
-        }
-      }
+      commentLines = getCommentLineFlags(sourceContent, commentMarkValue)
+      needComment = !!commentLines
     }
   }
 

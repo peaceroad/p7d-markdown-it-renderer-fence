@@ -1,9 +1,9 @@
 import {
-  classifyShikiScopeKeyword,
+  classifyShikiScopeRole,
   getShikiRawScopeName,
-  normalizeShikiKeywordLangAliasMap,
-  resolveShikiKeywordLangForFence,
-} from '../custom-highlight/shiki-keyword.js'
+  normalizeShikiRoleLangAliasMap,
+  resolveShikiRoleLangForFence,
+} from '../custom-highlight/shiki-role.js'
 import {
   escapeHtmlAttr,
   getCustomHighlightPayloadMap,
@@ -20,6 +20,7 @@ import {
 } from '../custom-highlight/scope-name.js'
 import {
   commentLineClass,
+  getCommentLineRanges,
   normalizeEmphasisRanges,
 } from './render-shared.js'
 import {
@@ -46,9 +47,9 @@ const defaultCustomHighlightOpt = {
   scopePrefix: 'hl',
   includeScopeStyles: true,
   shikiScopeMode: 'auto',
-  shikiKeywordClassifier: null,
-  shikiKeywordLangResolver: null,
-  shikiKeywordLangAliases: null,
+  shikiRoleClassifier: null,
+  shikiRoleLangResolver: null,
+  shikiRoleLangAliases: null,
 }
 
 const normalizeCustomHighlightProvider = (provider) => {
@@ -60,7 +61,7 @@ const normalizeCustomHighlightProvider = (provider) => {
 const normalizeShikiScopeMode = (mode) => {
   const key = String(mode || '').trim().toLowerCase()
   if (!key) return null
-  if (key === 'keyword') return 'keyword'
+  if (key === 'role') return 'role'
   if (key === 'semantic') return 'semantic'
   if (key === 'color') return 'color'
   if (key === 'auto') return 'auto'
@@ -135,7 +136,7 @@ const buildShikiInternalLangAliasMap = (highlighter) => {
     } catch (e) {}
     rawMap[rawName] = canonical
   }
-  return normalizeShikiKeywordLangAliasMap(rawMap)
+  return normalizeShikiRoleLangAliasMap(rawMap)
 }
 
 const normalizeCustomHighlightOpt = (opt = {}) => {
@@ -162,11 +163,11 @@ const normalizeCustomHighlightOpt = (opt = {}) => {
   } else {
     next.theme = normalizedTheme.singleTheme || null
   }
-  if (typeof next.shikiKeywordClassifier !== 'function') next.shikiKeywordClassifier = null
-  if (typeof next.shikiKeywordLangResolver !== 'function') next.shikiKeywordLangResolver = null
-  next.shikiKeywordLangAliases = normalizeShikiKeywordLangAliasMap(next.shikiKeywordLangAliases)
+  if (typeof next.shikiRoleClassifier !== 'function') next.shikiRoleClassifier = null
+  if (typeof next.shikiRoleLangResolver !== 'function') next.shikiRoleLangResolver = null
+  next.shikiRoleLangAliases = normalizeShikiRoleLangAliasMap(next.shikiRoleLangAliases)
   next._shikiInternalLangAliasMap =
-    (next.provider === 'shiki' && next.shikiScopeMode === 'keyword')
+    (next.provider === 'shiki' && next.shikiScopeMode === 'role')
       ? buildShikiInternalLangAliasMap(next.highlighter)
       : null
   const fallbackOn = Array.isArray(next.fallbackOn) ? next.fallbackOn : fallbackOnDefault
@@ -272,19 +273,20 @@ const sameScopeStyles = (a, b) => {
   return true
 }
 
-const getLogicalLinesAndOffsets = (text) => {
-  const rawLines = text.split('\n')
-  const logicalLineCount = rawLines.length > 0 && rawLines[rawLines.length - 1] === '' ? rawLines.length - 1 : rawLines.length
-  const lines = new Array(logicalLineCount)
-  const offsets = new Array(logicalLineCount)
-  let cursor = 0
-  for (let i = 0; i < logicalLineCount; i++) {
-    const line = rawLines[i]
-    lines[i] = line
-    offsets[i] = [cursor, cursor + line.length]
-    cursor += line.length + 1
+const getLogicalLineOffsets = (text) => {
+  const str = String(text ?? '')
+  const offsets = []
+  if (!str) return offsets
+  let lineStart = 0
+  for (let i = 0; i < str.length; i++) {
+    const code = str.charCodeAt(i)
+    if (code !== 10 && code !== 13) continue
+    offsets.push([lineStart, i])
+    if (code === 13 && i + 1 < str.length && str.charCodeAt(i + 1) === 10) i++
+    lineStart = i + 1
   }
-  return { lines, offsets }
+  if (lineStart < str.length) offsets.push([lineStart, str.length])
+  return offsets
 }
 
 const getShikiTokenStyle = (token) => {
@@ -459,21 +461,21 @@ const hasShikiOffsets = (tokenLines) => {
   return false
 }
 
-const getShikiScopeName = (tok, lang, style, opt, preResolvedKeywordLang = '') => {
+const getShikiScopeName = (tok, lang, style, opt, preResolvedRoleLang = '') => {
   const scopeMode = (opt && opt.shikiScopeMode) || 'auto'
   const rawScope = getShikiRawScopeName(tok)
-  let customKeywordName = null
-  const isKeywordScopeMode = scopeMode === 'keyword'
-  if (isKeywordScopeMode && opt && typeof opt.shikiKeywordClassifier === 'function') {
+  let customRoleName = null
+  const isRoleScopeMode = scopeMode === 'role'
+  if (isRoleScopeMode && opt && typeof opt.shikiRoleClassifier === 'function') {
     try {
-      const customName = opt.shikiKeywordClassifier(rawScope, tok, { lang, style, scopeMode })
-      if (customName != null && customName !== '') customKeywordName = String(customName)
+      const customName = opt.shikiRoleClassifier(rawScope, tok, { lang, style, scopeMode })
+      if (customName != null && customName !== '') customRoleName = String(customName)
     } catch (e) {}
   }
-  if (isKeywordScopeMode) {
-    if (customKeywordName) return 'shiki-' + customKeywordName
-    const bucket = classifyShikiScopeKeyword(rawScope, tok, lang, opt, preResolvedKeywordLang)
-    return 'shiki-' + bucket
+  if (isRoleScopeMode) {
+    if (customRoleName) return 'shiki-role-' + customRoleName
+    const bucket = classifyShikiScopeRole(rawScope, tok, lang, opt, preResolvedRoleLang)
+    return 'shiki-role-' + bucket
   }
   if (scopeMode === 'semantic') {
     if (rawScope) return 'shiki-' + rawScope
@@ -515,11 +517,11 @@ const createRangesFromShikiTokens = (lang, tokenLines, opt) => {
     scopeMode === 'auto' ||
     scopeMode === 'color' ||
     scopeMode === 'semantic' ||
-    (scopeMode === 'keyword' && !!(opt && typeof opt.shikiKeywordClassifier === 'function'))
+    (scopeMode === 'role' && !!(opt && typeof opt.shikiRoleClassifier === 'function'))
   const needTokenStyle = includeScopeStyles || needStyleForScopeName
-  let preResolvedKeywordLang = ''
-  if (scopeMode === 'keyword' && (!opt || typeof opt.shikiKeywordLangResolver !== 'function')) {
-    preResolvedKeywordLang = resolveShikiKeywordLangForFence(lang, opt)
+  let preResolvedRoleLang = ''
+  if (scopeMode === 'role' && (!opt || typeof opt.shikiRoleLangResolver !== 'function')) {
+    preResolvedRoleLang = resolveShikiRoleLangForFence(lang, opt)
   }
   let cursor = 0
   for (let i = 0; i < tokenLines.length; i++) {
@@ -534,7 +536,7 @@ const createRangesFromShikiTokens = (lang, tokenLines, opt) => {
       const start = hasOffset ? tok.offset : cursor
       const end = start + content.length
       const style = needTokenStyle ? getShikiTokenStyle(tok) : null
-      const scope = getShikiScopeName(tok, lang, style, opt, preResolvedKeywordLang)
+      const scope = getShikiScopeName(tok, lang, style, opt, preResolvedRoleLang)
       entries.push({ scope, start, end, style })
       cursor = end
     }
@@ -551,6 +553,7 @@ const normalizeCustomProviderRanges = (result) => {
   const entries = []
   for (const range of source.ranges) {
     let scope
+    let scopeIndex = null
     let start
     let end
     let style
@@ -567,10 +570,11 @@ const normalizeCustomProviderRanges = (result) => {
     } else {
       continue
     }
-    if (typeof scope === 'number' && scopes && scopes[scope] != null) scope = scopes[scope]
+    if (Number.isSafeInteger(scope)) scopeIndex = scope
+    if (scopeIndex != null && scopes && scopes[scopeIndex] != null) scope = scopes[scopeIndex]
     if (scope == null) continue
     if (!style && scopeStyles) {
-      if (typeof scope === 'number' && Array.isArray(scopeStyles)) style = scopeStyles[scope]
+      if (scopeIndex != null && Array.isArray(scopeStyles)) style = scopeStyles[scopeIndex]
       else style = scopeStyles[String(scope)]
     }
     entries.push({ scope: String(scope), start, end, style: normalizeScopeStyle(style) })
@@ -609,7 +613,12 @@ const buildApiPayload = (entries, text, lang, engine, scopePrefix, includeScopeS
       }
       scopeKeyToIndex.set(key, scopeIndex)
     }
-    ranges.push([scopeIndex, start, end])
+    const previousRange = ranges.length ? ranges[ranges.length - 1] : null
+    if (previousRange && previousRange[0] === scopeIndex && previousRange[2] === start) {
+      previousRange[2] = end
+    } else {
+      ranges.push([scopeIndex, start, end])
+    }
   }
   const payload = {
     v: customHighlightPayloadSchemaVersion,
@@ -629,8 +638,8 @@ const pushLineFeatureRanges = (entries, content, emphasizeLines, setEmphasizeLin
   const needsEmphasis = !!(setEmphasizeLines && emphasizeLines && emphasizeLines.length > 0)
   const needsCommentScan = !!(commentMarkValue && content.indexOf(commentMarkValue) !== -1)
   if (!needsEmphasis && !needsCommentScan) return
-  const { lines, offsets } = getLogicalLinesAndOffsets(content)
-  const maxLine = lines.length
+  const offsets = needsEmphasis ? getLogicalLineOffsets(content) : null
+  const maxLine = offsets ? offsets.length : 0
   if (needsEmphasis) {
     const normalized = normalizeEmphasisRanges(emphasizeLines, maxLine)
     for (const [s, e] of normalized) {
@@ -640,11 +649,11 @@ const pushLineFeatureRanges = (entries, content, emphasizeLines, setEmphasizeLin
     }
   }
   if (needsCommentScan) {
-    for (let i = 0; i < lines.length; i++) {
-      if (lines[i].trimStart().startsWith(commentMarkValue)) {
-        const [start, end] = offsets[i]
-        if (end > start) entries.push({ scope: commentLineClass, start, end })
-      }
+    const ranges = getCommentLineRanges(content, commentMarkValue)
+    if (!ranges) return
+    for (let i = 0; i < ranges.length; i++) {
+      const [start, end] = ranges[i]
+      entries.push({ scope: commentLineClass, start, end })
     }
   }
 }

@@ -1,3 +1,12 @@
+const isTransientShikiPrewarmError = (error) => {
+  return !!(
+    error &&
+    error instanceof TypeError &&
+    typeof error.message === 'string' &&
+    error.message.includes('startIndex')
+  )
+}
+
 const prewarmShikiHighlighter = (highlighter, samples, theme, options = {}) => {
   if (!highlighter || typeof highlighter.codeToTokens !== 'function') return
   if (!Array.isArray(samples) || !samples.length) return
@@ -13,7 +22,15 @@ const prewarmShikiHighlighter = (highlighter, samples, theme, options = {}) => {
     if (!code.endsWith('\n')) code += '\n'
     const tokenOption = { lang, theme }
     if (options.includeExplanation) tokenOption.includeExplanation = 'scopeName'
-    highlighter.codeToTokens(code, tokenOption)
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        highlighter.codeToTokens(code, tokenOption)
+        break
+      } catch (error) {
+        if (attempt < 2 && isTransientShikiPrewarmError(error)) continue
+        throw error
+      }
+    }
   }
 }
 

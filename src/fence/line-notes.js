@@ -5,17 +5,36 @@ import {
 const lineNotesRuleName = 'renderer_fence_line_notes'
 const lineNotesMetaKey = '__rendererFenceLineNotes'
 const lineNotesInstalledKey = '__rendererFenceLineNotesInstalled'
-const fenceInfoNameReg = /^([^{\s]*)/
 const lineNoteHeaderReg = /^\s*([1-9]\d*)(?:\s*-\s*([1-9]\d*))?\s*[:：]\s*(.*)$/
 const lineNoteContinuationReg = /^(?: {2,}|\t)/
-const lineNoteFenceNameSet = new Set(['line-notes', 'notes'])
 const lineNoteAttrsReg = /^(.*?)(?:\s+\{([^{}]+)\})\s*$/
 const lineNoteAttrsOnlyReg = /^\{([^{}]+)\}\s*$/
 const lineNoteWidthReg = /^(?:\d+(?:\.\d+)?|\.\d+)(?:px|em|rem|ch|vw|svw|lvw|dvw|%)$/
 
-const getFenceInfoName = (info) => {
-  const match = String(info ?? '').trim().match(fenceInfoNameReg)
-  return match ? match[1] : ''
+const canContainLineNotes = (state) => {
+  const src = state && state.src
+  return typeof src === 'string' && src.indexOf('notes') !== -1
+}
+
+const isInfoWhitespaceCode = (code) => {
+  return code === 32 || code === 9 || code === 10 || code === 13 || code === 12
+}
+
+const isInfoNameEnd = (str, pos) => {
+  if (pos >= str.length) return true
+  const code = str.charCodeAt(pos)
+  return code === 123 || isInfoWhitespaceCode(code)
+}
+
+const infoNameStartsWith = (info, name) => {
+  const str = String(info ?? '')
+  let pos = 0
+  while (pos < str.length && isInfoWhitespaceCode(str.charCodeAt(pos))) pos++
+  return str.startsWith(name, pos) && isInfoNameEnd(str, pos + name.length)
+}
+
+const isLineNoteFenceInfo = (info) => {
+  return infoNameStartsWith(info, 'line-notes') || infoNameStartsWith(info, 'notes')
 }
 
 const stripContinuationIndent = (line) => {
@@ -155,6 +174,7 @@ const installLineNotesCoreRule = (md) => {
   if (!md || md[lineNotesInstalledKey]) return
   md[lineNotesInstalledKey] = true
   md.core.ruler.after('block', lineNotesRuleName, (state) => {
+    if (!canContainLineNotes(state)) return
     const tokens = state && state.tokens
     if (!Array.isArray(tokens) || tokens.length < 2) return
 
@@ -162,10 +182,8 @@ const installLineNotesCoreRule = (md) => {
       const token = tokens[i]
       const next = tokens[i + 1]
       if (!token || token.type !== 'fence' || !next || next.type !== 'fence') continue
-      const nextName = getFenceInfoName(next.info)
-      if (!lineNoteFenceNameSet.has(nextName)) continue
-      const currentName = getFenceInfoName(token.info)
-      if (lineNoteFenceNameSet.has(currentName)) continue
+      if (!isLineNoteFenceInfo(next.info)) continue
+      if (isLineNoteFenceInfo(token.info)) continue
       const notes = parseLineNotesContent(next.content)
       if (!notes || !notes.length) continue
       setTokenLineNotes(token, notes)

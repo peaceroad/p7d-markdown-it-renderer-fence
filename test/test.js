@@ -19,6 +19,8 @@ import {
   clearCustomHighlights as clearCustomHighlightsRuntimeOnly,
   observeCustomHighlights as observeCustomHighlightsRuntimeOnly,
 } from '../src/entry/custom-highlight-runtime.js'
+import { parseHtmlAttrs } from '../src/utils/attr-utils.js'
+import { parsePreCodeWrapper } from '../src/utils/pre-code-wrapper-parser.js'
 import mditAttrs from 'markdown-it-attrs'
 import highlightjs from 'highlight.js'
 import { createHighlighter } from 'shiki'
@@ -258,25 +260,25 @@ const mdApiShikiProviderHighlighterExplanation = mdit({ html: true, langPrefix: 
     shikiScopeMode: 'semantic',
   },
 }).use(mditAttrs)
-const mdApiShikiProviderKeyword = mdit({ html: true, langPrefix: 'language-' }).use(mditRendererFence, {
+const mdApiShikiProviderRole = mdit({ html: true, langPrefix: 'language-' }).use(mditRendererFence, {
   highlightRenderer: 'api',
   customHighlight: {
     provider: 'shiki',
     highlighter: shikiHighlighter,
     theme: 'github-light',
     includeScopeStyles: false,
-    shikiScopeMode: 'keyword',
+    shikiScopeMode: 'role',
   },
 }).use(mditAttrs)
-const mdApiShikiProviderKeywordClassifier = mdit({ html: true, langPrefix: 'language-' }).use(mditRendererFence, {
+const mdApiShikiProviderRoleClassifier = mdit({ html: true, langPrefix: 'language-' }).use(mditRendererFence, {
   highlightRenderer: 'api',
   customHighlight: {
     provider: 'shiki',
     highlighter: shikiHighlighter,
     theme: 'github-light',
     includeScopeStyles: false,
-    shikiScopeMode: 'keyword',
-    shikiKeywordClassifier: (rawScope) => {
+    shikiScopeMode: 'role',
+    shikiRoleClassifier: (rawScope) => {
       const text = String(rawScope || '')
       if (text.includes('entity.name.function')) return 'fn'
       if (text.includes('constant.numeric')) return 'num'
@@ -284,7 +286,7 @@ const mdApiShikiProviderKeywordClassifier = mdit({ html: true, langPrefix: 'lang
     },
   },
 }).use(mditAttrs)
-const mdApiShikiProviderKeywordLangResolver = mdit({ html: true, langPrefix: 'language-' }).use(mditRendererFence, {
+const mdApiShikiProviderRoleLangResolver = mdit({ html: true, langPrefix: 'language-' }).use(mditRendererFence, {
   highlightRenderer: 'api',
   customHighlight: {
     provider: 'shiki',
@@ -299,10 +301,10 @@ const mdApiShikiProviderKeywordLangResolver = mdit({ html: true, langPrefix: 'la
       getLanguage: (name) => ({ name: (name === 'js') ? 'javascript' : String(name || '') }),
     },
     includeScopeStyles: false,
-    shikiScopeMode: 'keyword',
+    shikiScopeMode: 'role',
   },
 }).use(mditAttrs)
-const mdApiShikiProviderKeywordLangResolverHook = mdit({ html: true, langPrefix: 'language-' }).use(mditRendererFence, {
+const mdApiShikiProviderRoleLangResolverHook = mdit({ html: true, langPrefix: 'language-' }).use(mditRendererFence, {
   highlightRenderer: 'api',
   customHighlight: {
     provider: 'shiki',
@@ -317,21 +319,21 @@ const mdApiShikiProviderKeywordLangResolverHook = mdit({ html: true, langPrefix:
       getLanguage: (name) => ({ name: (name === 'js') ? 'javascript' : String(name || '') }),
     },
     includeScopeStyles: false,
-    shikiScopeMode: 'keyword',
-    shikiKeywordLangResolver: (lang) => {
+    shikiScopeMode: 'role',
+    shikiRoleLangResolver: (lang) => {
       if (lang === 'x-unknown') return 'javascript'
       return null
     },
   },
 }).use(mditAttrs)
-const mdApiShikiProviderKeywordAliasCoverage = mdit({ html: true, langPrefix: 'language-' }).use(mditRendererFence, {
+const mdApiShikiProviderRoleAliasCoverage = mdit({ html: true, langPrefix: 'language-' }).use(mditRendererFence, {
   highlightRenderer: 'api',
   customHighlight: {
     provider: 'shiki',
     highlighter: shikiHighlighter,
     theme: 'github-light',
     includeScopeStyles: false,
-    shikiScopeMode: 'keyword',
+    shikiScopeMode: 'role',
   },
 }).use(mditAttrs)
 const mdApiShikiProviderScopeModeSemantic = mdit({ html: true, langPrefix: 'language-' }).use(mditRendererFence, {
@@ -1434,6 +1436,39 @@ const runApiRendererAliasTest = () => {
   }
 }
 
+const runApiLineFeatureDisableDecisionTest = () => {
+  console.log('===========================================================')
+  console.log('api-line-feature-disable-decision')
+  try {
+    const calls = []
+    const mdApiDisableLineFeatures = mdit({ html: true, langPrefix: 'language-' }).use(mditRendererFence, {
+      highlightRenderer: 'api',
+      onFenceDecision: (data) => calls.push(data),
+      customHighlight: {
+        provider: 'custom',
+        lineFeatureStrategy: 'disable',
+        getRanges: () => ({ ranges: [] }),
+      },
+    }).use(mditAttrs)
+    mdApiDisableLineFeatures.render('```js {start="1" em-lines="1" comment-mark="//"}\n// comment\n```\n')
+    assert.ok(calls.length > 0)
+    const last = calls[calls.length - 1]
+    assert.strictEqual(last.renderer, 'api')
+    assert.strictEqual(last.lineFeatureStrategy, 'disable')
+    assert.ok(Array.isArray(last.disabledFeatures))
+    assert.ok(last.disabledFeatures.includes('setLineNumber'))
+    assert.ok(last.disabledFeatures.includes('setEmphasizeLines'))
+    assert.ok(last.disabledFeatures.includes('comment-mark'))
+    assert.ok(last.disabledFeatures.includes('line-notes'))
+    console.log('Test: api-line-feature-disable-decision >>>')
+    return true
+  } catch (e) {
+    console.log('incorrect:')
+    console.log(e)
+    return false
+  }
+}
+
 const runApiShikiProviderNoStylesTest = () => {
   console.log('===========================================================')
   console.log('api-shiki-provider-no-scope-styles')
@@ -1584,25 +1619,25 @@ const runApiShikiProviderHighlighterExplanationTest = () => {
   }
 }
 
-const runApiShikiProviderKeywordTest = () => {
+const runApiShikiProviderRoleTest = () => {
   console.log('===========================================================')
-  console.log('api-shiki-provider-keyword')
+  console.log('api-shiki-provider-role')
   try {
     const env = {}
     const markdown = '```javascript\nconst x = 1\n```\n'
-    mdApiShikiProviderKeyword.render(markdown, env)
+    mdApiShikiProviderRole.render(markdown, env)
     assert.ok(env.rendererFenceCustomHighlights)
     const payload = env.rendererFenceCustomHighlights['hl-1']
     assert.ok(payload)
     assert.strictEqual(payload.engine, 'shiki')
     assert.ok(Array.isArray(payload.scopes) && payload.scopes.length > 0)
-    assert.ok(payload.scopes.every(name => name.startsWith('hl-shiki-')))
+    assert.ok(payload.scopes.every(name => name.startsWith('hl-shiki-role-')))
     assert.ok(payload.scopes.some(name => name.endsWith('-keyword')))
     assert.ok(payload.scopes.some(name => name.endsWith('-number')))
     assert.ok(payload.scopes.every(name => !name.endsWith('-js')))
     assert.ok(payload.scopes.every(name => !name.includes('object-object')))
     assert.ok(!Object.prototype.hasOwnProperty.call(payload, 'scopeStyles'))
-    console.log('Test: api-shiki-provider-keyword >>>')
+    console.log('Test: api-shiki-provider-role >>>')
     return true
   } catch (e) {
     console.log('incorrect:')
@@ -1635,30 +1670,30 @@ const runApiShikiProviderScopeModeSemanticTest = () => {
   }
 }
 
-const runApiShikiProviderScopeModeKeywordTest = () => {
+const runApiShikiProviderScopeModeRoleTest = () => {
   console.log('===========================================================')
-  console.log('api-shiki-provider-scope-mode-keyword')
+  console.log('api-shiki-provider-scope-mode-role')
   try {
-    const mdKeyword = mdit({ html: true, langPrefix: 'language-' }).use(mditRendererFence, {
+    const mdRole = mdit({ html: true, langPrefix: 'language-' }).use(mditRendererFence, {
       highlightRenderer: 'api',
       customHighlight: {
         provider: 'shiki',
         highlighter: shikiHighlighter,
         theme: 'github-light',
         includeScopeStyles: false,
-        shikiScopeMode: 'keyword',
+        shikiScopeMode: 'role',
       },
     }).use(mditAttrs)
     const env = {}
-    mdKeyword.render('```php\n$list = [1, 2];\n$next = array_slice($list, 0, 1);\n```\n', env)
+    mdRole.render('```php\n$list = [1, 2];\n$next = array_slice($list, 0, 1);\n```\n', env)
     const payload = env.rendererFenceCustomHighlights['hl-1']
     assert.ok(payload)
     assert.ok(Array.isArray(payload.scopes) && payload.scopes.length > 0)
-    assert.ok(payload.scopes.every(name => name.startsWith('hl-shiki-')))
+    assert.ok(payload.scopes.every(name => name.startsWith('hl-shiki-role-')))
     assert.ok(payload.scopes.some(name => name.endsWith('-title-function-builtin') || name.endsWith('-variable-const') || name.endsWith('-keyword')))
     assert.ok(payload.scopes.every(name => !name.endsWith('-php')))
 
-    console.log('Test: api-shiki-provider-scope-mode-keyword >>>')
+    console.log('Test: api-shiki-provider-scope-mode-role >>>')
     return true
   } catch (e) {
     console.log('incorrect:')
@@ -1667,13 +1702,13 @@ const runApiShikiProviderScopeModeKeywordTest = () => {
   }
 }
 
-const runApiShikiProviderKeywordClassifierTest = () => {
+const runApiShikiProviderRoleClassifierTest = () => {
   console.log('===========================================================')
-  console.log('api-shiki-provider-keyword-classifier')
+  console.log('api-shiki-provider-role-classifier')
   try {
     const env = {}
     const markdown = '```javascript\nconst x = 1\n```\n'
-    mdApiShikiProviderKeywordClassifier.render(markdown, env)
+    mdApiShikiProviderRoleClassifier.render(markdown, env)
     assert.ok(env.rendererFenceCustomHighlights)
     const payload = env.rendererFenceCustomHighlights['hl-1']
     assert.ok(payload)
@@ -1681,7 +1716,7 @@ const runApiShikiProviderKeywordClassifierTest = () => {
     assert.ok(Array.isArray(payload.scopes) && payload.scopes.length > 0)
     assert.ok(payload.scopes.some(name => name.endsWith('-num')))
     assert.ok(payload.scopes.some(name => name.endsWith('-keyword')))
-    console.log('Test: api-shiki-provider-keyword-classifier >>>')
+    console.log('Test: api-shiki-provider-role-classifier >>>')
     return true
   } catch (e) {
     console.log('incorrect:')
@@ -1690,20 +1725,20 @@ const runApiShikiProviderKeywordClassifierTest = () => {
   }
 }
 
-const runApiShikiProviderKeywordLangResolverTest = () => {
+const runApiShikiProviderRoleLangResolverTest = () => {
   console.log('===========================================================')
-  console.log('api-shiki-provider-keyword-lang-resolver')
+  console.log('api-shiki-provider-role-lang-resolver')
   try {
     const env = {}
     const markdown = '```x-unknown\nconst value\n```\n'
-    mdApiShikiProviderKeywordLangResolver.render(markdown, env)
+    mdApiShikiProviderRoleLangResolver.render(markdown, env)
     assert.ok(env.rendererFenceCustomHighlights)
     const payload = env.rendererFenceCustomHighlights['hl-1']
     assert.ok(payload)
     assert.strictEqual(payload.engine, 'shiki')
     assert.ok(Array.isArray(payload.scopes) && payload.scopes.length > 0)
-    assert.ok(payload.scopes.some(name => name.endsWith('-keyword')), `expected keyword bucket in scopes: ${payload.scopes.join(', ')}`)
-    console.log('Test: api-shiki-provider-keyword-lang-resolver >>>')
+    assert.ok(payload.scopes.some(name => name.endsWith('-keyword')), `expected role bucket in scopes: ${payload.scopes.join(', ')}`)
+    console.log('Test: api-shiki-provider-role-lang-resolver >>>')
     return true
   } catch (e) {
     console.log('incorrect:')
@@ -1712,20 +1747,20 @@ const runApiShikiProviderKeywordLangResolverTest = () => {
   }
 }
 
-const runApiShikiProviderKeywordLangResolverHookTest = () => {
+const runApiShikiProviderRoleLangResolverHookTest = () => {
   console.log('===========================================================')
-  console.log('api-shiki-provider-keyword-lang-resolver-hook')
+  console.log('api-shiki-provider-role-lang-resolver-hook')
   try {
     const env = {}
     const markdown = '```x-unknown\nconst value\n```\n'
-    mdApiShikiProviderKeywordLangResolverHook.render(markdown, env)
+    mdApiShikiProviderRoleLangResolverHook.render(markdown, env)
     assert.ok(env.rendererFenceCustomHighlights)
     const payload = env.rendererFenceCustomHighlights['hl-1']
     assert.ok(payload)
     assert.strictEqual(payload.engine, 'shiki')
     assert.ok(Array.isArray(payload.scopes) && payload.scopes.length > 0)
-    assert.ok(payload.scopes.some(name => name.endsWith('-keyword')), `expected keyword bucket in scopes: ${payload.scopes.join(', ')}`)
-    console.log('Test: api-shiki-provider-keyword-lang-resolver-hook >>>')
+    assert.ok(payload.scopes.some(name => name.endsWith('-keyword')), `expected role bucket in scopes: ${payload.scopes.join(', ')}`)
+    console.log('Test: api-shiki-provider-role-lang-resolver-hook >>>')
     return true
   } catch (e) {
     console.log('incorrect:')
@@ -1734,9 +1769,9 @@ const runApiShikiProviderKeywordLangResolverHookTest = () => {
   }
 }
 
-const runApiShikiProviderKeywordAliasCoverageTest = () => {
+const runApiShikiProviderRoleAliasCoverageTest = () => {
   console.log('===========================================================')
-  console.log('api-shiki-provider-keyword-alias-coverage')
+  console.log('api-shiki-provider-role-alias-coverage')
   try {
     const cases = [
       { lang: 'js', code: 'const x = 1', bucket: 'keyword' },
@@ -1751,7 +1786,7 @@ const runApiShikiProviderKeywordAliasCoverageTest = () => {
     for (const item of cases) {
       const env = {}
       const markdown = `\`\`\`${item.lang}\n${item.code}\n\`\`\`\n`
-      mdApiShikiProviderKeywordAliasCoverage.render(markdown, env)
+      mdApiShikiProviderRoleAliasCoverage.render(markdown, env)
       assert.ok(env.rendererFenceCustomHighlights, `missing payload map for ${item.lang}`)
       const payload = env.rendererFenceCustomHighlights['hl-1']
       assert.ok(payload, `missing payload block for ${item.lang}`)
@@ -1762,7 +1797,7 @@ const runApiShikiProviderKeywordAliasCoverageTest = () => {
         `expected ${item.bucket} bucket for ${item.lang}, scopes=${payload.scopes.join(', ')}`,
       )
     }
-    console.log('Test: api-shiki-provider-keyword-alias-coverage >>>')
+    console.log('Test: api-shiki-provider-role-alias-coverage >>>')
     return true
   } catch (e) {
     console.log('incorrect:')
@@ -1869,6 +1904,22 @@ const runCustomHighlightOptionValidationWarnOnceTest = () => {
     assert.strictEqual(strategyHits.length, 1)
     const scopeModeHits = warns.filter((msg) => msg.includes('Invalid customHighlight.shikiScopeMode'))
     assert.strictEqual(scopeModeHits.length, 1)
+
+    process.env.NODE_ENV = 'production'
+    mdit({ html: true, langPrefix: 'language-' })
+      .use(mditAttrs)
+      .use(mditRendererFence, {
+        highlightRenderer: 'api',
+        customHighlight: {
+          provider: 'custom',
+          getRanges: () => ({ ranges: [[0, 0, 1]], scopes: ['x'] }),
+          unknownProdOnlyFlag: true,
+        },
+      })
+      .render('```txt\na\n```\n')
+    const productionHits = warns.filter((msg) => msg.includes('unknownProdOnlyFlag'))
+    assert.strictEqual(productionHits.length, 0)
+
     console.log('Test: custom-highlight-option-validation-warn-once >>>')
     return true
   } catch (e) {
@@ -1949,6 +2000,80 @@ const runEnvReuseResetTest = () => {
     assert.ok(env.rendererFenceCustomHighlights['hl-1'])
     assert.ok(!env.rendererFenceCustomHighlights['hl-2'])
     console.log('Test: custom-highlight-env-reuse-reset >>>')
+    return true
+  } catch (e) {
+    console.log('incorrect:')
+    console.log(e)
+    return false
+  }
+}
+
+const runDuplicateUseCustomHighlightEnvInitTest = () => {
+  console.log('===========================================================')
+  console.log('custom-highlight-duplicate-use-env-init')
+  try {
+    const mdDuplicate = mdit({ html: true, langPrefix: 'language-' })
+      .use(mditRendererFence, {
+        highlightRenderer: 'api',
+        customHighlight: {
+          provider: 'custom',
+          getRanges: () => [{ scope: 'first', start: 0, end: 1 }],
+        },
+      })
+      .use(mditRendererFence, {
+        highlightRenderer: 'api',
+        customHighlight: {
+          provider: 'custom',
+          getRanges: () => [{ scope: 'second', start: 0, end: 1 }],
+        },
+      })
+
+    const rules = mdDuplicate.core.ruler.__rules__ || []
+    const envInitRuleCount = rules.filter((rule) => rule && rule.name === 'renderer_fence_custom_highlight_env_init').length
+    assert.strictEqual(envInitRuleCount, 1)
+
+    const env = {}
+    mdDuplicate.render('```txt\nabc\n```\n', env)
+    const payload = env.rendererFenceCustomHighlights && env.rendererFenceCustomHighlights['hl-1']
+    assert.ok(payload)
+    assert.ok(payload.scopes.includes('hl-second'))
+    assert.ok(!payload.scopes.includes('hl-first'))
+    console.log('Test: custom-highlight-duplicate-use-env-init >>>')
+    return true
+  } catch (e) {
+    console.log('incorrect:')
+    console.log(e)
+    return false
+  }
+}
+
+const runPreCodeAttrParserEdgeTest = () => {
+  console.log('===========================================================')
+  console.log('pre-code-attr-parser-edge')
+  try {
+    const wrapper = parsePreCodeWrapper('<pre data-title="a > b" data-width=\'10ch\' disabled><code class="language-js" data-note=\'x > y\' data-empty>const x = 1\n</code></pre>')
+    assert.ok(wrapper)
+    assert.strictEqual(wrapper.content, 'const x = 1\n')
+
+    const preAttrs = parseHtmlAttrs(wrapper.preAttrsText)
+    const codeAttrs = parseHtmlAttrs(wrapper.codeAttrsText)
+    assert.deepStrictEqual(preAttrs, [
+      ['data-title', 'a > b'],
+      ['data-width', '10ch'],
+      ['disabled', ''],
+    ])
+    assert.deepStrictEqual(codeAttrs, [
+      ['class', 'language-js'],
+      ['data-note', 'x > y'],
+      ['data-empty', ''],
+    ])
+
+    assert.strictEqual(
+      parsePreCodeWrapper('<pre><code title="unterminated>x</code></pre>'),
+      null,
+      'unterminated quoted attr should fail closed',
+    )
+    console.log('Test: pre-code-attr-parser-edge >>>')
     return true
   } catch (e) {
     console.log('incorrect:')
@@ -2370,6 +2495,12 @@ try {
   assert.strictEqual(mdNoExtraSampLang.render('```shell\na\n```\n'), '<pre><code class="language-shell">a\n</code></pre>\n')
   assert.strictEqual(mdNoExtraSampLang.render('```samp\na\n```\n'), '<pre><samp>a\n</samp></pre>\n')
   assert.strictEqual(mdSpecialSampLang.render('```c++\na\n```\n'), '<pre><samp class="language-c++">a\n</samp></pre>\n')
+  assert.strictEqual(mdNoExtraSampLang.render('```bash {samp}\na\n```\n'), '<pre><samp class="language-bash">a\n</samp></pre>\n')
+  assert.strictEqual(md.render('```shell {code}\na\n```\n'), '<pre><code class="language-shell">a\n</code></pre>\n')
+  assert.strictEqual(mdNoExtraSampLang.render('```bash {samp=false}\na\n```\n'), '<pre><code class="language-bash">a\n</code></pre>\n')
+  assert.strictEqual(md.render('```shell {code=false}\na\n```\n'), '<pre><samp class="language-shell">a\n</samp></pre>\n')
+  assert.ok(mdApiCustom.render('```bash {samp}\na\n```\n', {}).includes('<samp class="language-bash">'))
+  assert.ok(mdApiCustom.render('```shell {code}\na\n```\n', {}).includes('<code class="language-shell">'))
   console.log('Test: samp-lang-option-inline >>>')
 } catch (e) {
   pass = false
@@ -2421,25 +2552,28 @@ pass = runApiFixture({
 }) && pass
 pass = runApiHljsProviderTest() && pass
 pass = runApiRendererAliasTest() && pass
+pass = runApiLineFeatureDisableDecisionTest() && pass
 pass = runApiShikiProviderNoStylesTest() && pass
 pass = runApiShikiProviderMultiThemeTest() && pass
 pass = runApiShikiProviderMissingHighlighterTest() && pass
 pass = runApiFallbackOnProviderErrorExcludedTest() && pass
 pass = runApiShikiProviderExplanationTest() && pass
 pass = runApiShikiProviderHighlighterExplanationTest() && pass
-pass = runApiShikiProviderKeywordTest() && pass
+pass = runApiShikiProviderRoleTest() && pass
 pass = runApiShikiProviderScopeModeSemanticTest() && pass
-pass = runApiShikiProviderScopeModeKeywordTest() && pass
-pass = runApiShikiProviderKeywordClassifierTest() && pass
-pass = runApiShikiProviderKeywordLangResolverTest() && pass
-pass = runApiShikiProviderKeywordLangResolverHookTest() && pass
-pass = runApiShikiProviderKeywordAliasCoverageTest() && pass
+pass = runApiShikiProviderScopeModeRoleTest() && pass
+pass = runApiShikiProviderRoleClassifierTest() && pass
+pass = runApiShikiProviderRoleLangResolverTest() && pass
+pass = runApiShikiProviderRoleLangResolverHookTest() && pass
+pass = runApiShikiProviderRoleAliasCoverageTest() && pass
 pass = runFenceDecisionHookTest() && pass
 pass = runFenceDecisionTimingHookTest() && pass
 pass = runCustomHighlightOptionValidationWarnOnceTest() && pass
 pass = runPayloadScriptHelperTest() && pass
 pass = runPayloadSchemaVersionContractTest() && pass
 pass = runEnvReuseResetTest() && pass
+pass = runDuplicateUseCustomHighlightEnvInitTest() && pass
+pass = runPreCodeAttrParserEdgeTest() && pass
 pass = runMarkdownItFenceLfNormalizationTest() && pass
 pass = runLineNotesNonAdjacentFenceTest() && pass
 pass = runLineNotesMismatchFallbackTest() && pass

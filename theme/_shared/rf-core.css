@@ -1,0 +1,164 @@
+/*! Renderer Fence shared base | MIT License */
+
+:root {
+  color-scheme: light dark;
+
+  --rf-code-bg: oklch(99.4% 0 0);
+  --rf-code-fg: oklch(4% 0 0);
+  --rf-code-muted: oklch(42% 0 0);
+  --rf-code-border: oklch(86% 0 0);
+
+  --rf-samp-bg: oklch(18% 0 0);
+  --rf-samp-fg: oklch(95% 0 0);
+  --rf-samp-muted: oklch(76% 0 0);
+  --rf-samp-border: oklch(41% 0 0);
+  --rf-samp-prompt: oklch(78% 0.13 285);
+
+  --rf-accent: oklch(50% 0.18 285);
+  --rf-accent-soft: oklch(94% 0.035 285);
+  --rf-accent-border: oklch(82% 0.08 285);
+
+  --rf-syntax-keyword: oklch(38% 0.255 25);
+  --rf-syntax-string: oklch(34% 0.235 250);
+  --rf-syntax-number: oklch(36% 0.245 260);
+  --rf-syntax-comment: oklch(39% 0.026 255);
+  --rf-syntax-type: oklch(38% 0.235 295);
+  --rf-syntax-title: oklch(39% 0.27 305);
+  --rf-syntax-variable: oklch(37% 0.205 80);
+  --rf-syntax-literal: oklch(36% 0.245 260);
+  --rf-syntax-tag: oklch(34% 0.18 150);
+  --rf-syntax-attribute: oklch(36% 0.23 260);
+  --rf-syntax-punctuation: oklch(12% 0.018 255);
+  --rf-syntax-meta: oklch(12% 0.018 255);
+
+  --rf-samp-syntax-keyword: oklch(78% 0.08 25);
+  --rf-samp-syntax-string: oklch(82% 0.055 250);
+  --rf-samp-syntax-number: oklch(80% 0.07 255);
+  --rf-samp-syntax-comment: oklch(75% 0.01 255);
+  --rf-samp-syntax-type: oklch(81% 0.06 295);
+  --rf-samp-syntax-title: oklch(82% 0.07 305);
+  --rf-samp-syntax-variable: oklch(82% 0.075 90);
+  --rf-samp-syntax-literal: oklch(80% 0.07 255);
+  --rf-samp-syntax-tag: oklch(81% 0.065 150);
+  --rf-samp-syntax-attribute: oklch(80% 0.07 255);
+  --rf-samp-syntax-punctuation: oklch(86% 0.012 255);
+
+  --rf-line-emphasis-bg: color-mix(in oklch, var(--rf-accent-soft) 70%, transparent);
+  --rf-line-number-fg: var(--rf-code-muted);
+  --rf-line-number-rule: color-mix(in oklch, var(--rf-code-border) 85%, transparent);
+  --rf-line-comment-bg: color-mix(in oklch, var(--rf-syntax-comment) 12%, transparent);
+  --rf-line-note-bg: oklch(100% 0 0);
+  --rf-line-note-border: var(--rf-accent-border);
+  --rf-line-note-fg: var(--rf-code-muted);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --rf-code-bg: oklch(18% 0 0);
+    --rf-code-fg: oklch(95% 0 0);
+    --rf-code-muted: oklch(76% 0 0);
+    --rf-code-border: oklch(38% 0 0);
+
+    --rf-samp-bg: oklch(99.4% 0 0);
+    --rf-samp-fg: oklch(4% 0 0);
+    --rf-samp-muted: oklch(42% 0 0);
+    --rf-samp-border: oklch(86% 0 0);
+    --rf-samp-prompt: oklch(50% 0.18 285);
+
+    --rf-accent: oklch(78% 0.13 285);
+    --rf-accent-soft: oklch(27% 0.05 285);
+    --rf-accent-border: oklch(48% 0.11 285);
+
+    --rf-syntax-keyword: oklch(78% 0.08 25);
+    --rf-syntax-string: oklch(82% 0.055 250);
+    --rf-syntax-number: oklch(80% 0.07 255);
+    --rf-syntax-comment: oklch(75% 0.01 255);
+    --rf-syntax-type: oklch(81% 0.06 295);
+    --rf-syntax-title: oklch(82% 0.07 305);
+    --rf-syntax-variable: oklch(82% 0.075 90);
+    --rf-syntax-literal: oklch(80% 0.07 255);
+    --rf-syntax-tag: oklch(81% 0.065 150);
+    --rf-syntax-attribute: oklch(80% 0.07 255);
+    --rf-syntax-punctuation: oklch(86% 0.012 255);
+    --rf-syntax-meta: oklch(86% 0.012 255);
+
+    --rf-samp-syntax-keyword: oklch(38% 0.255 25);
+    --rf-samp-syntax-string: oklch(34% 0.235 250);
+    --rf-samp-syntax-number: oklch(36% 0.245 260);
+    --rf-samp-syntax-comment: oklch(39% 0.026 255);
+    --rf-samp-syntax-type: oklch(38% 0.235 295);
+    --rf-samp-syntax-title: oklch(39% 0.27 305);
+    --rf-samp-syntax-variable: oklch(37% 0.205 80);
+    --rf-samp-syntax-literal: oklch(36% 0.245 260);
+    --rf-samp-syntax-tag: oklch(34% 0.18 150);
+    --rf-samp-syntax-attribute: oklch(36% 0.23 260);
+    --rf-samp-syntax-punctuation: oklch(12% 0.018 255);
+
+    --rf-line-emphasis-bg: color-mix(in oklch, var(--rf-accent-soft) 70%, transparent);
+    --rf-line-number-fg: var(--rf-code-muted);
+    --rf-line-number-rule: color-mix(in oklch, var(--rf-code-border) 85%, transparent);
+    --rf-line-comment-bg: color-mix(in oklch, var(--rf-syntax-comment) 16%, transparent);
+    --rf-line-note-bg: oklch(24% 0.01 255);
+    --rf-line-note-border: var(--rf-accent-border);
+    --rf-line-note-fg: var(--rf-code-muted);
+  }
+}
+
+pre {
+  margin: 0;
+  padding: 1rem;
+  overflow: auto;
+  color: var(--rf-code-fg);
+  background: var(--rf-code-bg);
+  border: 1px solid var(--rf-code-border);
+  border-radius: 0.5rem;
+}
+
+pre code,
+pre samp {
+  color: inherit;
+  background: transparent;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+.pre-lines-emphasis {
+  background: var(--rf-line-emphasis-bg);
+}
+
+.pre-line-comment {
+  color: var(--rf-syntax-comment);
+  background: var(--rf-line-comment-bg);
+  padding-block: 0.04em;
+  line-height: 1.45;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+pre:has(> samp) {
+  --rf-syntax-keyword: var(--rf-samp-syntax-keyword);
+  --rf-syntax-string: var(--rf-samp-syntax-string);
+  --rf-syntax-number: var(--rf-samp-syntax-number);
+  --rf-syntax-comment: var(--rf-samp-syntax-comment);
+  --rf-syntax-type: var(--rf-samp-syntax-type);
+  --rf-syntax-title: var(--rf-samp-syntax-title);
+  --rf-syntax-variable: var(--rf-samp-syntax-variable);
+  --rf-syntax-literal: var(--rf-samp-syntax-literal);
+  --rf-syntax-tag: var(--rf-samp-syntax-tag);
+  --rf-syntax-attribute: var(--rf-samp-syntax-attribute);
+  --rf-syntax-punctuation: var(--rf-samp-syntax-punctuation);
+  --rf-syntax-meta: var(--rf-samp-syntax-punctuation);
+  --line-number-color: var(--rf-samp-muted);
+  --line-number-rule-color: var(--rf-samp-border);
+  --line-note-color: var(--rf-samp-muted);
+  --line-note-label-color: var(--rf-samp-muted);
+  --line-note-border-color: var(--rf-samp-border);
+  --line-note-background: color-mix(in oklch, var(--rf-samp-bg) 92%, var(--rf-samp-fg));
+  color: var(--rf-samp-fg);
+  background: var(--rf-samp-bg);
+  border-color: var(--rf-samp-border);
+}
+
+pre:has(> samp) .pre-line-comment {
+  color: var(--rf-samp-muted);
+  background: color-mix(in oklch, var(--rf-samp-muted) 18%, transparent);
+}

@@ -1,0 +1,594 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Renderer Fence Monochrome Highlight Compare</title>
+<style>
+/*! rf-basic base | MIT License */
+
+/*! Renderer Fence shared base | MIT License */
+
+:root {
+  color-scheme: light dark;
+
+  --rf-code-bg: oklch(99.4% 0 0);
+  --rf-code-fg: oklch(4% 0 0);
+  --rf-code-muted: oklch(42% 0 0);
+  --rf-code-border: oklch(86% 0 0);
+
+  --rf-samp-bg: oklch(18% 0 0);
+  --rf-samp-fg: oklch(95% 0 0);
+  --rf-samp-muted: oklch(76% 0 0);
+  --rf-samp-border: oklch(41% 0 0);
+  --rf-samp-prompt: oklch(78% 0.13 285);
+
+  --rf-accent: oklch(50% 0.18 285);
+  --rf-accent-soft: oklch(94% 0.035 285);
+  --rf-accent-border: oklch(82% 0.08 285);
+
+  --rf-syntax-keyword: oklch(38% 0.255 25);
+  --rf-syntax-string: oklch(34% 0.235 250);
+  --rf-syntax-number: oklch(36% 0.245 260);
+  --rf-syntax-comment: oklch(39% 0.026 255);
+  --rf-syntax-type: oklch(38% 0.235 295);
+  --rf-syntax-title: oklch(39% 0.27 305);
+  --rf-syntax-variable: oklch(37% 0.205 80);
+  --rf-syntax-literal: oklch(36% 0.245 260);
+  --rf-syntax-tag: oklch(34% 0.18 150);
+  --rf-syntax-attribute: oklch(36% 0.23 260);
+  --rf-syntax-punctuation: oklch(12% 0.018 255);
+  --rf-syntax-meta: oklch(12% 0.018 255);
+
+  --rf-samp-syntax-keyword: oklch(78% 0.08 25);
+  --rf-samp-syntax-string: oklch(82% 0.055 250);
+  --rf-samp-syntax-number: oklch(80% 0.07 255);
+  --rf-samp-syntax-comment: oklch(75% 0.01 255);
+  --rf-samp-syntax-type: oklch(81% 0.06 295);
+  --rf-samp-syntax-title: oklch(82% 0.07 305);
+  --rf-samp-syntax-variable: oklch(82% 0.075 90);
+  --rf-samp-syntax-literal: oklch(80% 0.07 255);
+  --rf-samp-syntax-tag: oklch(81% 0.065 150);
+  --rf-samp-syntax-attribute: oklch(80% 0.07 255);
+  --rf-samp-syntax-punctuation: oklch(86% 0.012 255);
+
+  --rf-line-emphasis-bg: color-mix(in oklch, var(--rf-accent-soft) 70%, transparent);
+  --rf-line-number-fg: var(--rf-code-muted);
+  --rf-line-number-rule: color-mix(in oklch, var(--rf-code-border) 85%, transparent);
+  --rf-line-comment-bg: color-mix(in oklch, var(--rf-syntax-comment) 12%, transparent);
+  --rf-line-note-bg: oklch(100% 0 0);
+  --rf-line-note-border: var(--rf-accent-border);
+  --rf-line-note-fg: var(--rf-code-muted);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --rf-code-bg: oklch(18% 0 0);
+    --rf-code-fg: oklch(95% 0 0);
+    --rf-code-muted: oklch(76% 0 0);
+    --rf-code-border: oklch(38% 0 0);
+
+    --rf-samp-bg: oklch(99.4% 0 0);
+    --rf-samp-fg: oklch(4% 0 0);
+    --rf-samp-muted: oklch(42% 0 0);
+    --rf-samp-border: oklch(86% 0 0);
+    --rf-samp-prompt: oklch(50% 0.18 285);
+
+    --rf-accent: oklch(78% 0.13 285);
+    --rf-accent-soft: oklch(27% 0.05 285);
+    --rf-accent-border: oklch(48% 0.11 285);
+
+    --rf-syntax-keyword: oklch(78% 0.08 25);
+    --rf-syntax-string: oklch(82% 0.055 250);
+    --rf-syntax-number: oklch(80% 0.07 255);
+    --rf-syntax-comment: oklch(75% 0.01 255);
+    --rf-syntax-type: oklch(81% 0.06 295);
+    --rf-syntax-title: oklch(82% 0.07 305);
+    --rf-syntax-variable: oklch(82% 0.075 90);
+    --rf-syntax-literal: oklch(80% 0.07 255);
+    --rf-syntax-tag: oklch(81% 0.065 150);
+    --rf-syntax-attribute: oklch(80% 0.07 255);
+    --rf-syntax-punctuation: oklch(86% 0.012 255);
+    --rf-syntax-meta: oklch(86% 0.012 255);
+
+    --rf-samp-syntax-keyword: oklch(38% 0.255 25);
+    --rf-samp-syntax-string: oklch(34% 0.235 250);
+    --rf-samp-syntax-number: oklch(36% 0.245 260);
+    --rf-samp-syntax-comment: oklch(39% 0.026 255);
+    --rf-samp-syntax-type: oklch(38% 0.235 295);
+    --rf-samp-syntax-title: oklch(39% 0.27 305);
+    --rf-samp-syntax-variable: oklch(37% 0.205 80);
+    --rf-samp-syntax-literal: oklch(36% 0.245 260);
+    --rf-samp-syntax-tag: oklch(34% 0.18 150);
+    --rf-samp-syntax-attribute: oklch(36% 0.23 260);
+    --rf-samp-syntax-punctuation: oklch(12% 0.018 255);
+
+    --rf-line-emphasis-bg: color-mix(in oklch, var(--rf-accent-soft) 70%, transparent);
+    --rf-line-number-fg: var(--rf-code-muted);
+    --rf-line-number-rule: color-mix(in oklch, var(--rf-code-border) 85%, transparent);
+    --rf-line-comment-bg: color-mix(in oklch, var(--rf-syntax-comment) 16%, transparent);
+    --rf-line-note-bg: oklch(24% 0.01 255);
+    --rf-line-note-border: var(--rf-accent-border);
+    --rf-line-note-fg: var(--rf-code-muted);
+  }
+}
+
+pre {
+  margin: 0;
+  padding: 1rem;
+  overflow: auto;
+  color: var(--rf-code-fg);
+  background: var(--rf-code-bg);
+  border: 1px solid var(--rf-code-border);
+  border-radius: 0.5rem;
+}
+
+pre code,
+pre samp {
+  color: inherit;
+  background: transparent;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+.pre-lines-emphasis {
+  background: var(--rf-line-emphasis-bg);
+}
+
+.pre-line-comment {
+  color: var(--rf-syntax-comment);
+  background: var(--rf-line-comment-bg);
+  padding-block: 0.04em;
+  line-height: 1.45;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+pre:has(> samp) {
+  --rf-syntax-keyword: var(--rf-samp-syntax-keyword);
+  --rf-syntax-string: var(--rf-samp-syntax-string);
+  --rf-syntax-number: var(--rf-samp-syntax-number);
+  --rf-syntax-comment: var(--rf-samp-syntax-comment);
+  --rf-syntax-type: var(--rf-samp-syntax-type);
+  --rf-syntax-title: var(--rf-samp-syntax-title);
+  --rf-syntax-variable: var(--rf-samp-syntax-variable);
+  --rf-syntax-literal: var(--rf-samp-syntax-literal);
+  --rf-syntax-tag: var(--rf-samp-syntax-tag);
+  --rf-syntax-attribute: var(--rf-samp-syntax-attribute);
+  --rf-syntax-punctuation: var(--rf-samp-syntax-punctuation);
+  --rf-syntax-meta: var(--rf-samp-syntax-punctuation);
+  --line-number-color: var(--rf-samp-muted);
+  --line-number-rule-color: var(--rf-samp-border);
+  --line-note-color: var(--rf-samp-muted);
+  --line-note-label-color: var(--rf-samp-muted);
+  --line-note-border-color: var(--rf-samp-border);
+  --line-note-background: color-mix(in oklch, var(--rf-samp-bg) 92%, var(--rf-samp-fg));
+  color: var(--rf-samp-fg);
+  background: var(--rf-samp-bg);
+  border-color: var(--rf-samp-border);
+}
+
+pre:has(> samp) .pre-line-comment {
+  color: var(--rf-samp-muted);
+  background: color-mix(in oklch, var(--rf-samp-muted) 18%, transparent);
+}
+
+
+/*! rf-basic Shiki markup scopes | MIT License */
+
+/*
+ * Shiki writes background/color as inline styles on `<pre>`. When renderer-fence
+ * outputs a Shiki-highlighted `<samp>`, re-apply the rf-basic terminal surface
+ * so the samp syntax variables are not rendered on the normal code background.
+ */
+pre.shiki:has(> samp) {
+  color: var(--rf-samp-fg) !important;
+  background-color: var(--rf-samp-bg) !important;
+}
+
+/*! rf-basic highlight.js markup scopes | MIT License */
+
+.hljs-keyword,
+.hljs-built_in {
+  color: var(--rf-syntax-keyword);
+}
+
+.hljs-string {
+  color: var(--rf-syntax-string);
+}
+
+.hljs-number {
+  color: var(--rf-syntax-number);
+}
+
+.hljs-comment {
+  color: var(--rf-syntax-comment);
+}
+
+.hljs-literal,
+.hljs-symbol {
+  color: var(--rf-syntax-literal);
+}
+
+.hljs-type {
+  color: var(--rf-syntax-type);
+}
+
+.hljs-title,
+.hljs-title.function_,
+.hljs-title.class_,
+.hljs-function,
+.hljs-class {
+  color: var(--rf-syntax-title);
+}
+
+.hljs-variable,
+.hljs-variable.constant_,
+.hljs-params,
+.hljs-property {
+  color: var(--rf-syntax-variable);
+}
+
+.hljs-tag,
+.hljs-name {
+  color: var(--rf-syntax-tag);
+}
+
+.hljs-attr,
+.hljs-attribute,
+.hljs-selector-class {
+  color: var(--rf-syntax-attribute);
+}
+
+.hljs-punctuation,
+.hljs-meta,
+.hljs-operator {
+  color: var(--rf-syntax-punctuation);
+}
+
+.hljs-meta.prompt_ {
+  color: var(--rf-code-muted);
+}
+
+.hljs-subst,
+.language-javascript {
+  color: var(--rf-code-fg);
+}
+
+pre:has(> samp) .hljs-meta.prompt_ {
+  color: var(--rf-samp-prompt);
+}
+
+pre:has(> samp) .hljs-subst,
+pre:has(> samp) .language-javascript {
+  color: var(--rf-samp-fg);
+}
+
+.card--mono pre {
+  --rf-monochrome-fg: var(--rf-code-fg);
+  --rf-monochrome-bg: var(--rf-code-bg);
+  color: var(--rf-monochrome-fg);
+  background: var(--rf-monochrome-bg);
+}.card--mono pre code,
+.card--mono pre samp,
+.card--mono .hljs {
+  color: var(--rf-monochrome-fg, var(--rf-code-fg));
+  background: transparent;
+  --rf-monochrome-comment-font-style: italic;
+  --rf-monochrome-meta-font-style: italic;
+  --rf-monochrome-meta-font-weight: 400;
+  --rf-monochrome-doctag-font-weight: 400;
+}.card--mono pre:has(> samp) {
+  --rf-monochrome-fg: var(--rf-samp-fg);
+  --rf-monochrome-bg: var(--rf-samp-bg);
+  color: var(--rf-monochrome-fg);
+  background: var(--rf-monochrome-bg);
+  border-color: var(--rf-samp-border);
+}.card--mono .hljs-keyword,
+.card--mono .hljs-selector-tag,
+.card--mono .hljs-title.class_,
+.card--mono .hljs-section,
+.card--mono .hljs-name,
+.card--mono .hljs-type,
+.card--mono .hljs-strong {
+  color: var(--rf-monochrome-fg, var(--rf-code-fg));
+  font-weight: 700;
+}.card--mono .hljs-title,
+.card--mono .hljs-title.function_,
+.card--mono .hljs-built_in,
+.card--mono .hljs-function,
+.card--mono .hljs-class {
+  color: var(--rf-monochrome-fg, var(--rf-code-fg));
+  font-weight: 400;
+}.card--mono .hljs-comment,
+.card--mono .hljs-quote,
+.card--mono .hljs-emphasis {
+  color: var(--rf-monochrome-fg, var(--rf-code-fg));
+  
+  font-style: var(--rf-monochrome-comment-font-style, italic);
+}.card--mono .hljs-meta,
+.card--mono .hljs-doctag {
+  color: var(--rf-monochrome-fg, var(--rf-code-fg));
+  font-style: var(--rf-monochrome-meta-font-style, italic);
+  font-weight: var(--rf-monochrome-meta-font-weight, 400);
+}.card--mono .hljs-comment .hljs-doctag {
+  font-style: inherit;
+  font-weight: var(--rf-monochrome-doctag-font-weight, 400);
+}.card--mono .hljs-comment .hljs-type,
+.card--mono .hljs-comment .hljs-variable {
+  font-style: inherit;
+  font-weight: 400;
+}.card--mono .hljs-meta.prompt_,
+.card--mono pre:has(> samp) .hljs-meta.prompt_ {
+  color: var(--rf-monochrome-fg, var(--rf-code-fg));
+}.card--mono .hljs-string,
+.card--mono .hljs-regexp,
+.card--mono .hljs-number,
+.card--mono .hljs-literal,
+.card--mono .hljs-symbol,
+.card--mono .hljs-variable,
+.card--mono .hljs-template-variable,
+.card--mono .hljs-attr,
+.card--mono .hljs-attribute,
+.card--mono .hljs-selector-class,
+.card--mono .hljs-selector-id,
+.card--mono .hljs-property,
+.card--mono .hljs-params,
+.card--mono .hljs-subst,
+.card--mono .hljs-tag,
+.card--mono .hljs-punctuation,
+.card--mono .hljs-operator,
+.card--mono .hljs-bullet,
+.card--mono .hljs-link,
+.card--mono .hljs-addition,
+.card--mono .hljs-deletion {
+  color: var(--rf-monochrome-fg, var(--rf-code-fg));
+  font-style: normal;
+  font-weight: 400;
+}.card--mono .hljs-addition,
+.card--mono .hljs-deletion {
+  background: transparent;
+}.card--mono pre:has(> samp) [class^="hljs-"],
+.card--mono pre:has(> samp) [class*=" hljs-"] {
+  font-style: normal;
+  font-weight: 400;
+}.card--mono pre.rf-monochrome {
+  color: var(--rf-code-fg) !important;
+  background-color: var(--rf-code-bg) !important;
+}.card--mono pre:has(> samp).rf-monochrome {
+  color: var(--rf-samp-fg) !important;
+  background-color: var(--rf-samp-bg) !important;
+  border-color: var(--rf-samp-border);
+}.card--mono pre:has(> samp).rf-monochrome span[style] {
+  font-style: normal !important;
+  font-weight: 400 !important;
+}
+
+
+body {
+  margin: 0;
+  padding: 2rem;
+  color: oklch(22% 0.006 255);
+  background: oklch(98.5% 0 0);
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+h1 {
+  margin: 0 0 0.5rem;
+  font-size: 1.6rem;
+}
+
+.summary {
+  max-width: 72rem;
+  margin: 0 0 1.5rem;
+  color: oklch(38% 0.01 255);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(32rem, 1fr));
+  gap: 1rem;
+}
+
+.card {
+  min-width: 0;
+  padding: 1rem;
+  background: white;
+  border: 1px solid oklch(88% 0.006 255);
+  border-radius: 0.75rem;
+}
+
+.card h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.card h3 {
+  margin: 1rem 0 0.35rem;
+  font-size: 0.82rem;
+  color: oklch(38% 0.01 255);
+}
+
+.card h3:first-of-type {
+  margin-top: 0.75rem;
+}
+
+.card p {
+  margin: 0.35rem 0 0.75rem;
+  color: oklch(42% 0.008 255);
+}
+
+.card pre {
+  max-height: none;
+  font-size: 0.92rem;
+  line-height: 1.55;
+}
+
+@media print {
+  body,
+  .card,
+  .card pre {
+    color: CanvasText;
+    background: Canvas;
+  }
+
+  .grid {
+    grid-template-columns: 1fr;
+  }
+}
+</style>
+</head>
+<body>
+<h1>Renderer Fence Monochrome Highlight Compare</h1>
+<p class="summary">The same markdown fence rendered through highlight.js and Shiki in markup mode. The monochrome source-code examples use the same code surface as the color preset plus bold/italic only; terminal-style samp examples intentionally suppress token emphasis to avoid command/output ambiguity.</p>
+<main class="grid">
+<section id="hljs-color" class="card card--color card--hljs-color">
+  <h2>highlight.js / markup / default color</h2>
+  <p>CSS color roles from the rf-basic preset.</p>
+  <h3>JavaScript source</h3>
+<pre><code class="language-javascript"><span class="hljs-meta">#!/usr/bin/env node</span>
+<span class="hljs-comment">/**
+ * Greets a user.
+ * <span class="hljs-doctag">@param</span> {<span class="hljs-type">string</span>} <span class="hljs-variable">user</span> - user name
+ * <span class="hljs-doctag">@returns</span> {<span class="hljs-type">string</span>}
+ */</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">Greeter</span> {
+  <span class="hljs-title function_">constructor</span>(<span class="hljs-params">name = <span class="hljs-string">&quot;cat&quot;</span></span>) {
+    <span class="hljs-variable language_">this</span>.<span class="hljs-property">name</span> = name
+  }
+
+  <span class="hljs-title function_">hello</span>(<span class="hljs-params">user</span>) {
+    <span class="hljs-keyword">const</span> count = <span class="hljs-number">3</span>
+    <span class="hljs-keyword">return</span> <span class="hljs-string">`<span class="hljs-subst">${<span class="hljs-variable language_">this</span>.name}</span>:<span class="hljs-subst">${user}</span>:<span class="hljs-subst">${count}</span>`</span>
+  }
+}
+
+<span class="hljs-comment">// Comments become italic in monochrome mode.</span>
+<span class="hljs-keyword">const</span> greeter = <span class="hljs-keyword">new</span> <span class="hljs-title class_">Greeter</span>(<span class="hljs-string">&quot;codex&quot;</span>)
+<span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(greeter.<span class="hljs-title function_">hello</span>(<span class="hljs-string">&quot;reader&quot;</span>), <span class="hljs-regexp">/cat|dog/</span>.<span class="hljs-title function_">test</span>(<span class="hljs-string">&quot;cat&quot;</span>))
+</code></pre>
+
+<h3>Shell session / samp</h3>
+<pre><samp class="language-shell"><span class="hljs-meta prompt_">$ </span><span class="language-bash"><span class="hljs-built_in">pwd</span></span>
+/home/user/project
+<span class="hljs-meta prompt_">$ </span><span class="language-bash">name=<span class="hljs-string">&quot;<span class="hljs-variable">${1:-world}</span>&quot;</span></span>
+<span class="hljs-meta prompt_">$ </span><span class="language-bash"><span class="hljs-keyword">if</span> [[ -n <span class="hljs-string">&quot;<span class="hljs-variable">$name</span>&quot;</span> ]]; <span class="hljs-keyword">then</span> <span class="hljs-built_in">echo</span> <span class="hljs-string">&quot;hello <span class="hljs-variable">$name</span>&quot;</span>; <span class="hljs-keyword">fi</span></span>
+hello world
+<span class="hljs-meta prompt_"># </span><span class="language-bash">setup</span>
+export NODE_ENV=test
+</samp></pre>
+
+</section>
+<section id="hljs-monochrome" class="card card--mono card--hljs-mono">
+  <h2>highlight.js / markup / monochrome</h2>
+  <p>Source code uses the shared code surface plus bold/italic cues; samp terminal snippets suppress token emphasis.</p>
+  <h3>JavaScript source</h3>
+<pre><code class="language-javascript"><span class="hljs-meta">#!/usr/bin/env node</span>
+<span class="hljs-comment">/**
+ * Greets a user.
+ * <span class="hljs-doctag">@param</span> {<span class="hljs-type">string</span>} <span class="hljs-variable">user</span> - user name
+ * <span class="hljs-doctag">@returns</span> {<span class="hljs-type">string</span>}
+ */</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">Greeter</span> {
+  <span class="hljs-title function_">constructor</span>(<span class="hljs-params">name = <span class="hljs-string">&quot;cat&quot;</span></span>) {
+    <span class="hljs-variable language_">this</span>.<span class="hljs-property">name</span> = name
+  }
+
+  <span class="hljs-title function_">hello</span>(<span class="hljs-params">user</span>) {
+    <span class="hljs-keyword">const</span> count = <span class="hljs-number">3</span>
+    <span class="hljs-keyword">return</span> <span class="hljs-string">`<span class="hljs-subst">${<span class="hljs-variable language_">this</span>.name}</span>:<span class="hljs-subst">${user}</span>:<span class="hljs-subst">${count}</span>`</span>
+  }
+}
+
+<span class="hljs-comment">// Comments become italic in monochrome mode.</span>
+<span class="hljs-keyword">const</span> greeter = <span class="hljs-keyword">new</span> <span class="hljs-title class_">Greeter</span>(<span class="hljs-string">&quot;codex&quot;</span>)
+<span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(greeter.<span class="hljs-title function_">hello</span>(<span class="hljs-string">&quot;reader&quot;</span>), <span class="hljs-regexp">/cat|dog/</span>.<span class="hljs-title function_">test</span>(<span class="hljs-string">&quot;cat&quot;</span>))
+</code></pre>
+
+<h3>Shell session / samp</h3>
+<pre><samp class="language-shell"><span class="hljs-meta prompt_">$ </span><span class="language-bash"><span class="hljs-built_in">pwd</span></span>
+/home/user/project
+<span class="hljs-meta prompt_">$ </span><span class="language-bash">name=<span class="hljs-string">&quot;<span class="hljs-variable">${1:-world}</span>&quot;</span></span>
+<span class="hljs-meta prompt_">$ </span><span class="language-bash"><span class="hljs-keyword">if</span> [[ -n <span class="hljs-string">&quot;<span class="hljs-variable">$name</span>&quot;</span> ]]; <span class="hljs-keyword">then</span> <span class="hljs-built_in">echo</span> <span class="hljs-string">&quot;hello <span class="hljs-variable">$name</span>&quot;</span>; <span class="hljs-keyword">fi</span></span>
+hello world
+<span class="hljs-meta prompt_"># </span><span class="language-bash">setup</span>
+export NODE_ENV=test
+</samp></pre>
+
+</section>
+<section id="shiki-color" class="card card--color card--shiki-color">
+  <h2>Shiki / markup / default color</h2>
+  <p>Shiki markup using the rf-basic CSS-variable theme.</p>
+  <h3>JavaScript source</h3>
+<pre class="shiki rf-basic" style="background-color:var(--rf-code-bg);color:var(--rf-code-fg)" tabindex="0"><code class="language-javascript"><span class="line"><span style="color:var(--rf-syntax-comment)">#!/usr/bin/env node</span></span>
+<span class="line"><span style="color:var(--rf-syntax-comment)">/**</span></span>
+<span class="line"><span style="color:var(--rf-syntax-comment)"> * Greets a user.</span></span>
+<span class="line"><span style="color:var(--rf-syntax-comment)"> * </span><span style="color:var(--rf-syntax-punctuation)">@</span><span style="color:var(--rf-syntax-keyword)">param</span><span style="color:var(--rf-syntax-punctuation)"> {</span><span style="color:var(--rf-syntax-type)">string</span><span style="color:var(--rf-syntax-punctuation)">}</span><span style="color:var(--rf-syntax-variable)"> user</span><span style="color:var(--rf-syntax-comment)"> - user name</span></span>
+<span class="line"><span style="color:var(--rf-syntax-comment)"> * </span><span style="color:var(--rf-syntax-punctuation)">@</span><span style="color:var(--rf-syntax-keyword)">returns</span><span style="color:var(--rf-syntax-punctuation)"> {</span><span style="color:var(--rf-syntax-type)">string</span><span style="color:var(--rf-syntax-punctuation)">}</span></span>
+<span class="line"><span style="color:var(--rf-syntax-comment)"> */</span></span>
+<span class="line"><span style="color:var(--rf-syntax-keyword)">class</span><span style="color:var(--rf-syntax-type)"> Greeter</span><span style="color:var(--rf-syntax-punctuation)"> {</span></span>
+<span class="line"><span style="color:var(--rf-syntax-keyword)">  constructor</span><span style="color:var(--rf-syntax-punctuation)">(</span><span style="color:var(--rf-syntax-variable)">name</span><span style="color:var(--rf-syntax-punctuation)"> =</span><span style="color:var(--rf-syntax-punctuation)"> "</span><span style="color:var(--rf-syntax-string)">cat</span><span style="color:var(--rf-syntax-punctuation)">"</span><span style="color:var(--rf-syntax-punctuation)">)</span><span style="color:var(--rf-syntax-punctuation)"> {</span></span>
+<span class="line"><span style="color:var(--rf-syntax-literal)">    this</span><span style="color:var(--rf-syntax-punctuation)">.</span><span style="color:var(--rf-syntax-variable)">name</span><span style="color:var(--rf-syntax-punctuation)"> =</span><span style="color:var(--rf-syntax-variable)"> name</span></span>
+<span class="line"><span style="color:var(--rf-syntax-punctuation)">  }</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:var(--rf-syntax-title)">  hello</span><span style="color:var(--rf-syntax-punctuation)">(</span><span style="color:var(--rf-syntax-variable)">user</span><span style="color:var(--rf-syntax-punctuation)">)</span><span style="color:var(--rf-syntax-punctuation)"> {</span></span>
+<span class="line"><span style="color:var(--rf-syntax-keyword)">    const</span><span style="color:var(--rf-syntax-variable)"> count</span><span style="color:var(--rf-syntax-punctuation)"> =</span><span style="color:var(--rf-syntax-number)"> 3</span></span>
+<span class="line"><span style="color:var(--rf-syntax-keyword)">    return</span><span style="color:var(--rf-syntax-punctuation)"> `${</span><span style="color:var(--rf-syntax-literal)">this</span><span style="color:var(--rf-syntax-punctuation)">.</span><span style="color:var(--rf-syntax-variable)">name</span><span style="color:var(--rf-syntax-punctuation)">}</span><span style="color:var(--rf-syntax-string)">:</span><span style="color:var(--rf-syntax-punctuation)">${</span><span style="color:var(--rf-syntax-variable)">user</span><span style="color:var(--rf-syntax-punctuation)">}</span><span style="color:var(--rf-syntax-string)">:</span><span style="color:var(--rf-syntax-punctuation)">${</span><span style="color:var(--rf-syntax-variable)">count</span><span style="color:var(--rf-syntax-punctuation)">}`</span></span>
+<span class="line"><span style="color:var(--rf-syntax-punctuation)">  }</span></span>
+<span class="line"><span style="color:var(--rf-syntax-punctuation)">}</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:var(--rf-syntax-comment)">// Comments become italic in monochrome mode.</span></span>
+<span class="line"><span style="color:var(--rf-syntax-keyword)">const</span><span style="color:var(--rf-syntax-variable)"> greeter</span><span style="color:var(--rf-syntax-punctuation)"> =</span><span style="color:var(--rf-syntax-keyword)"> new</span><span style="color:var(--rf-syntax-title)"> Greeter</span><span style="color:var(--rf-syntax-punctuation)">(</span><span style="color:var(--rf-syntax-punctuation)">"</span><span style="color:var(--rf-syntax-string)">codex</span><span style="color:var(--rf-syntax-punctuation)">"</span><span style="color:var(--rf-syntax-punctuation)">)</span></span>
+<span class="line"><span style="color:var(--rf-syntax-variable)">console</span><span style="color:var(--rf-syntax-punctuation)">.</span><span style="color:var(--rf-syntax-title)">log</span><span style="color:var(--rf-syntax-punctuation)">(</span><span style="color:var(--rf-syntax-variable)">greeter</span><span style="color:var(--rf-syntax-punctuation)">.</span><span style="color:var(--rf-syntax-title)">hello</span><span style="color:var(--rf-syntax-punctuation)">(</span><span style="color:var(--rf-syntax-punctuation)">"</span><span style="color:var(--rf-syntax-string)">reader</span><span style="color:var(--rf-syntax-punctuation)">"</span><span style="color:var(--rf-syntax-punctuation)">),</span><span style="color:var(--rf-syntax-punctuation)"> /</span><span style="color:var(--rf-syntax-string)">cat</span><span style="color:var(--rf-syntax-keyword)">|</span><span style="color:var(--rf-syntax-string)">dog</span><span style="color:var(--rf-syntax-punctuation)">/</span><span style="color:var(--rf-syntax-punctuation)">.</span><span style="color:var(--rf-syntax-title)">test</span><span style="color:var(--rf-syntax-punctuation)">(</span><span style="color:var(--rf-syntax-punctuation)">"</span><span style="color:var(--rf-syntax-string)">cat</span><span style="color:var(--rf-syntax-punctuation)">"</span><span style="color:var(--rf-syntax-punctuation)">))</span></span>
+<span class="line"></span></code></pre>
+
+<h3>Shell session / samp</h3>
+<pre class="shiki rf-basic" style="background-color:var(--rf-code-bg);color:var(--rf-code-fg)" tabindex="0"><samp class="language-shell"><span class="line"><span style="color:var(--rf-syntax-title)">$</span><span style="color:var(--rf-syntax-string)"> pwd</span></span>
+<span class="line"><span style="color:var(--rf-syntax-title)">/home/user/project</span></span>
+<span class="line"><span style="color:var(--rf-syntax-title)">$</span><span style="color:var(--rf-syntax-string)"> name=</span><span style="color:var(--rf-syntax-punctuation)">"</span><span style="color:var(--rf-syntax-variable)">${1</span><span style="color:var(--rf-syntax-keyword)">:-</span><span style="color:var(--rf-syntax-variable)">world}</span><span style="color:var(--rf-syntax-punctuation)">"</span></span>
+<span class="line"><span style="color:var(--rf-syntax-title)">$</span><span style="color:var(--rf-syntax-string)"> if</span><span style="color:var(--rf-code-fg)"> [[ </span><span style="color:var(--rf-syntax-string)">-n</span><span style="color:var(--rf-syntax-punctuation)"> "</span><span style="color:var(--rf-syntax-variable)">$name</span><span style="color:var(--rf-syntax-punctuation)">"</span><span style="color:var(--rf-syntax-string)"> ]]</span><span style="color:var(--rf-syntax-punctuation)">;</span><span style="color:var(--rf-syntax-keyword)"> then</span><span style="color:var(--rf-syntax-title)"> echo</span><span style="color:var(--rf-syntax-punctuation)"> "</span><span style="color:var(--rf-syntax-string)">hello </span><span style="color:var(--rf-syntax-variable)">$name</span><span style="color:var(--rf-syntax-punctuation)">"</span><span style="color:var(--rf-syntax-punctuation)">;</span><span style="color:var(--rf-syntax-keyword)"> fi</span></span>
+<span class="line"><span style="color:var(--rf-syntax-title)">hello</span><span style="color:var(--rf-syntax-string)"> world</span></span>
+<span class="line"><span style="color:var(--rf-syntax-comment)"># setup</span></span>
+<span class="line"><span style="color:var(--rf-syntax-keyword)">export</span><span style="color:var(--rf-syntax-variable)"> NODE_ENV</span><span style="color:var(--rf-syntax-punctuation)">=</span><span style="color:var(--rf-syntax-variable)">test</span></span>
+<span class="line"></span></samp></pre>
+
+</section>
+<section id="shiki-monochrome" class="card card--mono card--shiki-mono">
+  <h2>Shiki / markup / monochrome</h2>
+  <p>Shiki uses the shared code surface plus font styles; samp terminal snippets suppress token emphasis.</p>
+  <h3>JavaScript source</h3>
+<pre class="shiki rf-monochrome" style="background-color:transparent;color:currentColor" tabindex="0"><code class="language-javascript"><span class="line"><span style="color:currentColor;font-style:italic">#!/usr/bin/env node</span></span>
+<span class="line"><span style="color:currentColor;font-style:italic">/**</span></span>
+<span class="line"><span style="color:currentColor;font-style:italic"> * Greets a user.</span></span>
+<span class="line"><span style="color:currentColor;font-style:italic"> * @param {string} user - user name</span></span>
+<span class="line"><span style="color:currentColor;font-style:italic"> * @returns {string}</span></span>
+<span class="line"><span style="color:currentColor;font-style:italic"> */</span></span>
+<span class="line"><span style="color:currentColor;font-weight:bold">class</span><span style="color:currentColor;font-weight:bold"> Greeter</span><span style="color:currentColor"> {</span></span>
+<span class="line"><span style="color:currentColor">  constructor(name = </span><span style="color:currentColor">"cat"</span><span style="color:currentColor">) {</span></span>
+<span class="line"><span style="color:currentColor">    this.name = name</span></span>
+<span class="line"><span style="color:currentColor">  }</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:currentColor">  hello(user) {</span></span>
+<span class="line"><span style="color:currentColor">    const count = 3</span></span>
+<span class="line"><span style="color:currentColor;font-weight:bold">    return</span><span style="color:currentColor"> `${</span><span style="color:currentColor">this.name</span><span style="color:currentColor">}:${</span><span style="color:currentColor">user</span><span style="color:currentColor">}:${</span><span style="color:currentColor">count</span><span style="color:currentColor">}`</span></span>
+<span class="line"><span style="color:currentColor">  }</span></span>
+<span class="line"><span style="color:currentColor">}</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:currentColor;font-style:italic">// Comments become italic in monochrome mode.</span></span>
+<span class="line"><span style="color:currentColor;font-weight:bold">const</span><span style="color:currentColor"> greeter = </span><span style="color:currentColor;font-weight:bold">new</span><span style="color:currentColor"> Greeter(</span><span style="color:currentColor">"codex"</span><span style="color:currentColor">)</span></span>
+<span class="line"><span style="color:currentColor">console.log(greeter.hello(</span><span style="color:currentColor">"reader"</span><span style="color:currentColor">),</span><span style="color:currentColor"> /cat|dog/</span><span style="color:currentColor">.test(</span><span style="color:currentColor">"cat"</span><span style="color:currentColor">))</span></span>
+<span class="line"></span></code></pre>
+
+<h3>Shell session / samp</h3>
+<pre class="shiki rf-monochrome" style="background-color:transparent;color:currentColor" tabindex="0"><samp class="language-shell"><span class="line"><span style="color:currentColor">$ </span><span style="color:currentColor">pwd</span></span>
+<span class="line"><span style="color:currentColor">/home/user/project</span></span>
+<span class="line"><span style="color:currentColor">$ </span><span style="color:currentColor">name="${1</span><span style="color:currentColor;font-weight:bold">:-</span><span style="color:currentColor">world}"</span></span>
+<span class="line"><span style="color:currentColor">$ </span><span style="color:currentColor">if</span><span style="color:currentColor"> [[ </span><span style="color:currentColor">-n</span><span style="color:currentColor"> "$name"</span><span style="color:currentColor"> ]]</span><span style="color:currentColor">; </span><span style="color:currentColor;font-weight:bold">then</span><span style="color:currentColor"> echo </span><span style="color:currentColor">"hello $name"</span><span style="color:currentColor">; </span><span style="color:currentColor;font-weight:bold">fi</span></span>
+<span class="line"><span style="color:currentColor">hello </span><span style="color:currentColor">world</span></span>
+<span class="line"><span style="color:currentColor;font-style:italic"># setup</span></span>
+<span class="line"><span style="color:currentColor;font-weight:bold">export</span><span style="color:currentColor"> NODE_ENV=test</span></span>
+<span class="line"></span></samp></pre>
+
+</section>
+</main>
+</body>
+</html>

@@ -26,12 +26,19 @@ const decodeHtml = (text) => {
 }
 
 const styleColorMap = {}
-for (const m of html.matchAll(/::highlight\(([^)]+)\)\s*\{([^}]*)\}/g)) {
-  const name = String(m[1] || '').trim()
-  const css = String(m[2] || '')
+const cssRules = Array.from(html.matchAll(/([^{}]+)\{([^{}]*)\}/g), (m) => ({
+  selector: String(m[1] || ''),
+  body: String(m[2] || ''),
+}))
+for (const rule of cssRules) {
+  const css = rule.body
   const colorMatch = /(?:^|;)\s*color\s*:\s*([^;]+)/i.exec(css)
-  if (!name || !colorMatch) continue
-  styleColorMap[name] = String(colorMatch[1] || '').trim().toUpperCase()
+  if (!colorMatch) continue
+  const color = String(colorMatch[1] || '').trim().toUpperCase()
+  for (const m of rule.selector.matchAll(/::highlight\(([^)]+)\)/g)) {
+    const name = String(m[1] || '').trim()
+    if (name) styleColorMap[name] = color
+  }
 }
 
 const codeByPayloadId = {}
@@ -100,7 +107,7 @@ const run = () => {
   const ids = Object.keys(payloadMap)
   const targets = ids
     .map((id) => {
-      const m = id.match(/^ex-(.+?)-([a-z0-9-]+)-shiki-keyword-1$/i)
+      const m = id.match(/^ex-(.+?)-([a-z0-9-]+)-shiki-role-1$/i)
       if (!m) return null
       return { id, lang: m[1], block: m[2] }
     })
@@ -111,7 +118,7 @@ const run = () => {
     })
 
   if (targets.length === 0) {
-    console.log('no shiki-keyword payloads found')
+    console.log('no shiki-role payloads found')
     return
   }
 
@@ -119,22 +126,22 @@ const run = () => {
     if (wantedLang && t.lang !== wantedLang) continue
     const colorId = `ex-${t.lang}-${t.block}-shiki-color-1`
     const semanticId = `ex-${t.lang}-${t.block}-shiki-semantic-1`
-    const keywordId = t.id
-    const text = codeByPayloadId[keywordId] || ''
+    const roleId = t.id
+    const text = codeByPayloadId[roleId] || ''
     const colorPayload = payloadMap[colorId]
     const semanticPayload = payloadMap[semanticId]
-    const keywordPayload = payloadMap[keywordId]
-    if (!colorPayload || !semanticPayload || !keywordPayload || !text) continue
+    const rolePayload = payloadMap[roleId]
+    if (!colorPayload || !semanticPayload || !rolePayload || !text) continue
     const textLength = text.length
     const colorMapRef = fillColorMap(colorPayload, textLength)
-    const colorMapV4 = fillColorMap(keywordPayload, textLength)
+    const colorMapRole = fillColorMap(rolePayload, textLength)
     const semanticScopeMap = fillScopeMap(semanticPayload, textLength)
-    const keywordScopeMap = fillScopeMap(keywordPayload, textLength)
+    const roleScopeMap = fillScopeMap(rolePayload, textLength)
 
     let nonWs = 0
     let mismatchNonWs = 0
     const semanticMismatch = {}
-    const keywordMismatch = {}
+    const roleMismatch = {}
     const colorPairMismatch = {}
 
     const detailRows = []
@@ -143,20 +150,20 @@ const run = () => {
       if (isWhitespace(ch)) continue
       nonWs++
       const ref = colorMapRef[i] || ''
-      const got = colorMapV4[i] || ''
+      const got = colorMapRole[i] || ''
       if (ref === got) continue
       mismatchNonWs++
       const semanticScope = semanticScopeMap[i] || '(none)'
-      const keywordScope = keywordScopeMap[i] || '(none)'
+      const roleScope = roleScopeMap[i] || '(none)'
       const pair = `${ref || '(none)'} -> ${got || '(none)'}`
       semanticMismatch[semanticScope] = (semanticMismatch[semanticScope] || 0) + 1
-      keywordMismatch[keywordScope] = (keywordMismatch[keywordScope] || 0) + 1
+      roleMismatch[roleScope] = (roleMismatch[roleScope] || 0) + 1
       colorPairMismatch[pair] = (colorPairMismatch[pair] || 0) + 1
       if (includeDetail && detailRows.length < 80) {
         detailRows.push({
           pos: i,
           semanticScope,
-          keywordScope,
+          roleScope,
           pair,
           ch,
         })
@@ -167,13 +174,13 @@ const run = () => {
     console.log(`\n[${t.lang}/${t.block}] non-ws parity=${ratio.toFixed(2)}% (${nonWs - mismatchNonWs}/${nonWs})`)
     const topColorPairs = sortEntries(colorPairMismatch)
     const topSemantic = sortEntries(semanticMismatch)
-    const topKeyword = sortEntries(keywordMismatch)
+    const topRole = sortEntries(roleMismatch)
     console.log('  top color pairs:')
     for (const [name, count] of topColorPairs) console.log(`    - ${name}: ${count}`)
     console.log('  top semantic scopes:')
     for (const [name, count] of topSemantic) console.log(`    - ${name}: ${count}`)
-    console.log('  top keyword buckets:')
-    for (const [name, count] of topKeyword) console.log(`    - ${name}: ${count}`)
+    console.log('  top role buckets:')
+    for (const [name, count] of topRole) console.log(`    - ${name}: ${count}`)
     if (includeDetail && detailRows.length > 0) {
       const merged = []
       let start = detailRows[0]
@@ -184,23 +191,23 @@ const run = () => {
         const canMerge =
           cur.pos === prev.pos + 1 &&
           cur.semanticScope === prev.semanticScope &&
-          cur.keywordScope === prev.keywordScope &&
+          cur.roleScope === prev.roleScope &&
           cur.pair === prev.pair
         if (canMerge) {
           token += cur.ch
           prev = cur
           continue
         }
-        merged.push({ start: start.pos, end: prev.pos + 1, token, semanticScope: start.semanticScope, keywordScope: start.keywordScope, pair: start.pair })
+        merged.push({ start: start.pos, end: prev.pos + 1, token, semanticScope: start.semanticScope, roleScope: start.roleScope, pair: start.pair })
         start = cur
         prev = cur
         token = cur.ch
       }
-      merged.push({ start: start.pos, end: prev.pos + 1, token, semanticScope: start.semanticScope, keywordScope: start.keywordScope, pair: start.pair })
+      merged.push({ start: start.pos, end: prev.pos + 1, token, semanticScope: start.semanticScope, roleScope: start.roleScope, pair: start.pair })
       console.log('  mismatch examples:')
       for (let i = 0; i < merged.length && i < 16; i++) {
         const row = merged[i]
-        console.log(`    - [${row.start},${row.end}) "${row.token}" :: ${row.semanticScope} -> ${row.keywordScope} (${row.pair})`)
+        console.log(`    - [${row.start},${row.end}) "${row.token}" :: ${row.semanticScope} -> ${row.roleScope} (${row.pair})`)
       }
     }
   }

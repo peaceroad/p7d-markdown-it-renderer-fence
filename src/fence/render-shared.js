@@ -138,6 +138,8 @@ const parsePositiveLineIndex = (val) => {
   return num
 }
 
+const isTruthyAttrValue = (val) => val !== 'false' && val !== '0'
+
 const escapeHtmlText = (value) => {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
@@ -158,6 +160,62 @@ const getLogicalLineCount = (text) => {
   const last = str.charCodeAt(str.length - 1)
   if (last === 10 || last === 13) count--
   return count
+}
+
+const isLineStartWhitespaceCode = (code) => {
+  return code <= 32 || code === 160 || code === 0xFEFF
+}
+
+const lineStartsWithAfterIndent = (str, start, end, marker) => {
+  let pos = start
+  while (pos < end && isLineStartWhitespaceCode(str.charCodeAt(pos))) pos++
+  return str.startsWith(marker, pos)
+}
+
+const scanLogicalLineBounds = (str, onLine) => {
+  let lineStart = 0
+  let lineIndex = 0
+
+  for (let i = 0; i <= str.length; i++) {
+    const code = i < str.length ? str.charCodeAt(i) : 10
+    if (code !== 10 && code !== 13) continue
+    onLine(lineStart, i, lineIndex)
+    if (code === 13 && i + 1 < str.length && str.charCodeAt(i + 1) === 10) i++
+    lineStart = i + 1
+    lineIndex++
+  }
+}
+
+const getCommentLineFlags = (text, commentMarkValue) => {
+  const str = String(text ?? '')
+  const marker = String(commentMarkValue ?? '')
+  if (!str || !marker) return null
+  const flags = []
+  let hasComment = false
+
+  scanLogicalLineBounds(str, (lineStart, lineEnd, lineIndex) => {
+    if (lineStartsWithAfterIndent(str, lineStart, lineEnd, marker)) {
+      flags[lineIndex] = true
+      hasComment = true
+    }
+  })
+
+  return hasComment ? flags : null
+}
+
+const getCommentLineRanges = (text, commentMarkValue) => {
+  const str = String(text ?? '')
+  const marker = String(commentMarkValue ?? '')
+  if (!str || !marker) return null
+  const ranges = []
+
+  scanLogicalLineBounds(str, (lineStart, lineEnd) => {
+    if (lineEnd > lineStart && lineStartsWithAfterIndent(str, lineStart, lineEnd, marker)) {
+      ranges.push([lineStart, lineEnd])
+    }
+  })
+
+  return ranges.length ? ranges : null
 }
 
 const parseLineRangeList = (attrVal, parseValue) => {
@@ -537,6 +595,7 @@ const prepareFenceRenderContext = (tokens, idx, opt) => {
   let wrapEnabled = false
   let preWrapValue
   let commentMarkValue
+  let tagOverride = ''
   const lineNotes = getTokenLineNotes(token)
   const lineNoteIdPrefix = lineNotes && lineNotes.length ? getLineNoteIdPrefix(token, idx) : ''
   const attrNormalizeStartedAt = timingEnabled ? getNowMs() : 0
@@ -629,6 +688,12 @@ const prepareFenceRenderContext = (tokens, idx, opt) => {
             sawCommentMark = true
           }
           break
+        case 'samp':
+          tagOverride = isTruthyAttrValue(val) ? 'samp' : ''
+          break
+        case 'code':
+          tagOverride = isTruthyAttrValue(val) ? 'code' : ''
+          break
         case 'line-number-skip':
         case 'pre-line-number-skip':
           lineNumberSkipValue = val
@@ -696,10 +761,12 @@ const prepareFenceRenderContext = (tokens, idx, opt) => {
 
   if (timingEnabled) addTimingMs(timings, 'attrNormalizeMs', getNowMs() - attrNormalizeStartedAt)
   if (lineNotes && lineNotes.length) token.attrSet('data-pre-line-notes', 'true')
+  const isSamp = tagOverride ? tagOverride === 'samp' : opt._sampLangSet.has(lang)
 
   return {
     token,
     lang,
+    isSamp,
     startNumber,
     emphasizeLines,
     lineNumberSkipValue,
@@ -723,6 +790,8 @@ export {
   emitFenceDecision,
   finalizeCommonFenceOption,
   finalizeFenceTimings,
+  getCommentLineFlags,
+  getCommentLineRanges,
   getLogicalLineCount,
   getNowMs,
   getEmphasizeLines,

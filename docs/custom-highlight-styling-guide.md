@@ -1,6 +1,9 @@
 # Custom Highlight Styling Guide
 
 This guide explains practical styling choices for `highlightRenderer: 'api'`.
+For broader mode selection, provider responsibility boundaries, role-mode policy, and theme design,
+see [Code Highlighting Design](code-highlighting-design.md).
+For the documentation map, see [Documentation](README.md).
 
 ## 1. Choose Your Mode First
 
@@ -13,6 +16,7 @@ Runtime note:
 - `test/custom-highlight/pre-highlight.js` is a demo helper, not the package runtime API contract.
 - runtime-only import path is `@peaceroad/markdown-it-renderer-fence/custom-highlight-runtime`.
 - markdown-it render itself does not emit runtime JS files; CLI/static generators should output a small runtime bridge asset separately.
+- optional render-side theme helpers live at `@peaceroad/markdown-it-renderer-fence/theme/rf-basic`; they do not replace browser-side runtime apply.
 
 ## 2. Where API-Mode Colors Come From
 
@@ -22,24 +26,30 @@ In API mode, color comes from one of two sources:
 2. external `::highlight(...)` CSS (`customHighlight.includeScopeStyles: false`)
 
 The plugin does not auto-load theme CSS files.
+The complete optional preset theme CSS is exported as `@peaceroad/markdown-it-renderer-fence/theme/rf-basic.css`.
+Provider-specific split files are also available:
+`theme/rf-basic/base.css`, `theme/rf-basic/api/shiki.css`, `theme/rf-basic/api/highlightjs.css`,
+`theme/rf-basic/markup/shiki.css`, and `theme/rf-basic/markup/highlightjs.css`.
+The optional JS theme helper uses CSS variable color values so Shiki can emit payload `scopeStyles` like `var(--rf-syntax-keyword)`.
+Your page still needs CSS that defines those variables, either by loading the preset CSS or by defining compatible variables in your app.
 
 ## 3. Recommended Profiles
 
 ### Profile A (recommended for production)
 
-Use CSS-managed keyword buckets:
+Use CSS-managed role buckets:
 
 ```js
 customHighlight: {
   provider: 'shiki',
-  shikiScopeMode: 'keyword',
+  shikiScopeMode: 'role',
   includeScopeStyles: false,
 }
 ```
 
 Why:
 
-- stable scope names (`hl-shiki-keyword`, `hl-shiki-string`, ...)
+- stable scope names (`hl-shiki-role-keyword`, `hl-shiki-role-string`, ...)
 - easiest light/dark control with CSS variables and media queries
 - smaller payloads
 
@@ -48,19 +58,27 @@ Why:
 Use Shiki color scopes with embedded styles:
 
 ```js
+import {
+  createRfBasicShikiCustomHighlightOptions,
+  rfBasicShikiTheme,
+} from '@peaceroad/markdown-it-renderer-fence/theme/rf-basic'
+
+const highlighter = await createHighlighter({
+  themes: [rfBasicShikiTheme],
+  langs: ['javascript'],
+})
+
 customHighlight: {
-  provider: 'shiki',
-  shikiScopeMode: 'color',
-  includeScopeStyles: true,
-  theme: {
-    light: 'github-light',
-    dark: 'github-dark',
-    default: 'light',
-  },
+  ...createRfBasicShikiCustomHighlightOptions({
+    highlighter,
+    shikiScopeMode: 'color',
+    includeScopeStyles: true,
+  }),
 }
 ```
 
 Use this only when you need self-contained per-theme styles in payloads.
+If the Shiki theme uses CSS variables, the payload stays small and can follow light/dark CSS variables without a second Shiki tokenization pass.
 
 ## 4. Shiki Scope Modes
 
@@ -76,7 +94,7 @@ Use this only when you need self-contained per-theme styles in payloads.
 - useful for analysis and fine-grained mapping
 - usually more complex than needed for site-wide design tokens
 
-### `shikiScopeMode: 'keyword'`
+### `shikiScopeMode: 'role'`
 
 - scope name is plugin bucket name
 - best for long-term CSS-managed theming
@@ -116,6 +134,7 @@ Notes:
 
 - object form runs Shiki tokenization twice (`light` + `dark`)
 - payload size can grow (especially in `shikiScopeMode: 'color'`)
+- a single CSS-variable Shiki theme can be a simpler alternative when your CSS variables already switch between light/dark values.
 
 ## 7. Runtime and CSS Constraints
 
@@ -142,16 +161,44 @@ For `customHighlight.provider: 'hljs'`:
 
 For normal markup highlighting with highlight.js, continue using highlight.js theme CSS.
 
-## 9. Preset CSS Provenance
+## 9. Preset Theme
 
-`docs/default-highlight-theme.css` is an optional repository preset.
+This package ships an optional preset theme. It is not auto-loaded, but it is a maintained package artifact rather than an example-only file.
 
-Palette basis:
+CSS:
 
-- highlight.js `github.css`
-- highlight.js `github-dark.css`
+- `@peaceroad/markdown-it-renderer-fence/theme/rf-basic.css`
+- `@peaceroad/markdown-it-renderer-fence/theme/rf-basic/base.css`
+- `@peaceroad/markdown-it-renderer-fence/theme/rf-basic/api/shiki.css`
+- `@peaceroad/markdown-it-renderer-fence/theme/rf-basic/api/highlightjs.css`
+- `@peaceroad/markdown-it-renderer-fence/theme/rf-basic/markup/shiki.css`
+- `@peaceroad/markdown-it-renderer-fence/theme/rf-basic/markup/highlightjs.css`
+- `@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome.css`
+- `@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome/markup/highlightjs.css`
+- `@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome/markup/shiki.css`
 
-License / notice reference:
+JS helper:
 
-- `node_modules/highlight.js/LICENSE` (BSD-3-Clause)
-- `THIRD_PARTY_NOTICES.md` (repository notice for the derived docs preset)
+- `@peaceroad/markdown-it-renderer-fence/theme/rf-basic`
+- `@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome`
+
+The JS helper provides:
+
+- `rfBasicShikiTheme`: a Shiki theme object that uses `--rf-*` CSS variables.
+- `createRfBasicShikiCustomHighlightOptions(...)`: a small Shiki provider option helper.
+- `createRfBasicHighlightjsCustomHighlightOptions(...)`: a small highlight.js provider option helper.
+- role maps used by repository examples to keep Shiki, highlight.js, and `::highlight(...)` CSS aligned.
+
+See `theme/rf-basic/README.md` and `theme/rf-monochrome/README.md` for the color design and file roles.
+
+Note: `rf-monochrome.css` is a markup-mode theme. It uses the shared code surface plus bold/italic instead of
+syntax colors, so it is useful for print or one-color output. It is not a Custom Highlight API theme because
+`::highlight(...)` cannot apply `font-weight` or `font-style`.
+
+The repository keeps `example/theme.css` only as a tiny local wrapper around the distributed preset CSS.
+
+For production:
+
+- Markup mode: use this preset, the CSS theme from your highlighter, or your design system.
+- API mode with `includeScopeStyles: true`: provider style data may be emitted in payloads.
+- API mode with `includeScopeStyles: false`: use this preset or define your own `::highlight(...)` rules.

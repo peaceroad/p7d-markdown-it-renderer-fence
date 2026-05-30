@@ -40,8 +40,8 @@ const p95 = (xs) => {
 }
 
 const fixturePaths = [
-  path.join(process.cwd(), 'test', 'custom-highlight', 'provider-keyword-fixtures.json'),
-  path.join(process.cwd(), 'test', 'custom-highlight', 'provider-keyword-holdout-fixtures.json'),
+  path.join(process.cwd(), 'test', 'custom-highlight', 'provider-role-fixtures.json'),
+  path.join(process.cwd(), 'test', 'custom-highlight', 'provider-role-holdout-fixtures.json'),
 ]
 
 const readFixtures = () => {
@@ -146,7 +146,7 @@ const main = async () => {
   const targets = [
     { id: 'markup-shiki-inside', label: 'Markup / shiki-inside', md: createMarkupShikiInside(shiki) },
     { id: 'api-shiki-json', label: 'API / Shiki / json', md: createApiShiki(shiki, 'color') },
-    { id: 'api-shiki-keyword', label: 'API / Shiki / keyword', md: createApiShiki(shiki, 'keyword') },
+    { id: 'api-shiki-role', label: 'API / Shiki / role', md: createApiShiki(shiki, 'role') },
     { id: 'markup-hljs', label: 'Markup / highlight.js', md: createMarkupHljs() },
     { id: 'api-hljs', label: 'API / highlight.js provider', md: createApiHljs() },
   ]

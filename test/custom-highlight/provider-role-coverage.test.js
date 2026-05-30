@@ -13,11 +13,11 @@ const __dirname = path.dirname(new URL(import.meta.url).pathname)
 const isWindows = process.platform === 'win32'
 const testDir = isWindows ? __dirname.replace(/^\/+/, '').replace(/\//g, '\\') : __dirname
 
-const fixturePath = path.join(testDir, 'provider-keyword-fixtures.json')
+const fixturePath = path.join(testDir, 'provider-role-fixtures.json')
 const fixtures = JSON.parse(fs.readFileSync(fixturePath, 'utf-8'))
 
 if (!Array.isArray(fixtures) || fixtures.length === 0) {
-  throw new Error('provider-keyword fixtures are empty')
+  throw new Error('provider-role fixtures are empty')
 }
 
 const langs = Array.from(new Set(fixtures.map((f) => String(f.lang || '').trim()).filter(Boolean)))
@@ -27,7 +27,7 @@ const shikiHighlighter = await createHighlighter({
 })
 prewarmShikiHighlighter(shikiHighlighter, fixtures, 'github-light', { includeExplanation: true })
 
-const mdShikiKeyword = mdit({ html: true, langPrefix: 'language-' })
+const mdShikiRole = mdit({ html: true, langPrefix: 'language-' })
   .use(mditAttrs)
   .use(mditRendererFence, {
     highlightRenderer: 'api',
@@ -36,7 +36,7 @@ const mdShikiKeyword = mdit({ html: true, langPrefix: 'language-' })
       highlighter: shikiHighlighter,
       theme: 'github-light',
       includeScopeStyles: false,
-      shikiScopeMode: 'keyword',
+      shikiScopeMode: 'role',
     },
   })
 
@@ -88,14 +88,14 @@ const validatePayloadBasic = (id, provider, payload, codeText) => {
   }
 }
 
-const toShikiKeywordBucketSet = (payload, usedScopeIndexes) => {
+const toShikiRoleBucketSet = (payload, usedScopeIndexes) => {
   const set = new Set()
   const indexes = usedScopeIndexes || payload.scopes.map((_, idx) => idx)
   for (const idx of indexes) {
     const scope = payload.scopes[idx]
     if (typeof scope !== 'string') continue
-    if (!scope.startsWith('hl-shiki-')) continue
-    const bucket = scope.slice('hl-shiki-'.length)
+    if (!scope.startsWith('hl-shiki-role-')) continue
+    const bucket = scope.slice('hl-shiki-role-'.length)
     if (bucket) set.add(bucket)
   }
   return set
@@ -157,7 +157,7 @@ const shikiUnion = new Set()
 const hljsUnion = new Set()
 
 console.log('===========================================================')
-console.log('custom-highlight-provider-keyword-coverage')
+console.log('custom-highlight-provider-role-coverage')
 
 for (const fixture of fixtures) {
   const id = String(fixture.id || '')
@@ -180,15 +180,15 @@ for (const fixture of fixtures) {
   let hljsBuckets = new Set()
 
   if (runShiki) {
-    const shikiRendered = renderOnePayload(mdShikiKeyword, lang, code)
+    const shikiRendered = renderOnePayload(mdShikiRole, lang, code)
     const shikiPayload = shikiRendered.payload
     validatePayloadBasic(id, 'shiki', shikiPayload, shikiRendered.normalizedCode)
     assert.strictEqual(shikiPayload.engine, 'shiki', `${id}: expected shiki engine`)
     const shikiScopeIndexes = Array.from(new Set(shikiPayload.ranges.map((tuple) => tuple[0])))
-    shikiBuckets = toShikiKeywordBucketSet(shikiPayload, shikiScopeIndexes)
+    shikiBuckets = toShikiRoleBucketSet(shikiPayload, shikiScopeIndexes)
     for (const name of shikiPayload.scopes || []) {
       assert.ok(!String(name).includes('object-object'), `${id}: invalid shiki scope token "${name}"`)
-      assert.ok(!/-(js|ts|python|bash|json|html)$/.test(String(name)), `${id}: keyword mode should not leak language suffix "${name}"`)
+      assert.ok(!/-(js|ts|python|bash|json|html)$/.test(String(name)), `${id}: role mode should not leak language suffix "${name}"`)
     }
   }
 
@@ -234,8 +234,8 @@ for (const fixture of fixtures) {
 
 const coreBuckets = ['keyword', 'string', 'number', 'comment', 'literal', 'variable', 'tag', 'attribute', 'punctuation']
 const missingInShiki = coreBuckets.filter((bucket) => hljsUnion.has(bucket) && !hasShikiBucket(shikiUnion, bucket))
-assert.strictEqual(missingInShiki.length, 0, `shiki keyword union missing core buckets from hljs union: ${missingInShiki.join(',')}`)
+assert.strictEqual(missingInShiki.length, 0, `shiki role union missing core buckets from hljs union: ${missingInShiki.join(',')}`)
 
 console.log('union shiki =', setToSorted(shikiUnion).join(', '))
 console.log('union hljs =', setToSorted(hljsUnion).join(', '))
-console.log('Test: custom-highlight-provider-keyword-coverage >>>')
+console.log('Test: custom-highlight-provider-role-coverage >>>')

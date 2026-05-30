@@ -1,0 +1,77 @@
+/*! rf-basic highlight.js markup scopes | MIT License */
+
+.hljs-keyword,
+.hljs-built_in {
+  color: var(--rf-syntax-keyword);
+}
+
+.hljs-string {
+  color: var(--rf-syntax-string);
+}
+
+.hljs-number {
+  color: var(--rf-syntax-number);
+}
+
+.hljs-comment {
+  color: var(--rf-syntax-comment);
+}
+
+.hljs-literal,
+.hljs-symbol {
+  color: var(--rf-syntax-literal);
+}
+
+.hljs-type {
+  color: var(--rf-syntax-type);
+}
+
+.hljs-title,
+.hljs-title.function_,
+.hljs-title.class_,
+.hljs-function,
+.hljs-class {
+  color: var(--rf-syntax-title);
+}
+
+.hljs-variable,
+.hljs-variable.constant_,
+.hljs-params,
+.hljs-property {
+  color: var(--rf-syntax-variable);
+}
+
+.hljs-tag,
+.hljs-name {
+  color: var(--rf-syntax-tag);
+}
+
+.hljs-attr,
+.hljs-attribute,
+.hljs-selector-class {
+  color: var(--rf-syntax-attribute);
+}
+
+.hljs-punctuation,
+.hljs-meta,
+.hljs-operator {
+  color: var(--rf-syntax-punctuation);
+}
+
+.hljs-meta.prompt_ {
+  color: var(--rf-code-muted);
+}
+
+.hljs-subst,
+.language-javascript {
+  color: var(--rf-code-fg);
+}
+
+pre:has(> samp) .hljs-meta.prompt_ {
+  color: var(--rf-samp-prompt);
+}
+
+pre:has(> samp) .hljs-subst,
+pre:has(> samp) .language-javascript {
+  color: var(--rf-samp-fg);
+}

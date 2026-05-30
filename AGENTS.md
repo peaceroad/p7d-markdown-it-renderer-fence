@@ -42,7 +42,7 @@ Plugin flow:
    - If `useHighlightPre` is true and parsing fails but `<pre>` exists, passthrough the highlight output as-is.
 5. Apply line features:
    - In markup mode: only when not in highlight-pre passthrough.
-   - In api mode: payload-backed line features are `em-lines` / `comment-mark`; structural line wrappers (`line-number-*`, `line-notes`) are controlled by `customHighlight.lineFeatureStrategy`.
+   - In api mode: `customHighlight.lineFeatureStrategy: 'hybrid'` keeps structural line features (`line-number-*`, `line-notes`, line-end spans) plus payload-backed `em-lines` / `comment-mark`; `'disable'` skips both groups.
    - `setLineNumber`, `line-number-skip`, `line-number-set`, `setEmphasizeLines`, `lineEndSpanThreshold`, `comment-mark`, `line-notes`.
    - Uses `splitFenceBlockToLines` to wrap lines and preserve tag balance (line split path is LF/CRLF-oriented; markdown-it fence content is LF-normalized).
    - `comment-mark` pre-scan is intentionally deferred until after `useHighlightPre` decision.
@@ -55,11 +55,16 @@ Plugin flow:
   - `@peaceroad/markdown-it-renderer-fence/markup-highlight` (markup-only load path)
   - `@peaceroad/markdown-it-renderer-fence/custom-highlight` (custom-highlight mode load path)
   - `@peaceroad/markdown-it-renderer-fence/custom-highlight-runtime` (runtime-only load path for browser apply/observe/clear)
+  - `@peaceroad/markdown-it-renderer-fence/theme/rf-basic` (optional color preset JS: Shiki theme + provider option helpers; does not replace browser runtime apply)
+  - `@peaceroad/markdown-it-renderer-fence/theme/rf-basic.css` (optional complete color preset CSS; not auto-loaded)
+  - `@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome` (optional one-color Shiki markup theme helper)
+  - `@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome.css` (optional complete one-color markup preset CSS; not auto-loaded)
+  - Split preset CSS exports are also available under `theme/rf-basic/{base.css,api/shiki.css,api/highlightjs.css,markup/highlightjs.css}` and `theme/rf-monochrome/{base.css,markup/highlightjs.css,markup/shiki.css}`.
 - `lineEndSpanThreshold` is the main option; `setLineEndSpan` is an alias.
 - `highlightRenderer` supports `'markup'` (default), `'api'`, and alias `'custom-highlight-api'`.
 - `customHighlight.provider`:
-  - `shiki`: requires `customHighlight.highlighter.codeToTokens`, and it must be synchronous.
-  - `hljs`: uses `customHighlight.hljsHighlight` (or `customHighlight.highlight`, or `md.options.highlight`) and supports highlight.js result object (`_emitter`) or HTML string result.
+  - `shiki`: requires `customHighlight.highlighter.codeToTokens`, and it must be synchronous. Shiki-owned color payloads still require a theme; CSS-managed output such as `shikiScopeMode: 'role'` with `includeScopeStyles: false` moves visible colors to consumer CSS.
+  - `hljs`: uses `customHighlight.hljsHighlight` (or `customHighlight.highlight`, or `md.options.highlight`) and supports highlight.js result object (`_emitter`) or HTML string result. Treat this as a compatibility bridge from highlight.js output to API payload ranges; prefer markup mode if normal highlight.js HTML is enough.
   - `custom`: requires synchronous `customHighlight.getRanges` (escape hatch for precomputed/custom ranges).
 - `customHighlight.transport`:
   - `env`: payloads are stored in `env.rendererFenceCustomHighlights[id]`.
@@ -80,26 +85,40 @@ Plugin flow:
 - `customHighlight.theme` supports both:
   - string (single-theme payload)
   - object `{ light, dark, default? }` (dual-theme payload with additive `v:1` `variants`)
+- Optional `theme` exports:
+  - `rfBasicThemeName` / `rfBasicShikiTheme` / `rfBasicShikiThemeName`: CSS-variable Shiki theme for consumers that want a ready color theme object.
+  - `createRfBasicShikiCustomHighlightOptions()` / `createRfBasicHighlightjsCustomHighlightOptions()`: provider option helpers; callers still provide the actual Shiki highlighter or highlight.js module/function.
+  - `rfMonochromeThemeName` / `rfMonochromeShikiTheme` / `rfMonochromeShikiThemeName`: one-color Shiki markup theme from `theme/rf-monochrome`; not useful for API mode because `::highlight(...)` cannot apply `font-weight` / `font-style`.
+  - The complete color CSS preset is exported separately as `theme/rf-basic.css`; provider-specific split CSS is under `theme/rf-basic/`; `example/theme.css` is only a local wrapper for repository examples.
 - `customHighlight.shikiScopeMode` is the canonical Shiki naming option:
-  - `auto`, `color`, `semantic`, `keyword`.
+  - `auto`, `color`, `semantic`, `role`.
   - 旧 alias 名（`json` / `bucket` / `keyword-only` など）は未リリース整理で削除済み。
-  - `semantic` / `keyword` では `includeExplanation` を内部的に有効化して semantic scope 解決を使う。
-- `customHighlight.shikiKeywordClassifier` can override keyword bucket mapping in `shikiScopeMode: 'keyword'`.
-- `customHighlight.shikiKeywordLangResolver(lang, scopeCandidates, token)` can override language resolution used by keyword-mode token bucketing.
-- `customHighlight.shikiKeywordLangAliases` can extend/override built-in alias mapping for keyword-mode language resolution.
+  - `semantic` / `role` では `includeExplanation` を内部的に有効化して semantic scope 解決を使う。
+- `customHighlight.shikiRoleClassifier` can override role bucket mapping in `shikiScopeMode: 'role'`.
+- `customHighlight.shikiRoleLangResolver(lang, scopeCandidates, token)` can override language resolution used by role-mode token bucketing.
+- `customHighlight.shikiRoleLangAliases` can extend/override built-in alias mapping for role-mode language resolution.
   - when `customHighlight.highlighter` exists, Shiki internal loaded-language aliases are used first.
   - no hardcoded fallback aliases are applied by default.
 - `customHighlight` options now go through strict validation + normalization helper (`src/custom-highlight/option-validator.js`).
   - invalid known enum-like values and unknown keys are normalized as before and emit warn-once diagnostics in `NODE_ENV=development`.
-- keyword-mode の既定分類は `src/custom-highlight/shiki-keyword.js` を公開入口に統一。
-  - `buildShikiKeywordContext()` を共有し、base 判定と rule 判定で scope/token の再計算をしない。
-  - `classifyShikiScopeKeywordBaseFromContext()` で base bucket を算出し、`src/custom-highlight/shiki-keyword-rules.js` の rule で後処理（legacy + v4）を適用。
-  - 空白トークンは context 構築前に早期 return (`text`) して keyword-mode の hot path を軽量化。
-  - scope 判定キャッシュ (`shikiScopeKeywordSingleV3Cache`) は上限超過時に clear して無制限成長を防止。
-- `shikiScopeMode: 'keyword'` の既定分類は、leaf scope だけでなく explanation の scope候補 + token content + language keyword set を使う。
+- role-mode の既定分類は `src/custom-highlight/shiki-role.js` を公開入口に統一。
+  - `buildShikiRoleContext()` を共有し、base 判定と rule 判定で scope/token の再計算をしない。
+  - `classifyShikiScopeRoleBaseFromContext()` で base bucket を算出し、`src/custom-highlight/shiki-role-rules.js` の rule で後処理（legacy + v4）を適用。
+  - 空白トークンは context 構築前に早期 return (`text`) して role-mode の hot path を軽量化。
+  - scope 判定キャッシュ (`shikiScopeRoleCache`) は上限超過時に clear して無制限成長を防止。
+- package preset Shiki themeのscope groupは `src/custom-highlight/shiki-theme-role.js` に集約し、`theme/rf-basic/index.js` と role-mode が同じ定義を参照する。
+  - role-modeでは theme role bucket は低優先度のbaselineとして使い、既存の具体的なscope/token分類が勝つ。これにより theme scope group と分類器の乖離を抑えつつ、`title-class` / `variable-parameter` などの互換bucketを維持する。
+  - theme role resolver は、具体的なscope分類が `text` のまま残った場合だけ呼ぶ。scope文字列ごとの結果も上限付きMapでキャッシュし、role hot pathの余分な走査を避ける。
+- `shikiScopeMode: 'role'` の既定分類は、leaf scope だけでなく explanation の scope候補 + token content + language keyword set を使う。
   - 言語解決は fence lang だけに依存せず、`source.*` / `text.*` scope候補も使って canonical language を推定する。
   - 未知言語や未対応aliasは安全に scopeヒューリスティックへフォールバックする。
   - 例: SQL の `true` を `literal` として扱う、HTML の `attribute-name` を `attribute` 優先で扱う。
+  - package preset themeとの整合では、genericな `meta` は装飾対象ではなくコンテナ扱いに近いため `text` 色に寄せる。`meta-shebang` など明確なものは個別バケットで扱う。
+  - `keyword.operator` 全体を一括で `punctuation` 扱いしない。記号演算子として安全な下位scope + punctuation tokenだけを落とす。
+  - JSON property-nameの引用符、HTML本文、CSSのproperty value / color、SQL table/database名のように、Shiki explanationの広い候補で過剰分類されやすいものは、roleとして自然な局所ルールで補正する。
+  - token text fallbackは未分類/弱分類の補助として使い、`string` / `string-unquoted` のような強いscope分類は上書きしない。
+  - `punctuation.definition.*` / `punctuation.section.*` は、token自体がpunctuationである場合だけ汎用的にpunctuationへ寄せる。C/C++ directive、CSS selector marker、YAML anchor/alias marker、template interpolation delimiterなどの局所補正を兼ねる。
+  - curated matrixでは各言語のnon-whitespace role parityをおおむね98%以上に保つ。ただしholdout gateは過剰例外を避けるため、平均/floorベースの実用回帰検出として扱う。
 - `applyCustomHighlights` targets both `pre > code` and `pre > samp` in API mode.
 - Runtime highlight names are scope-based (shared across blocks), and `applyCustomHighlights` rebuilds/sets them per apply pass for the target root.
 - `applyCustomHighlights(..., { colorScheme })` supports `'auto' | 'light' | 'dark'` for variant selection when payload has `variants`.
@@ -113,6 +132,7 @@ Plugin flow:
   - on first intersecting entry (`once: true` default), it triggers `applyCustomHighlights`.
   - `watchColorScheme: true` with `applyOptions.colorScheme: 'auto'` keeps runtime highlights in sync after `prefers-color-scheme` changes.
 - API provider hooks are normalized once at plugin init (`_customGetRanges`, `_hljsHighlightFn`, `_shikiTokenOptionBase`) to reduce per-fence branching overhead.
+- Repeated API-mode `.use()` on the same markdown-it instance keeps a single env-init core rule and updates the rule to use the latest normalized `customHighlight` option, avoiding duplicate env reset rules.
 - Runtime version policy options:
   - `{ strictVersion: true }` accepts only `v: 1`
   - `{ supportedVersion }` / `{ supportedVersions }` allows custom accepted payload versions.
@@ -141,9 +161,11 @@ Plugin flow:
 - `setEmphasizeLines: false` now skips `em-lines` parsing on the hot path.
 - `line-number-skip` / `line-number-set` values are forwarded during attr normalization and parsed lazily only when line-number rendering needs them.
 - `line-notes` are folded in a core rule after block parse; output HTML is merged into the previous fence wrapper rather than emitted as a second standalone block, and the previous fence token `map` is extended to cover the absorbed sidecar fence lines.
-- `line-notes` render structurally in markup mode and in API mode when `customHighlight.lineFeatureStrategy !== 'disable'`.
+  - The core rule has a cheap source sentinel (`notes`) before scanning token pairs, and uses a small info-name scanner instead of regex/set lookup for the sidecar fence hot path.
+- `line-notes` render structurally in markup mode and in API mode when `customHighlight.lineFeatureStrategy !== 'disable'`; API payload-backed `em-lines` / `comment-mark` follow the same strategy gate.
 - `em-lines` parser accepts open-ended ranges (`3-`, `-2`) and normalizes reversed ranges (`5-3` -> `3-5`).
 - `comment-mark` scanning is skipped when `useHighlightPre` passthrough is active.
+- `comment-mark` line detection uses a single-pass logical-line scanner in markup mode and API line-feature payload generation to avoid `split()` / `trimStart()` allocations on long blocks.
 - `line-notes` are skipped when `useHighlightPre` passthrough is active.
 - `start` / `line-number-start` line numbering is activated only for non-negative safe integers (`0` is allowed); invalid/empty values keep `data-pre-start` but do not enable counter style or line-number wrapping. When active, emitted `counter-set` uses the displayed start value and relies on the CSS contract that increments in `span.pre-line::after`.
 - Logical line counting for mismatch guards accepts CRLF/LF/CR, is shared for source and highlighted content, and is computed lazily only when advanced line-number controls, emphasis normalization, or comment-mark guards need it.
@@ -179,31 +201,35 @@ Plugin flow:
   - `api-hljs-provider` (highlight.js -> payload conversion path)
   - `api-shiki-provider-missing-highlighter` (`provider: shiki` misconfiguration falls back to plain without payload by default)
   - `api-shiki-provider-scope-mode-semantic` (canonical scope mode option)
-  - `api-shiki-provider-scope-mode-keyword` (canonical `keyword` mode behavior)
-  - `api-shiki-provider-keyword-classifier` (custom keyword bucket mapping)
-  - `api-shiki-provider-keyword-lang-resolver` (scope-derived language fallback in keyword mode)
-  - `api-shiki-provider-keyword-lang-resolver-hook` (custom language resolver hook path)
+  - `api-shiki-provider-scope-mode-role` (canonical `role` mode behavior)
+  - `api-shiki-provider-role-classifier` (custom role bucket mapping)
+  - `api-shiki-provider-role-lang-resolver` (scope-derived language fallback in role mode)
+  - `api-shiki-provider-role-lang-resolver-hook` (custom language resolver hook path)
   - `custom-highlight-payload-helper` (env payload script rendering path)
   - `custom-highlight-payload-schema-version` (payload `v` follows exported schema constant contract)
   - `custom-highlight-env-reuse-reset` (same env reused across renders does not accumulate stale payload IDs)
   - `custom-highlight-option-validation-warn-once` (invalid known values and unknown customHighlight option diagnostics are warn-once)
 - provider coverage suite (separate file):
-  - fixture: `test/custom-highlight/provider-keyword-fixtures.json`
-  - runner: `test/custom-highlight/provider-keyword-coverage.test.js`
-  - holdout fixture (more complex samples): `test/custom-highlight/provider-keyword-holdout-fixtures.json`
-  - holdout runner (keyword parity vs shiki color): `test/custom-highlight/provider-keyword-holdout-parity.test.js`
-  - verifies payload basics (`v`, `textLength`, range bounds, scope index bounds) plus shiki keyword buckets and hljs-mapped buckets.
-  - shiki provider checks in this suite use `shikiScopeMode: 'keyword'`.
+  - fixture: `test/custom-highlight/provider-role-fixtures.json`
+  - runner: `test/custom-highlight/provider-role-coverage.test.js`
+  - holdout fixture (more complex samples): `test/custom-highlight/provider-role-holdout-fixtures.json`
+  - holdout runner (role parity vs shiki color): `test/custom-highlight/provider-role-holdout-parity.test.js`
+  - Shiki test prewarm helper: `test/custom-highlight/shiki-prewarm.js`
+    - retries only the known transient Shiki `startIndex` TypeError a few times; deterministic failures still throw.
+  - verifies payload basics (`v`, `textLength`, range bounds, scope index bounds) plus shiki role buckets and hljs-mapped buckets.
+  - shiki provider checks in this suite use `shikiScopeMode: 'role'`.
   - fixture language matrix: `javascript`, `typescript`, `python`, `bash`, `json`, `html`, `css`, `yaml`, `sql`, `go`, `rust`, `java`, `ruby`, `csharp`, `php`, `cpp`, `c`, `hcl`.
   - fixtureごとに `providers` を持てる（例: `hcl` は `["shiki"]` のみ）。
   - validates practical bucket parity, not full 1:1 scope taxonomy identity between providers.
-  - demo generator: `test/custom-highlight/build-provider-keyword-demos.js` (`npm run build:demo:provider:keyword`)
+  - demo generator: `test/custom-highlight/build-provider-role-demos.js` (`npm run build:demo:provider:role`)
   - unified comparison example generator: `example/build-custom-highlight-compare.js` (`npm run build:example:custom-highlight`)
-  - keyword mismatch analyzer: `test/custom-highlight/provider-keyword-mismatch-report.js`
-    - run: `node test/custom-highlight/provider-keyword-mismatch-report.js`
-    - optional detail: `node test/custom-highlight/provider-keyword-mismatch-report.js example/custom-highlight-provider-matrix.html java --detail`
-    - compares `Shiki/color` vs `Shiki/keyword` and reports semantic-scope/token-level residuals.
-  - matrix exampleの `hljs` API側 `::highlight(...)` は、`node_modules/highlight.js/styles/github.css` から自動抽出生成（手書き色マップではない）。
+  - role mismatch analyzer: `test/custom-highlight/provider-role-mismatch-report.js`
+    - run: `node test/custom-highlight/provider-role-mismatch-report.js`
+    - optional detail: `node test/custom-highlight/provider-role-mismatch-report.js example/custom-highlight-provider-matrix.html java --detail`
+    - compares `Shiki/color` vs `Shiki/role` and reports semantic-scope/token-level residuals.
+    - grouped CSS selectors containing multiple `::highlight(...)` names are parsed, so missing style mappings are not mistaken for role mismatches.
+  - holdout parity is a practical role-parity regression gate for the package preset theme, not a requirement to clone Shiki's full scope taxonomy. Current gate checks average non-whitespace parity plus a minimum-language floor.
+  - matrix exampleの Shiki theme / provider option は public package entrypoint の `theme` helper を使い、CSS-managed `::highlight(...)` / highlight.js markup styles は `theme/rf-basic/index.css` の optional preset theme を展開して使う（third-party theme CSS からの自動抽出はしない）。
   - `example/custom-highlight-provider-matrix.html` には一致率の可視化（全体サマリ / 言語別テーブル / 言語セクション内メトリクス）を出力。
 - markup robustness test:
   - fixture: `test/example-markup-pre-attrs.txt` (quoted `>`, mixed quoted/unquoted attrs, boolean attrs + style merge in `useHighlightPre` wrapper path)
@@ -224,6 +250,10 @@ Plugin flow:
 - mixed-newline case is kept inline in `test/test.js` (not file fixture) to avoid Git line-ending normalization masking the scenario.
 - `test/test.js` includes targeted advanced line-number edge tests for line-count mismatch fallback, `useHighlightPre` disablement, API hybrid output, and tag-bearing highlight HTML.
 - `test/test.js` also includes targeted line-note edge tests for non-adjacent sidecar fences, malformed-sidecar fail-closed behavior, duplicate-start fail-closed behavior, source-map merge, line-count mismatch fallback, `useHighlightPre` disablement, and API hybrid output.
+- Theme contrast checker:
+  - runner: `test/theme/contrast-check.js`
+  - run: `npm run test:theme:contrast`
+  - validates light/dark OKLCH token contrast for code, samp, muted text, and syntax roles.
 - `npm test` prints `Passed all test.` only once at the end when all suites succeed.
 
 ## Performance workflow
@@ -232,7 +262,7 @@ Plugin flow:
 - Highlighter comparison: `test/performance/highlighter-benchmark.js`
 - Run: `npm run test:performance:highlighter`
 - Provider mode comparison (`markup/api` x `shiki/highlight.js`): `test/performance/provider-mode-benchmark.js`
-- Run: `npm run test:performance:provider-modes` (alias: `npm run test:performance:keyword`)
+- Run: `npm run test:performance:provider-modes` (alias: `npm run test:performance:role`)
 - Runtime apply micro-benchmark: `test/performance/runtime-apply-benchmark.js`
 - Run: `npm run test:performance:runtime`
 - Optional knobs: `--samples`, `--iterations`, `--warmup`

@@ -1,0 +1,67 @@
+/*! rf-basic Shiki API scopes | MIT License */
+
+::highlight(hl-shiki-role-text) {
+  color: var(--rf-code-fg);
+}
+
+::highlight(hl-shiki-role-keyword),
+::highlight(hl-shiki-role-type-primitive) {
+  color: var(--rf-syntax-keyword);
+}
+
+::highlight(hl-shiki-role-string),
+::highlight(hl-shiki-role-string-unquoted) {
+  color: var(--rf-syntax-string);
+}
+
+::highlight(hl-shiki-role-number) {
+  color: var(--rf-syntax-number);
+}
+
+::highlight(hl-shiki-role-comment),
+::highlight(hl-shiki-role-meta-shebang) {
+  color: var(--rf-syntax-comment);
+}
+
+::highlight(hl-shiki-role-literal),
+::highlight(hl-shiki-role-variable-this) {
+  color: var(--rf-syntax-literal);
+}
+
+::highlight(hl-shiki-role-type),
+::highlight(hl-shiki-role-type-name),
+::highlight(hl-shiki-role-title-class),
+::highlight(hl-shiki-role-namespace) {
+  color: var(--rf-syntax-type);
+}
+
+::highlight(hl-shiki-role-title-function),
+::highlight(hl-shiki-role-title-function-builtin) {
+  color: var(--rf-syntax-title);
+}
+
+::highlight(hl-shiki-role-variable),
+::highlight(hl-shiki-role-variable-const),
+::highlight(hl-shiki-role-variable-member),
+::highlight(hl-shiki-role-variable-plain),
+::highlight(hl-shiki-role-variable-property),
+::highlight(hl-shiki-role-variable-parameter) {
+  color: var(--rf-syntax-variable);
+}
+
+::highlight(hl-shiki-role-tag) {
+  color: var(--rf-syntax-tag);
+}
+
+::highlight(hl-shiki-role-attribute) {
+  color: var(--rf-syntax-attribute);
+}
+
+::highlight(hl-shiki-role-punctuation),
+::highlight(hl-shiki-role-tag-delimiter) {
+  color: var(--rf-syntax-punctuation);
+}
+
+::highlight(hl-shiki-role-meta) {
+  color: var(--rf-code-fg);
+}
