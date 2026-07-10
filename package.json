@@ -11,6 +11,8 @@
     "./theme/rf-basic": "./theme/rf-basic/index.js",
     "./theme/rf-basic.css": "./theme/rf-basic/index.css",
     "./theme/rf-basic/*": "./theme/rf-basic/*",
+    "./theme/line-number.css": "./theme/line-number.css",
+    "./theme/line-notes.css": "./theme/line-notes.css",
     "./theme/rf-monochrome": "./theme/rf-monochrome/index.js",
     "./theme/rf-monochrome.css": "./theme/rf-monochrome/index.css",
     "./theme/rf-monochrome/*": "./theme/rf-monochrome/*"

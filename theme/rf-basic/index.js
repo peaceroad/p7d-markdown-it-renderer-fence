@@ -126,6 +126,14 @@ const createRfBasicShikiCustomHighlightOptions = ({
   includeScopeStyles,
 })
 
+const createRfBasicShikiRoleCustomHighlightOptions = (options = {}) => {
+  return createRfBasicShikiCustomHighlightOptions({
+    ...options,
+    shikiScopeMode: 'role',
+    includeScopeStyles: false,
+  })
+}
+
 const createRfBasicHighlightjsCustomHighlightOptions = ({
   hljs,
   hljsHighlight,
@@ -144,6 +152,7 @@ const rfBasicShikiThemeScopeGroups = rendererFenceShikiThemeScopeGroups
 export {
   createRfBasicHighlightjsCustomHighlightOptions,
   createRfBasicShikiCustomHighlightOptions,
+  createRfBasicShikiRoleCustomHighlightOptions,
   createRfBasicShikiRoleScopeColorVars,
   createRfBasicShikiTheme,
   rfBasicShikiRoleScopeColorVars,

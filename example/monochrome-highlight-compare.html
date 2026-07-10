@@ -10,7 +10,8 @@
 /*! Renderer Fence shared base | MIT License */
 
 :root {
-  color-scheme: light dark;
+  --rf-code-color-scheme: light;
+  --rf-samp-color-scheme: dark;
 
   --rf-code-bg: oklch(99.4% 0 0);
   --rf-code-fg: oklch(4% 0 0);
@@ -63,6 +64,9 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
+    --rf-code-color-scheme: dark;
+    --rf-samp-color-scheme: light;
+
     --rf-code-bg: oklch(18% 0 0);
     --rf-code-fg: oklch(95% 0 0);
     --rf-code-muted: oklch(76% 0 0);
@@ -114,6 +118,7 @@
 }
 
 pre {
+  color-scheme: var(--rf-code-color-scheme);
   margin: 0;
   padding: 1rem;
   overflow: auto;
@@ -144,6 +149,7 @@ pre samp {
 }
 
 pre:has(> samp) {
+  color-scheme: var(--rf-samp-color-scheme);
   --rf-syntax-keyword: var(--rf-samp-syntax-keyword);
   --rf-syntax-string: var(--rf-samp-syntax-string);
   --rf-syntax-number: var(--rf-samp-syntax-number);
@@ -170,6 +176,166 @@ pre:has(> samp) {
 pre:has(> samp) .pre-line-comment {
   color: var(--rf-samp-muted);
   background: color-mix(in oklch, var(--rf-samp-muted) 18%, transparent);
+}
+
+/*! Renderer Fence line-number layout | MIT License */
+
+:root {
+  --line-number-width: 2em;
+  --line-number-gap: 0.5em;
+  --line-number-rule-gap: 0.25em;
+  --line-number-color: var(--rf-line-number-fg, #666);
+  --line-number-rule-color: var(--rf-line-number-rule, #ccc);
+}
+
+pre :is(code, samp)[data-pre-start] .pre-line {
+  display: block;
+  position: relative;
+  padding-inline-start: calc(var(--line-number-width) + var(--line-number-rule-gap) + var(--line-number-gap));
+  background-image: linear-gradient(var(--line-number-rule-color), var(--line-number-rule-color));
+  background-repeat: no-repeat;
+  background-size: 1px 100%;
+  background-position: calc(var(--line-number-width) + var(--line-number-rule-gap)) 0;
+}
+
+pre :is(code, samp)[data-pre-start] {
+  white-space: normal;
+}
+
+pre:not([data-pre-wrap]) :is(code, samp)[data-pre-start] .pre-line {
+  white-space: pre;
+}
+
+pre[data-pre-wrap] :is(code, samp)[data-pre-start] .pre-line {
+  white-space: break-spaces;
+  overflow-wrap: anywhere;
+}
+
+pre :is(code, samp)[data-pre-start] .pre-line::before {
+  content: counter(pre-line-number);
+  position: absolute;
+  inset-inline-start: 0;
+  top: 0;
+  width: var(--line-number-width);
+  padding-inline-end: var(--line-number-rule-gap);
+  color: var(--line-number-color);
+  text-align: right;
+}
+
+pre :is(code, samp)[data-pre-start] .pre-line[data-pre-line-label]::before {
+  content: attr(data-pre-line-label);
+}
+
+pre :is(code, samp)[data-pre-start] .pre-line[data-pre-line-label-bold]::before {
+  font-weight: bold;
+}
+
+pre :is(code, samp)[data-pre-start] .pre-line::after {
+  content: "";
+  counter-increment: pre-line-number;
+}
+
+pre :is(code, samp)[data-pre-start] .pre-line.pre-line-no-number::before {
+  content: "";
+}
+
+pre :is(code, samp)[data-pre-start] .pre-line.pre-line-no-number::after {
+  counter-increment: none;
+}
+
+/*! Renderer Fence line-notes layout | MIT License */
+
+:root {
+  --line-note-gap: 0.35rem;
+  --line-note-inline-gap: 1.25ch;
+  --line-note-width: 14rem;
+  --line-note-color: var(--rf-line-note-fg, #666);
+  --line-note-border-color: var(--rf-line-note-border, #cfcfcf);
+  --line-note-background: var(--rf-line-note-bg, rgba(255, 255, 255, 0.72));
+  --line-note-font-family: inherit;
+  --line-note-font-size: inherit;
+  --line-note-line-height: inherit;
+  --line-note-padding-block: 0.05rem;
+  --line-note-padding-inline: 0.4rem;
+  --line-note-anchor-font-size: 0.92em;
+  --line-note-anchor-line-height: 1.15;
+  --line-note-anchor-padding-block: 0;
+  --line-note-anchor-padding-inline: 0.35rem;
+  --line-note-radius: 0.25rem;
+  --line-note-label-color: var(--line-note-color);
+  --line-note-label-prefix: "line ";
+  --line-note-label-suffix: ":";
+  --line-note-anchor-padding-block-end: 1.25em;
+}
+
+.pre-wrapper-line-notes pre {
+  margin-bottom: 0;
+}
+
+.pre-wrapper-line-notes .pre-line-note-layer {
+  display: grid;
+  gap: var(--line-note-gap);
+  margin-top: 0.65rem;
+}
+
+.pre-wrapper-line-notes .pre-line-note {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: start;
+  column-gap: 0.5rem;
+  box-sizing: border-box;
+  color: var(--line-note-color);
+  font-family: var(--line-note-font-family);
+  font-size: var(--line-note-font-size);
+  line-height: var(--line-note-line-height);
+  vertical-align: baseline;
+  white-space: pre-wrap;
+}
+
+.pre-wrapper-line-notes .pre-line-note::before {
+  content: var(--line-note-label-prefix) attr(data-pre-line-note-label) var(--line-note-label-suffix);
+  display: inline-block;
+  color: var(--line-note-label-color);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pre-wrapper-line-notes .pre-line-content {
+  display: inline-block;
+}
+
+@supports ((anchor-name: --x) and (position-anchor: --x)) {
+  .pre-wrapper-line-notes[data-pre-line-notes-layout="anchor"] {
+    position: relative;
+    anchor-scope: all;
+    padding-block-end: calc(var(--line-note-anchor-padding-block-end) + (var(--pre-line-note-overflow-lines, 0) * 1.5em));
+  }
+
+  .pre-wrapper-line-notes[data-pre-line-notes-layout="anchor"] .pre-line-note-layer {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .pre-wrapper-line-notes[data-pre-line-notes-layout="anchor"] .pre-line-note {
+    display: block;
+    position: absolute;
+    inset-block-start: anchor(top);
+    inset-inline-start: calc(anchor(right) + var(--line-note-inline-gap));
+    inline-size: clamp(0px, calc(100% - anchor(right) - var(--line-note-inline-gap)), var(--line-note-width));
+    padding: var(--line-note-anchor-padding-block) var(--line-note-anchor-padding-inline);
+    border: 1px solid var(--line-note-border-color);
+    border-radius: var(--line-note-radius);
+    background: var(--line-note-background);
+    font-size: var(--line-note-anchor-font-size);
+    line-height: var(--line-note-anchor-line-height);
+    transform: translateY(0.08em);
+  }
+
+  .pre-wrapper-line-notes[data-pre-line-notes-layout="anchor"] .pre-line-note::before {
+    content: none;
+  }
 }
 
 

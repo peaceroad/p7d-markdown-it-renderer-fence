@@ -14,6 +14,7 @@ import mditRendererFence, {
 import {
   createRfBasicHighlightjsCustomHighlightOptions,
   createRfBasicShikiCustomHighlightOptions,
+  createRfBasicShikiRoleCustomHighlightOptions,
   rfBasicShikiRoleScopeColorVars,
   rfBasicShikiTheme,
   rfBasicShikiThemeName,
@@ -59,6 +60,12 @@ assert.ok(presetCss.includes('::highlight(hl-shiki-role-keyword)'), 'preset CSS 
 assert.ok(presetCss.includes('::highlight(hl-hljs-keyword)'), 'preset CSS should style highlight.js keyword highlight scope')
 assert.ok(presetCss.includes('.hljs-keyword'), 'preset CSS should style highlight.js markup classes')
 assert.ok(presetCss.includes('pre:has(> samp)'), 'preset CSS should include samp block styling')
+assert.ok(presetCss.includes('[data-pre-start] .pre-line'), 'preset CSS should include line-number layout')
+assert.ok(presetCss.includes('.pre-wrapper-line-notes .pre-line-note'), 'preset CSS should include line-notes layout')
+assert.ok(presetCss.includes('color-scheme: var(--rf-code-color-scheme)'), 'preset CSS should scope UA color scheme to code surfaces')
+for (const rootBlock of presetCss.matchAll(/:root\s*\{([\s\S]*?)\}/g)) {
+  assert.ok(!/^\s*color-scheme\s*:/m.test(rootBlock[1]), 'preset CSS should not set document-wide color-scheme')
+}
 assert.ok(monochromeCss.includes('.hljs-keyword'), 'monochrome CSS should style highlight.js keyword classes')
 assert.ok(monochromeCss.includes('.hljs-title.function_'), 'monochrome CSS should explicitly neutralize highlight.js function title classes')
 assert.ok(monochromeCss.includes('font-weight: 700'), 'monochrome CSS should use font weight')
@@ -71,11 +78,28 @@ assert.strictEqual(packageJson.exports['./theme'], undefined, 'package should no
 assert.ok(packageJson.exports['./theme/rf-basic'], 'package should expose the rf-basic JS helper entry')
 assert.ok(packageJson.exports['./theme/rf-basic.css'], 'package should expose the complete preset CSS entry')
 assert.ok(packageJson.exports['./theme/rf-basic/*'], 'package should expose rf-basic split theme files via a pattern')
+assert.ok(packageJson.exports['./theme/line-number.css'], 'package should expose theme-neutral line-number CSS')
+assert.ok(packageJson.exports['./theme/line-notes.css'], 'package should expose theme-neutral line-notes CSS')
 assert.ok(packageJson.exports['./theme/rf-monochrome'], 'package should expose the rf-monochrome JS helper entry')
 assert.ok(packageJson.exports['./theme/rf-monochrome.css'], 'package should expose the complete monochrome CSS entry')
 assert.ok(packageJson.exports['./theme/rf-monochrome/*'], 'package should expose rf-monochrome split theme files via a pattern')
 assert.strictEqual(packageJson.exports['./theme/renderer-fence.css'], undefined, 'package should not expose unreleased legacy theme aliases')
 assert.strictEqual(packageJson.exports['./theme/renderer-fence/*'], undefined, 'package should not expose unreleased legacy theme patterns')
+
+{
+  const highlighter = { codeToTokens: () => [] }
+  const roleOptions = createRfBasicShikiRoleCustomHighlightOptions({
+    highlighter,
+    includeScopeStyles: true,
+    shikiScopeMode: 'color',
+    transport: 'inline-script',
+  })
+  assert.strictEqual(roleOptions.provider, 'shiki', 'role helper should select the Shiki provider')
+  assert.strictEqual(roleOptions.highlighter, highlighter, 'role helper should forward the highlighter')
+  assert.strictEqual(roleOptions.shikiScopeMode, 'role', 'role helper should enforce role mode')
+  assert.strictEqual(roleOptions.includeScopeStyles, false, 'role helper should enforce CSS-managed styles')
+  assert.strictEqual(roleOptions.transport, 'inline-script', 'role helper should preserve unrelated overrides')
+}
 
 const canonicalThemeRoles = [
   'keyword',

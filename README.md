@@ -76,6 +76,8 @@ const md = MarkdownIt({
 | `@peaceroad/markdown-it-renderer-fence/custom-highlight-runtime` | browser runtime only (`applyCustomHighlights`, `observeCustomHighlights`, `clearCustomHighlights`) |
 | `@peaceroad/markdown-it-renderer-fence/theme/rf-basic` | color preset Shiki theme object and API provider helpers |
 | `@peaceroad/markdown-it-renderer-fence/theme/rf-basic.css` | complete color preset CSS |
+| `@peaceroad/markdown-it-renderer-fence/theme/line-number.css` | theme-neutral line-number layout CSS |
+| `@peaceroad/markdown-it-renderer-fence/theme/line-notes.css` | theme-neutral line-notes layout CSS |
 | `@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome` | one-color Shiki markup theme object |
 | `@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome.css` | complete one-color markup preset CSS |
 
@@ -83,6 +85,8 @@ Use `@peaceroad/markdown-it-renderer-fence/theme/rf-basic` for JavaScript helper
 
 Split preset CSS is also available:
 
+- `theme/line-number.css`
+- `theme/line-notes.css`
 - `theme/rf-basic/base.css`
 - `theme/rf-basic/api/highlightjs.css`
 - `theme/rf-basic/api/shiki.css`
@@ -198,7 +202,7 @@ import rendererFenceApi, {
   renderCustomHighlightPayloadScript,
 } from '@peaceroad/markdown-it-renderer-fence/custom-highlight'
 import {
-  createRfBasicShikiCustomHighlightOptions,
+  createRfBasicShikiRoleCustomHighlightOptions,
   rfBasicShikiTheme,
   rfBasicThemeName,
 } from '@peaceroad/markdown-it-renderer-fence/theme/rf-basic'
@@ -211,11 +215,9 @@ const highlighter = await createHighlighter({
 const md = MarkdownIt({ html: true })
   .use(markdownItAttrs)
   .use(rendererFenceApi, {
-    customHighlight: createRfBasicShikiCustomHighlightOptions({
+    customHighlight: createRfBasicShikiRoleCustomHighlightOptions({
       highlighter,
       theme: rfBasicThemeName,
-      shikiScopeMode: 'role',
-      includeScopeStyles: false,
       transport: 'env',
     }),
   })
@@ -251,7 +253,9 @@ The optional preset theme is a package artifact, not an automatically loaded dep
 @import "@peaceroad/markdown-it-renderer-fence/theme/rf-basic.css";
 ```
 
-The color preset covers base code blocks, `samp`, line features, highlight.js markup classes, Shiki API scopes, and highlight.js API scopes.
+The color preset covers fenced code blocks, `samp`, line-number/line-notes layout, other line features, highlight.js markup classes, Shiki role-mode API scopes, and highlight.js API scopes. It does not style inline Markdown code.
+
+Line-number HTML and counter behavior belong to the renderer, while spacing and colors remain theme-controlled. Override `--line-number-width`, `--line-number-gap`, `--line-number-rule-gap`, `--line-number-color`, and `--line-number-rule-color` after importing the structural or preset CSS.
 
 For one-color print/monochrome output, use markup mode and import the opt-in monochrome override:
 
@@ -281,6 +285,7 @@ From `@peaceroad/markdown-it-renderer-fence/theme/rf-basic`:
 - `rfBasicThemeName`
 - `createRfBasicShikiTheme`
 - `createRfBasicShikiCustomHighlightOptions`
+- `createRfBasicShikiRoleCustomHighlightOptions`
 - `createRfBasicHighlightjsCustomHighlightOptions`
 - `rfBasicSyntaxCssVars`
 - `createRfBasicShikiRoleScopeColorVars`

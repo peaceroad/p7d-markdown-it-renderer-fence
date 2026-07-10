@@ -57,6 +57,7 @@ Plugin flow:
   - `@peaceroad/markdown-it-renderer-fence/custom-highlight-runtime` (runtime-only load path for browser apply/observe/clear)
   - `@peaceroad/markdown-it-renderer-fence/theme/rf-basic` (optional color preset JS: Shiki theme + provider option helpers; does not replace browser runtime apply)
   - `@peaceroad/markdown-it-renderer-fence/theme/rf-basic.css` (optional complete color preset CSS; not auto-loaded)
+  - `@peaceroad/markdown-it-renderer-fence/theme/line-number.css` / `theme/line-notes.css` (theme-neutral structural line-feature CSS; imported by both preset bases)
   - `@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome` (optional one-color Shiki markup theme helper)
   - `@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome.css` (optional complete one-color markup preset CSS; not auto-loaded)
   - Split preset CSS exports are also available under `theme/rf-basic/{base.css,api/shiki.css,api/highlightjs.css,markup/highlightjs.css}` and `theme/rf-monochrome/{base.css,markup/highlightjs.css,markup/shiki.css}`.
@@ -87,9 +88,12 @@ Plugin flow:
   - object `{ light, dark, default? }` (dual-theme payload with additive `v:1` `variants`)
 - Optional `theme` exports:
   - `rfBasicThemeName` / `rfBasicShikiTheme` / `rfBasicShikiThemeName`: CSS-variable Shiki theme for consumers that want a ready color theme object.
-  - `createRfBasicShikiCustomHighlightOptions()` / `createRfBasicHighlightjsCustomHighlightOptions()`: provider option helpers; callers still provide the actual Shiki highlighter or highlight.js module/function.
+  - `createRfBasicShikiCustomHighlightOptions()` / `createRfBasicHighlightjsCustomHighlightOptions()`: generic provider option helpers; callers still provide the actual Shiki highlighter or highlight.js module/function.
+  - `createRfBasicShikiRoleCustomHighlightOptions()`: recommended CSS-managed Shiki role profile (`role`, `includeScopeStyles: false`).
   - `rfMonochromeThemeName` / `rfMonochromeShikiTheme` / `rfMonochromeShikiThemeName`: one-color Shiki markup theme from `theme/rf-monochrome`; not useful for API mode because `::highlight(...)` cannot apply `font-weight` / `font-style`.
   - The complete color CSS preset is exported separately as `theme/rf-basic.css`; provider-specific split CSS is under `theme/rf-basic/`; `example/theme.css` is only a local wrapper for repository examples.
+  - preset base CSS imports the package-owned theme-neutral line-number/line-notes layouts; example CSS files are wrappers/reference entrypoints, not a second implementation source.
+  - shared base CSS applies `color-scheme` to `pre` code/samp surfaces through `--rf-code-color-scheme` / `--rf-samp-color-scheme`, not to `:root`, so importing a component theme does not alter document-wide UA colors.
 - `customHighlight.shikiScopeMode` is the canonical Shiki naming option:
   - `auto`, `color`, `semantic`, `role`.
   - 旧 alias 名（`json` / `bucket` / `keyword-only` など）は未リリース整理で削除済み。

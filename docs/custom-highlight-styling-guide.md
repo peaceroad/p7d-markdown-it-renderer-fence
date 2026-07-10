@@ -28,7 +28,8 @@ In API mode, color comes from one of two sources:
 The plugin does not auto-load theme CSS files.
 The complete optional preset theme CSS is exported as `@peaceroad/markdown-it-renderer-fence/theme/rf-basic.css`.
 Provider-specific split files are also available:
-`theme/rf-basic/base.css`, `theme/rf-basic/api/shiki.css`, `theme/rf-basic/api/highlightjs.css`,
+`theme/line-number.css`, `theme/line-notes.css`, `theme/rf-basic/base.css`,
+`theme/rf-basic/api/shiki.css`, `theme/rf-basic/api/highlightjs.css`,
 `theme/rf-basic/markup/shiki.css`, and `theme/rf-basic/markup/highlightjs.css`.
 The optional JS theme helper uses CSS variable color values so Shiki can emit payload `scopeStyles` like `var(--rf-syntax-keyword)`.
 Your page still needs CSS that defines those variables, either by loading the preset CSS or by defining compatible variables in your app.
@@ -40,11 +41,9 @@ Your page still needs CSS that defines those variables, either by loading the pr
 Use CSS-managed role buckets:
 
 ```js
-customHighlight: {
-  provider: 'shiki',
-  shikiScopeMode: 'role',
-  includeScopeStyles: false,
-}
+import { createRfBasicShikiRoleCustomHighlightOptions } from '@peaceroad/markdown-it-renderer-fence/theme/rf-basic'
+
+customHighlight: createRfBasicShikiRoleCustomHighlightOptions({ highlighter })
 ```
 
 Why:
@@ -168,6 +167,8 @@ This package ships an optional preset theme. It is not auto-loaded, but it is a 
 CSS:
 
 - `@peaceroad/markdown-it-renderer-fence/theme/rf-basic.css`
+- `@peaceroad/markdown-it-renderer-fence/theme/line-number.css`
+- `@peaceroad/markdown-it-renderer-fence/theme/line-notes.css`
 - `@peaceroad/markdown-it-renderer-fence/theme/rf-basic/base.css`
 - `@peaceroad/markdown-it-renderer-fence/theme/rf-basic/api/shiki.css`
 - `@peaceroad/markdown-it-renderer-fence/theme/rf-basic/api/highlightjs.css`
@@ -186,6 +187,7 @@ The JS helper provides:
 
 - `rfBasicShikiTheme`: a Shiki theme object that uses `--rf-*` CSS variables.
 - `createRfBasicShikiCustomHighlightOptions(...)`: a small Shiki provider option helper.
+- `createRfBasicShikiRoleCustomHighlightOptions(...)`: the recommended CSS-managed role profile (`role` + no payload scope styles).
 - `createRfBasicHighlightjsCustomHighlightOptions(...)`: a small highlight.js provider option helper.
 - role maps used by repository examples to keep Shiki, highlight.js, and `::highlight(...)` CSS aligned.
 
@@ -196,6 +198,8 @@ syntax colors, so it is useful for print or one-color output. It is not a Custom
 `::highlight(...)` cannot apply `font-weight` or `font-style`.
 
 The repository keeps `example/theme.css` only as a tiny local wrapper around the distributed preset CSS.
+
+The preset sets `color-scheme` only on themed `pre` surfaces. It does not opt the whole document into light/dark UA colors. Override `--rf-code-color-scheme` or `--rf-samp-color-scheme` when a site uses an explicit scheme that differs from `prefers-color-scheme`.
 
 For production:
 

@@ -58,13 +58,15 @@ For Shiki markup output, create the theme with `createRfMonochromeShikiTheme({ c
 ## File roles
 
 - `index.css`: complete monochrome markup preset.
-- `base.css`: public base import; it loads shared renderer-fence block/layout CSS.
+- `base.css`: public base import; it loads shared renderer-fence block/layout CSS plus package-owned line-number and line-notes layout.
 - `markup/highlightjs.css`: highlight.js monochrome class rules.
 - `markup/shiki.css`: Shiki markup `samp` override.
 - `index.js`: Shiki monochrome theme object and factory.
 
 The private `theme/_shared/rf-core.css` file is an internal source file used to avoid
 duplicating block/layout CSS across themes. Import this theme's public `base.css` instead.
+The structural layouts are also available without a palette as `theme/line-number.css` and `theme/line-notes.css`.
+The below-block line-note label is customizable through `--line-note-label-prefix` and `--line-note-label-suffix`.
 
 ## License
 

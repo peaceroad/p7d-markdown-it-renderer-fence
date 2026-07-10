@@ -175,6 +175,8 @@ Exports:
 
 - `@peaceroad/markdown-it-renderer-fence/theme/rf-basic`
 - `@peaceroad/markdown-it-renderer-fence/theme/rf-basic.css`
+- `@peaceroad/markdown-it-renderer-fence/theme/line-number.css`
+- `@peaceroad/markdown-it-renderer-fence/theme/line-notes.css`
 - `@peaceroad/markdown-it-renderer-fence/theme/rf-basic/base.css`
 - `@peaceroad/markdown-it-renderer-fence/theme/rf-basic/api/shiki.css`
 - `@peaceroad/markdown-it-renderer-fence/theme/rf-basic/api/highlightjs.css`
@@ -185,8 +187,7 @@ Exports:
 
 The theme should cover:
 
-- base code block styling
-- inline code styling
+- fenced code block styling (inline Markdown code remains application-owned)
 - line numbers
 - emphasized lines
 - comment marks
@@ -201,12 +202,14 @@ Design rules:
 
 - CSS must not be auto-loaded by the renderer.
 - CSS variables should be stable enough for consumers to override.
+- Component theme CSS must not set document-wide `color-scheme`; scope UA color-scheme hints to the code/terminal surfaces that own the palette.
 - Light/dark variants should share the same role names.
 - `samp` should read as terminal output; using an inverted-looking surface is acceptable when contrast remains strong.
 - A one-color print theme should be markup-mode-only when it relies on bold/italic, because Custom Highlight API
   cannot apply `font-weight` or `font-style`.
 - In one-color terminal-like `samp` blocks, token-level bold/italic can make command/output boundaries ambiguous. Prefer suppressing token emphasis unless the terminal renderer has structural prompt/input/output markup.
 - Provider-specific CSS can be split, but base layout and shared variables should stay central.
+- Theme-neutral structural line CSS should have one package-owned source of truth and be imported by complete presets; examples may wrap those public files but must not become the implementation source.
 - An internal shared CSS source under `theme/_shared/` is acceptable when public theme files
   import it and package dry-runs verify it is shipped. Consumers should import public theme
   paths such as `theme/rf-basic/base.css`, not private shared files.

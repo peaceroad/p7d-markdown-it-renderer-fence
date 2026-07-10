@@ -1,7 +1,8 @@
 /*! Renderer Fence shared base | MIT License */
 
 :root {
-  color-scheme: light dark;
+  --rf-code-color-scheme: light;
+  --rf-samp-color-scheme: dark;
 
   --rf-code-bg: oklch(99.4% 0 0);
   --rf-code-fg: oklch(4% 0 0);
@@ -54,6 +55,9 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
+    --rf-code-color-scheme: dark;
+    --rf-samp-color-scheme: light;
+
     --rf-code-bg: oklch(18% 0 0);
     --rf-code-fg: oklch(95% 0 0);
     --rf-code-muted: oklch(76% 0 0);
@@ -105,6 +109,7 @@
 }
 
 pre {
+  color-scheme: var(--rf-code-color-scheme);
   margin: 0;
   padding: 1rem;
   overflow: auto;
@@ -135,6 +140,7 @@ pre samp {
 }
 
 pre:has(> samp) {
+  color-scheme: var(--rf-samp-color-scheme);
   --rf-syntax-keyword: var(--rf-samp-syntax-keyword);
   --rf-syntax-string: var(--rf-samp-syntax-string);
   --rf-syntax-number: var(--rf-samp-syntax-number);

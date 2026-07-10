@@ -9,6 +9,7 @@ import mditRendererFence, { renderCustomHighlightPayloadScript } from '@peaceroa
 import {
   createRfBasicHighlightjsCustomHighlightOptions,
   createRfBasicShikiCustomHighlightOptions,
+  createRfBasicShikiRoleCustomHighlightOptions,
   rfBasicShikiRoleScopeColorVars,
   rfBasicShikiTheme,
   rfBasicShikiThemeName,
@@ -834,10 +835,8 @@ const apiVariants = [
     note: 'Language-independent bucket names managed by CSS.',
     parity: 'Parity: normalized with rule engine buckets.',
     group: 'api',
-    makeOption: (sample, blockKey = 'sample') => createRfBasicShikiCustomHighlightOptions({
+    makeOption: (sample, blockKey = 'sample') => createRfBasicShikiRoleCustomHighlightOptions({
       highlighter: shikiHighlighter,
-      includeScopeStyles: false,
-      shikiScopeMode: 'role',
       idPrefix: `ex-${sample.id}-${blockKey}-shiki-role-`,
     }),
   },
