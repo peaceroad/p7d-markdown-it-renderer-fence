@@ -137,6 +137,8 @@ Notes:
 
 ## 7. Runtime and CSS Constraints
 
+Use one canonical runtime root per document, normally `document`. Custom highlight names are shared by scope and the browser's `CSS.highlights` registry is document-global, so applying two disjoint roots independently can replace same-named ranges registered by the other root. A subtree root is suitable when it is the only root managed by this runtime in that document.
+
 `::highlight(...)` reliably supports only a subset of properties.
 This plugin emits/uses:
 

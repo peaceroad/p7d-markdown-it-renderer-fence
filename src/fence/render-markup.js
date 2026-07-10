@@ -23,7 +23,8 @@ import {
   parsePreCodeWrapper,
 } from '../utils/pre-code-wrapper-parser.js'
 
-const markupPassthroughDisabledFeatures = Object.freeze(['setLineNumber', 'line-number-skip', 'line-number-set', 'setEmphasizeLines', 'lineEndSpanThreshold', 'comment-mark', 'line-notes', 'samp'])
+const markupHighlightPreDisabledFeatures = Object.freeze(['setLineNumber', 'line-number-skip', 'line-number-set', 'setEmphasizeLines', 'lineEndSpanThreshold', 'comment-mark', 'line-notes', 'samp'])
+const markupPassthroughDisabledFeatures = Object.freeze([...markupHighlightPreDisabledFeatures, 'wrap', 'setPreWrapStyle'])
 
 const renderFenceMarkup = (context, md, opt, slf) => {
   const token = context.token
@@ -127,6 +128,15 @@ const renderFenceMarkup = (context, md, opt, slf) => {
   let highlightedLogicalLineCount = -1
   if (wantsEmphasis || needsMappedLineCounts) highlightedLogicalLineCount = getLogicalLineCount(content)
   if (needsMappedLineCounts) sourceLogicalLineCount = getLogicalLineCount(sourceContent)
+  const highlightedHasTrailingBreak = content.endsWith('\n') || content.endsWith('\r')
+  const needsLastLineWrapCheck = !highlightedHasTrailingBreak && (needLineNumber || wantsEmphasis || wantsLineNotes)
+  if (needsLastLineWrapCheck && highlightedLogicalLineCount < 0) highlightedLogicalLineCount = getLogicalLineCount(content)
+  if (needsLastLineWrapCheck && sourceLogicalLineCount < 0) sourceLogicalLineCount = getLogicalLineCount(sourceContent)
+  const wrapLastLine = !!(
+    needsLastLineWrapCheck &&
+    highlightedLogicalLineCount > 0 &&
+    highlightedLogicalLineCount === sourceLogicalLineCount
+  )
 
   let normalizedEmphasis = []
   if (wantsEmphasis) {
@@ -167,16 +177,17 @@ const renderFenceMarkup = (context, md, opt, slf) => {
       commentLineClass,
       lineNumberPlan,
       lineNotePlan,
+      wrapLastLine,
     )
     if (timingEnabled) addTimingMs(timings, 'lineSplitMs', getNowMs() - splitStartedAt)
   }
 
-  const tag = isSamp ? 'samp' : 'code'
+  const tag = useHighlightPre ? 'code' : (isSamp ? 'samp' : 'code')
   const decision = {
     renderer: 'markup',
     useHighlightPre,
     hasHighlightPre,
-    disabledFeatures: useHighlightPre ? markupPassthroughDisabledFeatures : [],
+    disabledFeatures: useHighlightPre ? markupHighlightPreDisabledFeatures : [],
   }
   if (timingEnabled) decision.timings = finalizeFenceTimings(timings, fenceStartedAt)
   emitFenceDecision(opt, decision)

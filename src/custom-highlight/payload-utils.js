@@ -1,3 +1,7 @@
+import {
+  escapeHtmlAttr,
+} from '../utils/attr-utils.js'
+
 const escapeJsonForScript = (data) => {
   return JSON.stringify(data)
     .replace(/</g, '\\u003C')
@@ -5,15 +9,6 @@ const escapeJsonForScript = (data) => {
     .replace(/&/g, '\\u0026')
     .replace(/\u2028/g, '\\u2028')
     .replace(/\u2029/g, '\\u2029')
-}
-
-const escapeHtmlAttr = (value) => {
-  return String(value)
-    .replace(/&/g, '&amp;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
 }
 
 const getCustomHighlightPayloadMap = (env, envKey = 'rendererFenceCustomHighlights') => {

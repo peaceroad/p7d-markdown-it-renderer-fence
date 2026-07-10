@@ -11,7 +11,7 @@ const customHighlightDataScriptId = 'pre-highlight-data'
 const customHighlightStyleTagId = 'pre-highlight-style'
 const customHighlightEnvInitRuleName = 'renderer_fence_custom_highlight_env_init'
 
-const runtimeFallbackReasonSet = new Set(['api-unsupported', 'apply-error'])
+const runtimeFallbackReasonSet = new Set(['api-unsupported', 'range-invalid', 'apply-error'])
 
 const customHighlightPayloadSchemaVersion = 1
 const customHighlightPayloadSupportedVersions = [customHighlightPayloadSchemaVersion]

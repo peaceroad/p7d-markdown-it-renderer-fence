@@ -35,6 +35,15 @@ const appendStyleValue = (style, addition) => {
   return base + separator + next
 }
 
+const escapeHtmlAttr = (value) => {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+}
+
 const parseHtmlAttrs = (attrText) => {
   const attrs = []
   if (!attrText) return attrs
@@ -113,6 +122,7 @@ const getLangFromClassAttr = (classText, langPrefix) => {
 export {
   appendStyleValue,
   createAttrOrderIndexGetter,
+  escapeHtmlAttr,
   getInfoAttr,
   getLangFromClassAttr,
   mergeAttrSets,

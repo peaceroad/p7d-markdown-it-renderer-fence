@@ -125,9 +125,11 @@ Plugin flow:
   - curated matrixでは各言語のnon-whitespace role parityをおおむね98%以上に保つ。ただしholdout gateは過剰例外を避けるため、平均/floorベースの実用回帰検出として扱う。
 - `applyCustomHighlights` targets both `pre > code` and `pre > samp` in API mode.
 - Runtime highlight names are scope-based (shared across blocks), and `applyCustomHighlights` rebuilds/sets them per apply pass for the target root.
+  - Because `CSS.highlights` is document-global, use one canonical root (normally `document`) per document. Applying disjoint roots independently can replace same-named highlight ranges from another root.
 - `applyCustomHighlights(..., { colorScheme })` supports `'auto' | 'light' | 'dark'` for variant selection when payload has `variants`.
-- `applyCustomHighlights(..., { incremental: true })` skips re-apply when payload and target block node references are unchanged.
+- `applyCustomHighlights(..., { incremental: true })` skips re-apply only when payload, target block references, DOM text snapshots, and boundary references are unchanged.
   - Payload digest/state build、DOM text snapshot、boundary reference取得はincremental modeでのみ実行（non-incremental pathはこのoverheadを避ける）。
+  - Payload objects mutated in place are detected from the current serialized payload rather than trusted by object identity.
   - When incremental apply is needed, unchanged blocks reuse cached Range computation to reduce repeated TreeWalker work.
 - `applyCustomHighlights` は1回のapply pass内で、variant + scopeごとのruntime highlight名を再利用し、blockごとの再sanitizeを避ける。
 - `applyCustomHighlights` queries target code blocks before payload-script parsing and returns early when no targets are present (no-op fast path).
@@ -144,7 +146,7 @@ Plugin flow:
   - when `strictVersion` is `true`, it takes precedence and custom accepted versions are ignored.
   - Payload `v` is transport schema version (independent from npm package version); package metadata mirrors this in `package.json > customHighlightPayload`.
   - `v` is shared across providers by design (`engine` is provenance; runtime consumes one normalized payload shape).
-- `useHighlightPre` keeps highlight-provided `<pre><code>` and disables line-splitting features; `<samp>` conversion is not possible in this mode.
+- `useHighlightPre` keeps highlight-provided `<pre><code>` and disables line-splitting features; parsed wrappers also remain `<code>`, so `<samp>` conversion is not possible in this mode.
 - `line-number-start` is a long-form alias of `start`; rendered output still uses `data-pre-start`.
 - `line-number-skip` adds `pre-line-no-number` on targeted line wrappers (line-number mode only); consumer CSS should suppress increment on `span.pre-line.pre-line-no-number::after`.
 - `line-number-set` adds per-line `counter-set:pre-line-number ...;` style on targeted line wrappers (line-number mode only, matching the project CSS contract where `span.pre-line::after` increments the counter after the label is shown).
@@ -173,7 +175,11 @@ Plugin flow:
 - `comment-mark` line detection uses a single-pass logical-line scanner in markup mode and API line-feature payload generation to avoid `split()` / `trimStart()` allocations on long blocks.
 - `line-notes` are skipped when `useHighlightPre` passthrough is active.
 - `start` / `line-number-start` line numbering is activated only for non-negative safe integers (`0` is allowed); invalid/empty values keep `data-pre-start` but do not enable counter style or line-number wrapping. When active, emitted `counter-set` uses the displayed start value and relies on the CSS contract that increments in `span.pre-line::after`.
-- Logical line counting for mismatch guards accepts CRLF/LF/CR, is shared for source and highlighted content, and is computed lazily only when advanced line-number controls, emphasis normalization, or comment-mark guards need it.
+- Logical line counting for mismatch guards accepts CRLF/LF/CR, is shared for source and highlighted content, and is computed lazily only when advanced line-number controls, emphasis normalization, comment-mark guards, or a highlighter output without a trailing newline needs it.
+- When a highlighter removes only the trailing newline while preserving the source logical line count, the final logical line still receives line wrappers and a balanced emphasis close tag. Mismatched highlighter output keeps the legacy trailing-fragment guard.
+- `setLineNumber: false` forwards normalized `data-pre-*` attrs but skips start-number parsing, counter style injection, advanced range parsing, and line splitting.
+- Option-derived HTML attribute content such as `lineEndSpanClass` and inline payload IDs is escaped before interpolation.
+- `shouldRuntimeFallback()` recognizes all runtime-side default reasons: `api-unsupported`, `range-invalid`, and `apply-error`; `provider-error` remains a server-render fallback reason.
 - markdown-it fence `token.content` is effectively LF-normalized; mismatch guard mainly protects against highlighter-side newline transformation.
 - language class からの再抽出は class token split ベースで実装（`#` / `+` を含む言語名、例: `c#`, `c++` を保持）。
 
@@ -192,11 +198,14 @@ Plugin flow:
   - `api-env-basic` (HTML + payload JSON)
   - `api-fallback-plain`
   - `api-fallback-markup`
+  - `api-fallback-markup-decision` (`onFenceDecision` reports the API provider error + markup fallback once, instead of emitting a plain markup decision)
   - `api-inline-script`
 - runtime mock-DOM tests in `test/test.js`:
   - `custom-highlight-runtime-reapply` (SPA-style re-render + external re-apply trigger)
   - `custom-highlight-runtime-inline-script` (inline payload script parsing path)
   - `custom-highlight-runtime-incremental-skip` (incremental no-op path for unchanged DOM/payload)
+  - `custom-highlight-runtime-incremental-in-place-mutation` (same-reference payload/text mutation invalidates the correct cache path)
+  - `custom-highlight-runtime-fallback-reason-contract` (runtime/server fallback reason boundary)
   - `custom-highlight-runtime-version-policy` (strict/custom payload version acceptance, including strict precedence over `supportedVersion(s)`)
   - `custom-highlight-runtime-incremental-partial-reuse` (incremental partial path: unchanged block range reuse)
   - `custom-highlight-runtime-incremental-scope-diff-update` (incremental scope diff: changed scope set / removed scope delete only)
@@ -253,7 +262,8 @@ Plugin flow:
 - comment-mark mismatch fixture (`example-comment-line-mismatch.txt`) verifies comment marking is skipped when highlighted logical line count diverges from source.
 - mixed-newline inline test verifies CRLF/LF mixed markdown still maps line features correctly.
 - mixed-newline case is kept inline in `test/test.js` (not file fixture) to avoid Git line-ending normalization masking the scenario.
-- `test/test.js` includes targeted advanced line-number edge tests for line-count mismatch fallback, `useHighlightPre` disablement, API hybrid output, and tag-bearing highlight HTML.
+- `test/test.js` includes targeted advanced line-number edge tests for line-count mismatch fallback, `useHighlightPre` disablement, API hybrid output, tag-bearing highlight HTML, highlighter output without a trailing newline, and `setLineNumber: false` hot-path disablement.
+- `test/test.js` verifies option-derived class/ID escaping and the parsed `useHighlightPre` `<code>`/`<samp>` contract.
 - `test/test.js` includes an overlapping/out-of-order emphasis regression test that checks balanced markup and one coalesced API range.
 - `test/test.js` also includes targeted line-note edge tests for non-adjacent sidecar fences, malformed-sidecar fail-closed behavior, duplicate-start fail-closed behavior, source-map merge, line-count mismatch fallback, `useHighlightPre` disablement, and API hybrid output.
 - Theme contrast checker:

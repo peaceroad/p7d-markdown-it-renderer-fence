@@ -297,6 +297,20 @@ const applyCustomHighlights = (root, options = {}) => {
             break
           }
         }
+        if (sameRefs && prevState.blockCache instanceof Map) {
+          for (const [blockId, codeEl] of blockRefs) {
+            const cached = prevState.blockCache.get(blockId)
+            const textSnapshot = typeof codeEl.textContent === 'string' ? codeEl.textContent : null
+            const boundaryRefs = getCodeBoundaryRefs(codeEl)
+            if (!cached ||
+              cached.textSnapshot !== textSnapshot ||
+              cached.firstRef !== boundaryRefs.first ||
+              cached.lastRef !== boundaryRefs.last) {
+              sameRefs = false
+              break
+            }
+          }
+        }
         if (sameRefs) {
           if (emitDiag) emitDiag({ type: 'runtime-skip', reason: 'unchanged' })
           return { appliedBlocks: 0, appliedRanges: 0, skipped: true, reason: 'unchanged' }
@@ -343,12 +357,7 @@ const applyCustomHighlights = (root, options = {}) => {
     if (payloadDigestByBlock) {
       blockPayloadDigest = payloadDigestByBlock.get(blockId)
       if (blockPayloadDigest === undefined) {
-        const prevCached = prevBlockCache ? prevBlockCache.get(blockId) : null
-        if (prevCached && prevCached.payloadRef === payload && prevCached.variantKey === activePayload.variantKey) {
-          blockPayloadDigest = prevCached.payloadDigest || ''
-        } else {
-          blockPayloadDigest = getCachedPayloadString(payload, payloadStringifyCache) + `|variant=${activePayload.variantKey || ''}`
-        }
+        blockPayloadDigest = getCachedPayloadString(payload, payloadStringifyCache) + `|variant=${activePayload.variantKey || ''}`
         payloadDigestByBlock.set(blockId, blockPayloadDigest)
       }
     }
@@ -525,7 +534,6 @@ const applyCustomHighlights = (root, options = {}) => {
     if (nextBlockCache) {
       nextBlockCache.set(blockId, {
         codeEl,
-        payloadRef: payload,
         variantKey: activePayload.variantKey || '',
         payloadDigest: blockPayloadDigest,
         textSnapshot,

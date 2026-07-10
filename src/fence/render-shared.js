@@ -1,6 +1,7 @@
 import {
   appendStyleValue,
   createAttrOrderIndexGetter,
+  escapeHtmlAttr,
   getInfoAttr,
   getLangFromClassAttr,
 } from '../utils/attr-utils.js'
@@ -113,6 +114,7 @@ const finalizeCommonFenceOption = (opt) => {
   opt._sampLangSet = new Set(sampLangs)
   opt._attrOrderIndex = createAttrOrderIndexGetter(opt.attrsOrder || [])
   opt._attrOrderRankCache = new Map()
+  opt.lineEndSpanClass = escapeHtmlAttr(opt.lineEndSpanClass)
   return opt
 }
 
@@ -448,9 +450,10 @@ const buildPreLineTags = (hidden, setNumber, lineNote) => {
   }
 }
 
-const splitFenceBlockToLines = (content, emphasizeLines, needLineNumber, needEmphasis, needEndSpan, threshold, lineEndSpanClass, br, commentLines, commentClass, lineNumberPlan, lineNotePlan) => {
+const splitFenceBlockToLines = (content, emphasizeLines, needLineNumber, needEmphasis, needEndSpan, threshold, lineEndSpanClass, br, commentLines, commentClass, lineNumberPlan, lineNotePlan, wrapLastLine) => {
   const lines = content.split(br)
   const max = lines.length
+  const logicalLineMax = wrapLastLine ? max : Math.max(max - 1, 0)
   const lineNumberHidden = lineNumberPlan ? lineNumberPlan.hidden : null
   const lineNumberSets = lineNumberPlan ? lineNumberPlan.sets : null
   const lineNoteAnchors = lineNotePlan ? lineNotePlan.anchors : null
@@ -459,6 +462,7 @@ const splitFenceBlockToLines = (content, emphasizeLines, needLineNumber, needEmp
   let emIdx = 0
   let emStart = -1
   let emEnd = -1
+  let emphasisOpen = false
   if (needEmphasis && emphasizeLines && emphasizeLines.length) {
     emStart = emphasizeLines[0][0]
     emEnd = emphasizeLines[0][1]
@@ -470,7 +474,8 @@ const splitFenceBlockToLines = (content, emphasizeLines, needLineNumber, needEmp
 
   for (let n = 0; n < max; n++) {
     let line = lines[n]
-    const notLastLine = n < max - 1
+    const hasNextLine = n < max - 1
+    const isLogicalLine = n < logicalLineMax
     const doComment = commentLines && commentLines[n]
     const hidden = !!(lineNumberHidden && lineNumberHidden[n])
     const setNumber = lineNumberSets ? lineNumberSets[n] : undefined
@@ -498,7 +503,7 @@ const splitFenceBlockToLines = (content, emphasizeLines, needLineNumber, needEmp
       }
     }
 
-    if (needLineWrap && notLastLine) {
+    if (needLineWrap && isLogicalLine && hasNextLine) {
       if (!hasLtChecked) {
         hasLt = line.indexOf('<') !== -1
         hasLtChecked = true
@@ -528,23 +533,30 @@ const splitFenceBlockToLines = (content, emphasizeLines, needLineNumber, needEmp
       line = `<span class="${commentClass}">` + line + closeTag
     }
 
-    if (needLineWrap && notLastLine) {
+    if (needLineWrap && isLogicalLine) {
       const lineTags = buildPreLineTags(hidden, setNumber, lineNote)
       line = lineTags.open + line + lineTags.close
     }
 
-    if (needEmphasis && emIdx < emphasizeLines.length && emStart === n + 1) {
+    const opensEmphasis = needEmphasis && emIdx < emphasizeLines.length && emStart === n + 1
+    const closesEmphasis = needEmphasis && emIdx < emphasizeLines.length && emEnd === n
+    if (opensEmphasis) {
       line = emphOpenTag + line
     }
-    if (needEmphasis && emIdx < emphasizeLines.length && emEnd === n) {
+    if (closesEmphasis) {
       line = closeTag + line
       emIdx++
       const nextEmphasis = emphasizeLines[emIdx] || []
       emStart = nextEmphasis[0]
       emEnd = nextEmphasis[1]
     }
+    if (opensEmphasis) emphasisOpen = true
+    else if (closesEmphasis) emphasisOpen = false
 
     lines[n] = line
+  }
+  if (emphasisOpen && logicalLineMax > 0) {
+    lines[logicalLineMax - 1] += closeTag
   }
   return lines.join(br)
 }
@@ -666,7 +678,7 @@ const prepareFenceRenderContext = (tokens, idx, opt) => {
           newAttrs.push(attr)
           break
         case 'data-pre-start':
-          startNumber = parseStartNumber(val) ?? -1
+          if (opt.setLineNumber) startNumber = parseStartNumber(val) ?? -1
           startValue = val
           dataPreStartIndex = newAttrs.length
           newAttrs.push(attr)
@@ -674,7 +686,7 @@ const prepareFenceRenderContext = (tokens, idx, opt) => {
         case 'line-number-start':
         case 'start':
         case 'pre-start':
-          startNumber = parseStartNumber(val) ?? -1
+          if (opt.setLineNumber) startNumber = parseStartNumber(val) ?? -1
           startValue = val
           if (!sawStartAttr) {
             if (!appendOrder) appendOrder = []
@@ -784,7 +796,7 @@ const prepareFenceRenderContext = (tokens, idx, opt) => {
       }
     }
 
-    if (startNumber !== -1) {
+    if (startNumber !== -1 && opt.setLineNumber) {
       styleValue = appendStyleValue(styleValue, 'counter-set:pre-line-number ' + startNumber + ';')
     }
     if (styleIndex >= 0) {

@@ -13,6 +13,7 @@ import mditRendererFence, {
   observeCustomHighlights,
   renderCustomHighlightPayloadScript,
   renderCustomHighlightScopeStyleTag,
+  shouldRuntimeFallback,
 } from '../index.js'
 import {
   applyCustomHighlights as applyCustomHighlightsRuntimeOnly,
@@ -1546,6 +1547,42 @@ const runApiShikiProviderMissingHighlighterTest = () => {
   }
 }
 
+const runApiFallbackMarkupDecisionTest = () => {
+  console.log('===========================================================')
+  console.log('api-fallback-markup-decision')
+  try {
+    const calls = []
+    const mdApiFallbackDecision = mdit({
+      html: true,
+      langPrefix: 'language-',
+      highlight: (str) => `<mark>${md.utils.escapeHtml(str)}</mark>`,
+    }).use(mditRendererFence, {
+      highlightRenderer: 'api',
+      onFenceDecision: (data) => calls.push(data),
+      customHighlight: {
+        provider: 'custom',
+        fallback: 'markup',
+        getRanges: () => {
+          throw new Error('provider failed')
+        },
+      },
+    }).use(mditAttrs)
+    const html = mdApiFallbackDecision.render('```js\nconst x = 1\n```\n', {})
+    assert.ok(html.includes('<mark>const x = 1'))
+    assert.strictEqual(calls.length, 1)
+    assert.strictEqual(calls[0].renderer, 'api')
+    assert.strictEqual(calls[0].fallbackUsed, true)
+    assert.strictEqual(calls[0].fallback, 'markup')
+    assert.strictEqual(calls[0].reason, 'provider-error')
+    console.log('Test: api-fallback-markup-decision >>>')
+    return true
+  } catch (e) {
+    console.log('incorrect:')
+    console.log(e)
+    return false
+  }
+}
+
 const runApiFallbackOnProviderErrorExcludedTest = () => {
   console.log('===========================================================')
   console.log('api-fallback-on-provider-error-excluded')
@@ -2572,6 +2609,176 @@ try {
   console.log(e)
 }
 
+const runDisabledLineNumberNoCounterStyleTest = () => {
+  console.log('===========================================================')
+  console.log('disabled-line-number-no-counter-style')
+  try {
+    const mdNoLineNumber = mdit({ html: true }).use(mditRendererFence, {
+      setLineNumber: false,
+      setHighlight: false,
+    }).use(mditAttrs)
+    const html = mdNoLineNumber.render('```txt {start="3" line-number-skip="2" line-number-set="2:20"}\na\nb\n```\n')
+    assert.ok(html.includes('data-pre-start="3"'))
+    assert.ok(html.includes('data-pre-line-number-skip="2"'))
+    assert.ok(html.includes('data-pre-line-number-set="2:20"'))
+    assert.ok(!html.includes('counter-set:pre-line-number'))
+    assert.ok(!html.includes('class="pre-line"'))
+    console.log('Test: disabled-line-number-no-counter-style >>>')
+    return true
+  } catch (e) {
+    console.log('incorrect:')
+    console.log(e)
+    return false
+  }
+}
+
+const runTrimmedHighlightLineFeatureTest = () => {
+  console.log('===========================================================')
+  console.log('trimmed-highlight-line-features')
+  try {
+    const mdTrimmedHighlight = mdit({
+      html: true,
+      langPrefix: 'language-',
+      highlight: (str) => md.utils.escapeHtml(str.trimEnd()),
+    }).use(mditRendererFence).use(mditAttrs)
+    const html = mdTrimmedHighlight.render('```txt {start="1" em-lines="2"}\na\nb\n```\n')
+    assert.strictEqual((html.match(/class="pre-line"/g) || []).length, 2)
+    assert.ok(html.includes('<span class="pre-lines-emphasis"><span class="pre-line">b</span></span>'))
+    console.log('Test: trimmed-highlight-line-features >>>')
+    return true
+  } catch (e) {
+    console.log('incorrect:')
+    console.log(e)
+    return false
+  }
+}
+
+const runHighlightPreSampContractTest = () => {
+  console.log('===========================================================')
+  console.log('highlight-pre-samp-contract')
+  try {
+    const mdHighlightPre = mdit({
+      html: true,
+      langPrefix: 'language-',
+      highlight: (str) => `<pre class="from-highlight"><code>${md.utils.escapeHtml(str)}</code></pre>`,
+    }).use(mditRendererFence, { useHighlightPre: true }).use(mditAttrs)
+    const html = mdHighlightPre.render('```shell\necho ok\n```\n')
+    assert.ok(html.includes('<pre class="from-highlight"><code class="language-shell">'))
+    assert.ok(!html.includes('<samp'))
+    console.log('Test: highlight-pre-samp-contract >>>')
+    return true
+  } catch (e) {
+    console.log('incorrect:')
+    console.log(e)
+    return false
+  }
+}
+
+const runOptionDerivedAttributeEscapeTest = () => {
+  console.log('===========================================================')
+  console.log('option-derived-attribute-escape')
+  try {
+    const unsafeFragment = 'x"><img src=x onerror=1>'
+    const mdLineEndEscape = mdit({ html: true }).use(mditRendererFence, {
+      lineEndSpanThreshold: 1,
+      lineEndSpanClass: unsafeFragment,
+      setHighlight: false,
+    })
+    const lineEndHtml = mdLineEndEscape.render('```txt\nx\n```\n')
+    assert.ok(!lineEndHtml.includes('<img'))
+    assert.ok(lineEndHtml.includes('&lt;img'))
+
+    const mdInlineIdEscape = mdit({ html: true }).use(mditRendererFence, {
+      highlightRenderer: 'api',
+      customHighlight: {
+        provider: 'custom',
+        transport: 'inline-script',
+        idPrefix: unsafeFragment,
+        getRanges: () => ({ ranges: [] }),
+      },
+    })
+    const inlineHtml = mdInlineIdEscape.render('```txt\nx\n```\n', {})
+    assert.ok(!inlineHtml.includes('<img'))
+    assert.ok(inlineHtml.includes('&lt;img'))
+    console.log('Test: option-derived-attribute-escape >>>')
+    return true
+  } catch (e) {
+    console.log('incorrect:')
+    console.log(e)
+    return false
+  }
+}
+
+const runRuntimeFallbackReasonContractTest = () => {
+  console.log('===========================================================')
+  console.log('custom-highlight-runtime-fallback-reason-contract')
+  try {
+    assert.strictEqual(shouldRuntimeFallback('api-unsupported'), true)
+    assert.strictEqual(shouldRuntimeFallback('range-invalid'), true)
+    assert.strictEqual(shouldRuntimeFallback('apply-error'), true)
+    assert.strictEqual(shouldRuntimeFallback('provider-error'), false)
+    assert.strictEqual(shouldRuntimeFallback('range-invalid', { fallbackOn: ['api-unsupported'] }), false)
+    console.log('Test: custom-highlight-runtime-fallback-reason-contract >>>')
+    return true
+  } catch (e) {
+    console.log('incorrect:')
+    console.log(e)
+    return false
+  }
+}
+
+const runRuntimeIncrementalInPlaceMutationTest = () => {
+  console.log('===========================================================')
+  console.log('custom-highlight-runtime-incremental-in-place-mutation')
+  try {
+    withMockHighlightApi(({ getSetCount, getDeleteCount, resetCounts }) => {
+      const runtime = createMockRuntimeRoot()
+      runtime.setBlocks([{ id: 'hl-1', text: 'const value' }])
+      const payloadMap = {
+        'hl-1': {
+          v: 1,
+          engine: 'custom',
+          lang: 'js',
+          offsetEncoding: 'utf16',
+          newline: 'lf',
+          textLength: 11,
+          scopes: ['hl-keyword'],
+          ranges: [[0, 0, 5]],
+        },
+      }
+
+      const first = applyCustomHighlights(runtime.root, { payloadMap, incremental: true })
+      assert.deepStrictEqual(first, { appliedBlocks: 1, appliedRanges: 1 })
+
+      resetCounts()
+      payloadMap['hl-1'].ranges[0][1] = 6
+      payloadMap['hl-1'].ranges[0][2] = 11
+      const second = applyCustomHighlights(runtime.root, { payloadMap, incremental: true })
+      assert.deepStrictEqual(second, { appliedBlocks: 1, appliedRanges: 1 })
+      assert.strictEqual(getSetCount(), 1)
+      assert.strictEqual(getDeleteCount(), 0)
+
+      resetCounts()
+      runtime.blocks[0].codeEl.__textNodes[0].nodeValue = 'short'
+      const third = applyCustomHighlights(runtime.root, { payloadMap, incremental: true })
+      assert.deepStrictEqual(third, { appliedBlocks: 0, appliedRanges: 0 })
+      assert.strictEqual(runtime.blocks[0].getAttribute('data-pre-highlight-applied'), null)
+      assert.strictEqual(getSetCount(), 0)
+      assert.strictEqual(getDeleteCount(), 1)
+    })
+    console.log('Test: custom-highlight-runtime-incremental-in-place-mutation >>>')
+    return true
+  } catch (e) {
+    console.log('incorrect:')
+    console.log(e)
+    return false
+  }
+}
+
+pass = runDisabledLineNumberNoCounterStyleTest() && pass
+pass = runTrimmedHighlightLineFeatureTest() && pass
+pass = runHighlightPreSampContractTest() && pass
+pass = runOptionDerivedAttributeEscapeTest() && pass
 pass = runApiFixture({
   label: 'api-env-basic',
   mdInstance: mdApiCustom,
@@ -2620,6 +2827,7 @@ pass = runApiLineFeatureDisableDecisionTest() && pass
 pass = runApiShikiProviderNoStylesTest() && pass
 pass = runApiShikiProviderMultiThemeTest() && pass
 pass = runApiShikiProviderMissingHighlighterTest() && pass
+pass = runApiFallbackMarkupDecisionTest() && pass
 pass = runApiFallbackOnProviderErrorExcludedTest() && pass
 pass = runApiShikiProviderExplanationTest() && pass
 pass = runApiShikiProviderHighlighterExplanationTest() && pass
@@ -2658,6 +2866,8 @@ pass = runRemovedLineNumberResetAttrTest() && pass
 pass = runRuntimeApiReapplyTest() && pass
 pass = runRuntimeInlineScriptTest() && pass
 pass = runRuntimeIncrementalSkipTest() && pass
+pass = runRuntimeFallbackReasonContractTest() && pass
+pass = runRuntimeIncrementalInPlaceMutationTest() && pass
 pass = runRuntimeIncrementalPartialReuseTest() && pass
 pass = runRuntimeIncrementalScopeDiffUpdateTest() && pass
 pass = runRuntimeStyleUpdateSameNameTest() && pass

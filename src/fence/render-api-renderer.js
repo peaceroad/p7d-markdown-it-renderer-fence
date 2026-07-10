@@ -1,4 +1,5 @@
 import {
+  escapeHtmlAttr,
   escapeJsonForScript,
 } from '../custom-highlight/payload-utils.js'
 import {
@@ -91,8 +92,9 @@ const renderFenceApiOrPlain = (token, lang, isSamp, md, opt, slf, env, startNumb
       env[customHighlightDataEnvKey][id] = payload
     } else {
       const payloadJson = escapeJsonForScript(payload)
-      const scriptId = `pre-highlight-data-${id}`
-      inlinePayloadScript = `<script type="application/json" id="${scriptId}" ${customHighlightPreAttr}="${id}">${payloadJson}</script>\n`
+      const scriptId = escapeHtmlAttr(`pre-highlight-data-${id}`)
+      const escapedId = escapeHtmlAttr(id)
+      inlinePayloadScript = `<script type="application/json" id="${scriptId}" ${customHighlightPreAttr}="${escapedId}">${payloadJson}</script>\n`
     }
   }
 
@@ -150,9 +152,22 @@ const getFenceHtml = (context, md, opt, slf, env) => {
       emitFenceDecision(opt, fallbackDecision)
       return html
     }
+    const fallbackDecision = {
+      renderer: 'api',
+      includePayload: false,
+      fallbackUsed: true,
+      fallback: 'markup',
+      reason: 'provider-error',
+      lineFeatureStrategy: opt.customHighlight.lineFeatureStrategy,
+    }
+    const markupOpt = typeof opt.onFenceDecision === 'function'
+      ? { ...opt, onFenceDecision: null }
+      : opt
+    const html = renderFenceMarkup(context, md, markupOpt, slf)
+    if (timingEnabled) fallbackDecision.timings = finalizeFenceTimings(timings, fenceStartedAt)
+    emitFenceDecision(opt, fallbackDecision)
+    return html
   }
-
-  return renderFenceMarkup(context, md, opt, slf)
 }
 
 export {
