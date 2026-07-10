@@ -242,8 +242,9 @@ Current principles:
 - Use cheap source sentinels before scanning tokens for sidecar fences.
 - Run line splitting only when a line feature needs it.
 - Parse advanced line-number ranges lazily.
-- Keep role-mode caches bounded.
-- Avoid payload digest/state work unless incremental runtime apply is requested.
+- Keep role-mode caches bounded and cache every resolved base-scope bucket, not only fallback buckets.
+- Avoid payload digests, DOM text snapshots, and boundary-reference work unless incremental runtime apply is requested.
+- Reuse sanitized runtime scope names within one apply pass.
 - Keep markup-only and custom-highlight entries available for load isolation.
 
 Benchmark changes with:

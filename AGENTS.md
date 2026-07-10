@@ -105,7 +105,7 @@ Plugin flow:
   - `buildShikiRoleContext()` を共有し、base 判定と rule 判定で scope/token の再計算をしない。
   - `classifyShikiScopeRoleBaseFromContext()` で base bucket を算出し、`src/custom-highlight/shiki-role-rules.js` の rule で後処理（legacy + v4）を適用。
   - 空白トークンは context 構築前に早期 return (`text`) して role-mode の hot path を軽量化。
-  - scope 判定キャッシュ (`shikiScopeRoleCache`) は上限超過時に clear して無制限成長を防止。
+  - scope 判定キャッシュ (`shikiScopeRoleCache`) は主要 bucket を含む全 base 判定結果を保持し、上限超過時に clear して無制限成長を防止。
 - package preset Shiki themeのscope groupは `src/custom-highlight/shiki-theme-role.js` に集約し、`theme/rf-basic/index.js` と role-mode が同じ定義を参照する。
   - role-modeでは theme role bucket は低優先度のbaselineとして使い、既存の具体的なscope/token分類が勝つ。これにより theme scope group と分類器の乖離を抑えつつ、`title-class` / `variable-parameter` などの互換bucketを維持する。
   - theme role resolver は、具体的なscope分類が `text` のまま残った場合だけ呼ぶ。scope文字列ごとの結果も上限付きMapでキャッシュし、role hot pathの余分な走査を避ける。
@@ -123,8 +123,9 @@ Plugin flow:
 - Runtime highlight names are scope-based (shared across blocks), and `applyCustomHighlights` rebuilds/sets them per apply pass for the target root.
 - `applyCustomHighlights(..., { colorScheme })` supports `'auto' | 'light' | 'dark'` for variant selection when payload has `variants`.
 - `applyCustomHighlights(..., { incremental: true })` skips re-apply when payload and target block node references are unchanged.
-  - Payload digest/state build is performed only in incremental mode (non-incremental path avoids this overhead).
+  - Payload digest/state build、DOM text snapshot、boundary reference取得はincremental modeでのみ実行（non-incremental pathはこのoverheadを避ける）。
   - When incremental apply is needed, unchanged blocks reuse cached Range computation to reduce repeated TreeWalker work.
+- `applyCustomHighlights` は1回のapply pass内で、variant + scopeごとのruntime highlight名を再利用し、blockごとの再sanitizeを避ける。
 - `applyCustomHighlights` queries target code blocks before payload-script parsing and returns early when no targets are present (no-op fast path).
 - `applyCustomHighlights(..., { onRuntimeDiagnostic })` can emit runtime diagnostics for skipped blocks and invalid ranges (`block-skip`, `range-skip`, `runtime-skip`).
 - `observeCustomHighlights(root, options)` is an optional lazy wrapper around `IntersectionObserver`:
@@ -163,7 +164,7 @@ Plugin flow:
 - `line-notes` are folded in a core rule after block parse; output HTML is merged into the previous fence wrapper rather than emitted as a second standalone block, and the previous fence token `map` is extended to cover the absorbed sidecar fence lines.
   - The core rule has a cheap source sentinel (`notes`) before scanning token pairs, and uses a small info-name scanner instead of regex/set lookup for the sidecar fence hot path.
 - `line-notes` render structurally in markup mode and in API mode when `customHighlight.lineFeatureStrategy !== 'disable'`; API payload-backed `em-lines` / `comment-mark` follow the same strategy gate.
-- `em-lines` parser accepts open-ended ranges (`3-`, `-2`) and normalizes reversed ranges (`5-3` -> `3-5`).
+- `em-lines` parser accepts open-ended ranges (`3-`, `-2`), normalizes reversed ranges (`5-3` -> `3-5`), sorts ranges, and coalesces overlapping/adjacent ranges before markup wrapping or API payload generation.
 - `comment-mark` scanning is skipped when `useHighlightPre` passthrough is active.
 - `comment-mark` line detection uses a single-pass logical-line scanner in markup mode and API line-feature payload generation to avoid `split()` / `trimStart()` allocations on long blocks.
 - `line-notes` are skipped when `useHighlightPre` passthrough is active.
@@ -249,6 +250,7 @@ Plugin flow:
 - mixed-newline inline test verifies CRLF/LF mixed markdown still maps line features correctly.
 - mixed-newline case is kept inline in `test/test.js` (not file fixture) to avoid Git line-ending normalization masking the scenario.
 - `test/test.js` includes targeted advanced line-number edge tests for line-count mismatch fallback, `useHighlightPre` disablement, API hybrid output, and tag-bearing highlight HTML.
+- `test/test.js` includes an overlapping/out-of-order emphasis regression test that checks balanced markup and one coalesced API range.
 - `test/test.js` also includes targeted line-note edge tests for non-adjacent sidecar fences, malformed-sidecar fail-closed behavior, duplicate-start fail-closed behavior, source-map merge, line-count mismatch fallback, `useHighlightPre` disablement, and API hybrid output.
 - Theme contrast checker:
   - runner: `test/theme/contrast-check.js`

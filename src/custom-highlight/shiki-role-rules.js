@@ -408,7 +408,7 @@ const roleV4SortedLangRules = new Map(
 )
 
 const applyShikiRoleLegacyPostRules = (currentBucket, ctx, helper) => {
-  const postHelper = helper && typeof helper === 'object' ? helper : {}
+  const postHelper = helper && typeof helper === 'object' ? helper : (ctx || {})
   const hasAnyScopePattern = typeof postHelper.hasAnyScopePattern === 'function'
     ? postHelper.hasAnyScopePattern
     : () => false
@@ -417,7 +417,7 @@ const applyShikiRoleLegacyPostRules = (currentBucket, ctx, helper) => {
     : (pattern) => hasAnyScopePattern([pattern])
   const classifyToken = typeof postHelper.classifyToken === 'function'
     ? postHelper.classifyToken
-    : () => null
+    : null
 
   const bucket = String(currentBucket || 'text')
   const langKey = String(ctx && ctx.langKey || '')
@@ -425,6 +425,12 @@ const applyShikiRoleLegacyPostRules = (currentBucket, ctx, helper) => {
   const tokenContent = String(ctx && ctx.tokenContent || '')
   const trimmed = String(ctx && ctx.tokenTrim || '')
   const tokenLower = (ctx && typeof ctx.tokenLower === 'string') ? ctx.tokenLower : trimmed.toLowerCase()
+  const isIdentifier = (ctx && typeof ctx.isIdentifier === 'boolean')
+    ? ctx.isIdentifier
+    : shikiSimpleIdentifierReg.test(trimmed)
+  const isPunctuation = (ctx && typeof ctx.isPunctuation === 'boolean')
+    ? ctx.isPunctuation
+    : shikiPunctuationTokenReg.test(trimmed)
   if (!trimmed) return 'text'
 
   if ((langKey === 'bash' || langKey === 'shellscript') && shikiShellOptionTokenReg.test(trimmed)) {
@@ -487,7 +493,7 @@ const applyShikiRoleLegacyPostRules = (currentBucket, ctx, helper) => {
     if (hasAnyScopePattern(['meta.function']) && !hasAnyScopePattern(['entity.name.function', 'support.function'])) return 'meta'
     if (hasAnyScopePattern(['punctuation.accessor'])) return 'text'
     if (!shikiFunctionLikeIdentifierReg.test(trimmed)) {
-      if (shikiPunctuationTokenReg.test(trimmed)) return 'punctuation'
+      if (isPunctuation) return 'punctuation'
       if (/[.\[\](){}:]/.test(trimmed)) return 'text'
     }
   }
@@ -505,7 +511,7 @@ const applyShikiRoleLegacyPostRules = (currentBucket, ctx, helper) => {
   if (bucket === 'variable') {
     if (
       hasAnyScopePattern(['meta.type.annotation']) &&
-      shikiPunctuationTokenReg.test(trimmed)
+      isPunctuation
     ) return 'punctuation'
     if (hasAnyScopePattern(['variable.language.this'])) return 'variable-this'
     if (hasAnyScopePattern(['variable.other.constant', 'constant.other.php', 'variable.other.enummember'])) return 'variable-const'
@@ -517,7 +523,7 @@ const applyShikiRoleLegacyPostRules = (currentBucket, ctx, helper) => {
     if (hasAnyScopePattern(['variable.other.constant', 'constant.other.php', 'variable.other.enummember'])) return 'variable-const'
     if (langKey === 'csharp' && hasAnyScopePattern(['entity.name.variable.local.cs'])) return 'text'
     if (hasAnyScopePattern(['source.sql', 'source.python', 'source.ruby'])) return 'text'
-    if (!shikiSimpleIdentifierReg.test(trimmed) && hasAnyScopePattern(['punctuation.'])) return 'punctuation'
+    if (!isIdentifier && hasAnyScopePattern(['punctuation.'])) return 'punctuation'
   }
   if (bucket === 'variable-member') {
     if (hasAnyScopePattern(['variable.object.property.ts', 'variable-object-property-ts', 'variable.object.property.js', 'variable-object-property-js'])) return 'variable-property'
@@ -530,7 +536,7 @@ const applyShikiRoleLegacyPostRules = (currentBucket, ctx, helper) => {
     if (hasAnyScopePattern(['variable.other.readwrite.hcl', 'variable.other.normal.shell', 'meta.block.hcl'])) return 'variable-plain'
     if (hasAnyScopePattern(['storage.type.built-in.primitive', 'keyword.operator.type.annotation', 'keyword.operator.type'])) return 'keyword'
     if (hasAnyScopePattern(['entity.name.type', 'support.type'])) return 'type-name'
-    if (!shikiSimpleIdentifierReg.test(trimmed)) return 'punctuation'
+    if (!isIdentifier) return 'punctuation'
   }
   if (bucket === 'variable-property') {
     if (hasAnyScopePattern(['variable.object.property', 'variable.other.property'])) return 'variable-parameter'
@@ -539,13 +545,17 @@ const applyShikiRoleLegacyPostRules = (currentBucket, ctx, helper) => {
   if (bucket === 'keyword' && hasAnyScopePattern(['variable.language.this'])) return 'variable-this'
   if (bucket === 'literal' && langKey === 'sql') return 'text'
   if (bucket === 'text') {
-    const tokenBucket = classifyToken(tokenContent, langKey)
+    const tokenBucket = classifyToken
+      ? classifyToken(tokenContent, langKey)
+      : ((ctx && ctx.tokenBucket) || null)
     if (tokenBucket) return tokenBucket
     if (hasAnyScopePattern(['source.sql', 'source.python', 'source.ruby', 'text.html.basic'])) return 'text'
-    if (shikiSimpleIdentifierReg.test(trimmed)) return 'variable-plain'
+    if (isIdentifier) return 'variable-plain'
   }
-  if (!shikiSimpleIdentifierReg.test(trimmed) && (bucket === 'text' || bucket === 'meta')) {
-    const tokenBucket = classifyToken(tokenContent, langKey)
+  if (!isIdentifier && (bucket === 'text' || bucket === 'meta')) {
+    const tokenBucket = classifyToken
+      ? classifyToken(tokenContent, langKey)
+      : ((ctx && ctx.tokenBucket) || null)
     if (tokenBucket) return tokenBucket
   }
   return bucket

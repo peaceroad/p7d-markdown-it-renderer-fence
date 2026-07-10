@@ -2475,6 +2475,29 @@ try {
 }
 
 console.log('===========================================================')
+console.log('normalized-overlapping-emphasis-inline')
+const normalizedOverlappingEmphasisMarkdown = '```txt {em-lines="3,1-2,2-4"}\na\nb\nc\nd\n```\n'
+const normalizedOverlappingEmphasisExpected = '<pre><code class="language-txt" data-pre-emphasis="3,1-2,2-4"><span class="pre-lines-emphasis">a\nb\nc\nd\n</span></code></pre>\n'
+try {
+  assert.strictEqual(md.render(normalizedOverlappingEmphasisMarkdown), normalizedOverlappingEmphasisExpected)
+
+  const env = {}
+  mdApiCustom.render(normalizedOverlappingEmphasisMarkdown, env)
+  const payload = env.rendererFenceCustomHighlights['hl-1']
+  const emphasisScopeIndex = payload.scopes.indexOf('hl-pre-lines-emphasis')
+  assert.ok(emphasisScopeIndex >= 0)
+  assert.deepStrictEqual(
+    payload.ranges.filter((range) => range[0] === emphasisScopeIndex),
+    [[emphasisScopeIndex, 0, 7]],
+  )
+  console.log('Test: normalized-overlapping-emphasis-inline >>>')
+} catch (e) {
+  pass = false
+  console.log('incorrect:')
+  console.log(e)
+}
+
+console.log('===========================================================')
 console.log('invalid-decimal-emphasis-inline')
 const invalidDecimalEmphasisMarkdown = '```txt {em-lines="2.5"}\na\nb\nc\n```\n'
 const invalidDecimalEmphasisExpected = '<pre><code class="language-txt" data-pre-emphasis="2.5">a\nb\nc\n</code></pre>\n'

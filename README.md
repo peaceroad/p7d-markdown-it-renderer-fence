@@ -165,7 +165,7 @@ For emitted HTML contracts and visual samples, see the files listed in [Docs and
 | `onFenceDecision` | debug hook for per-fence branch decisions |
 | `onFenceDecisionTiming` | include timing fields in `onFenceDecision` payloads |
 
-Line features fail closed when highlighter output line counts do not match source line counts. In `useHighlightPre` passthrough, line-splitting features and `<samp>` conversion are intentionally skipped.
+Line features fail closed when highlighter output line counts do not match source line counts. In `useHighlightPre` passthrough, line-splitting features and `<samp>` conversion are intentionally skipped. Emphasis ranges are normalized before rendering: reversed ranges are corrected, ranges are sorted, and overlapping or adjacent ranges are coalesced.
 
 ### Custom Highlight API options
 

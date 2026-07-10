@@ -184,45 +184,44 @@ const classifyShikiScopeRoleSingle = (scope) => {
   const cached = shikiScopeRoleCache.get(s)
   if (cached) return cached
   let bucket = 'text'
-  if (s.includes('comment')) return 'comment'
-  if (s.includes('meta.shebang')) return 'meta-shebang'
-  if (s.includes('punctuation.definition.tag.begin') || s.includes('punctuation.definition.tag.end') || s.includes('punctuation.separator.key-value.html')) return 'tag-delimiter'
-  if (s.includes('entity.other.attribute-name') || s.includes('attribute-name')) return 'attribute'
-  if (s.includes('entity.name.tag')) return 'tag'
-  if (s.includes('string.unquoted')) return 'string-unquoted'
-  if (s.includes('regexp') || s.includes('regex') || s.includes('string') || s.includes('punctuation.definition.string')) return 'string'
-  if (s.includes('constant.other.color')) return 'number'
-  if (s.includes('constant.numeric') || s.includes('number')) return 'number'
-  if (s.includes('constant.language') || s.includes('boolean') || s.includes('null') || s.includes('undefined') || s.includes('none')) return 'literal'
-  if (s.includes('entity.name.scope-resolution') || s.includes('entity.name.namespace')) return 'namespace'
-  if (s.includes('storage.type.function.arrow') || s.includes('keyword.operator')) return 'keyword'
-  if (s.includes('variable.language.this')) return 'variable-this'
-  if (s.includes('constant.other.php') || s.includes('variable.other.constant') || s.includes('variable.other.enummember')) return 'variable-const'
-  if (s.includes('variable.object.property') || s.includes('variable.other.property') || s.includes('variable.other.member') || s.includes('variable.object.c') || s.includes('variable.ruby')) return 'variable-member'
-  if (s.includes('variable.parameter') || s.includes('entity.name.variable.parameter')) return 'variable-parameter'
-  if (s.includes('entity.name.variable.local') || s.includes('variable.other.readwrite') || s.includes('variable.other.normal') || s.includes('variable.other.php') || (s.includes('variable.other.') && !s.includes('variable.other.property') && !s.includes('variable.other.member'))) return 'variable-plain'
-  if (s.includes('support.function.builtin') || s.includes('support.function.kernel') || s.includes('support.function.construct')) return 'title-function-builtin'
-  if (s.includes('entity.name.function.macro')) return 'title-function'
-  if (s.includes('meta.function') && !s.includes('entity.name.function') && !s.includes('support.function')) return 'meta'
-  if (s.includes('entity.name.function') || s.includes('support.function')) return 'title-function'
-  if (s.includes('entity.name.class') || s.includes('entity.name.type.class')) return 'title-class'
-  if (s.includes('storage.type.built-in.primitive')) return 'type-primitive'
-  if (s.includes('entity.name.type.namespace') || s.includes('entity.name.type') || s.includes('support.class')) return 'type-name'
-  if (s.includes('support.type')) return 'type'
-  if (s.includes('storage') || s.includes('keyword') || s.includes('operator') || s.includes('control') || s.includes('modifier')) return 'keyword'
-  if (s.includes('variable')) return 'variable'
-  if (s.includes('punctuation')) return 'punctuation'
-  if (s.includes('source.')) bucket = 'text'
+  if (s.includes('comment')) bucket = 'comment'
+  else if (s.includes('meta.shebang')) bucket = 'meta-shebang'
+  else if (s.includes('punctuation.definition.tag.begin') || s.includes('punctuation.definition.tag.end') || s.includes('punctuation.separator.key-value.html')) bucket = 'tag-delimiter'
+  else if (s.includes('entity.other.attribute-name') || s.includes('attribute-name')) bucket = 'attribute'
+  else if (s.includes('entity.name.tag')) bucket = 'tag'
+  else if (s.includes('string.unquoted')) bucket = 'string-unquoted'
+  else if (s.includes('regexp') || s.includes('regex') || s.includes('string') || s.includes('punctuation.definition.string')) bucket = 'string'
+  else if (s.includes('constant.other.color')) bucket = 'number'
+  else if (s.includes('constant.numeric') || s.includes('number')) bucket = 'number'
+  else if (s.includes('constant.language') || s.includes('boolean') || s.includes('null') || s.includes('undefined') || s.includes('none')) bucket = 'literal'
+  else if (s.includes('entity.name.scope-resolution') || s.includes('entity.name.namespace')) bucket = 'namespace'
+  else if (s.includes('storage.type.function.arrow') || s.includes('keyword.operator')) bucket = 'keyword'
+  else if (s.includes('variable.language.this')) bucket = 'variable-this'
+  else if (s.includes('constant.other.php') || s.includes('variable.other.constant') || s.includes('variable.other.enummember')) bucket = 'variable-const'
+  else if (s.includes('variable.object.property') || s.includes('variable.other.property') || s.includes('variable.other.member') || s.includes('variable.object.c') || s.includes('variable.ruby')) bucket = 'variable-member'
+  else if (s.includes('variable.parameter') || s.includes('entity.name.variable.parameter')) bucket = 'variable-parameter'
+  else if (s.includes('entity.name.variable.local') || s.includes('variable.other.readwrite') || s.includes('variable.other.normal') || s.includes('variable.other.php') || (s.includes('variable.other.') && !s.includes('variable.other.property') && !s.includes('variable.other.member'))) bucket = 'variable-plain'
+  else if (s.includes('support.function.builtin') || s.includes('support.function.kernel') || s.includes('support.function.construct')) bucket = 'title-function-builtin'
+  else if (s.includes('entity.name.function.macro')) bucket = 'title-function'
+  else if (s.includes('meta.function') && !s.includes('entity.name.function') && !s.includes('support.function')) bucket = 'meta'
+  else if (s.includes('entity.name.function') || s.includes('support.function')) bucket = 'title-function'
+  else if (s.includes('entity.name.class') || s.includes('entity.name.type.class')) bucket = 'title-class'
+  else if (s.includes('storage.type.built-in.primitive')) bucket = 'type-primitive'
+  else if (s.includes('entity.name.type.namespace') || s.includes('entity.name.type') || s.includes('support.class')) bucket = 'type-name'
+  else if (s.includes('support.type')) bucket = 'type'
+  else if (s.includes('storage') || s.includes('keyword') || s.includes('operator') || s.includes('control') || s.includes('modifier')) bucket = 'keyword'
+  else if (s.includes('variable')) bucket = 'variable'
+  else if (s.includes('punctuation')) bucket = 'punctuation'
   else if (s.includes('meta')) bucket = 'meta'
+  if (shikiScopeRoleCache.size >= 8192) shikiScopeRoleCache.clear()
   shikiScopeRoleCache.set(s, bucket)
-  if (shikiScopeRoleCache.size > 8192) shikiScopeRoleCache.clear()
   return bucket
 }
 
-const hasJsonYamlPropertyNameScope = (scopeCandidates) => {
-  if (!Array.isArray(scopeCandidates)) return false
-  for (let i = 0; i < scopeCandidates.length; i++) {
-    const s = String(scopeCandidates[i] || '').toLowerCase()
+const hasJsonYamlPropertyNameScope = (lowerScopeCandidates) => {
+  if (!Array.isArray(lowerScopeCandidates)) return false
+  for (let i = 0; i < lowerScopeCandidates.length; i++) {
+    const s = lowerScopeCandidates[i]
     if (!s.includes('property-name') && !s.includes('dictionary-key')) continue
     if (s.includes('.json') || s.includes('-json') || s.includes('.yaml') || s.includes('-yaml')) return true
   }
@@ -302,18 +301,22 @@ const resolveShikiRoleLang = (lang, scopeCandidates, tok, opt) => {
   return ''
 }
 
-const classifyShikiRoleByToken = (content, langKey) => {
+const classifyShikiRoleByToken = (content, langKey, trimmedValue, lowerValue, punctuationValue) => {
   const text = String(content || '')
-  const trimmed = text.trim()
+  const trimmed = typeof trimmedValue === 'string' ? trimmedValue : text.trim()
   if (!trimmed) return 'text'
-  const lower = trimmed.toLowerCase().replace(/\s+/g, ' ')
+  const rawLower = typeof lowerValue === 'string' ? lowerValue : trimmed.toLowerCase()
+  const lower = rawLower.replace(/\s+/g, ' ')
   if (lower.startsWith('#!')) return 'meta'
   if (langKey !== 'sql' && shikiGlobalLiteralTokenSet.has(lower)) return 'literal'
   if (shikiNumberTokenReg.test(lower)) return 'number'
   const set = shikiLangKeywordTokens[langKey]
   if (set && set.has(lower)) return 'keyword'
   if (langKey === 'css' && lower.startsWith('@')) return 'keyword'
-  if (shikiPunctuationTokenReg.test(trimmed)) return 'punctuation'
+  const isPunctuation = typeof punctuationValue === 'boolean'
+    ? punctuationValue
+    : shikiPunctuationTokenReg.test(trimmed)
+  if (isPunctuation) return 'punctuation'
   return null
 }
 
@@ -326,6 +329,9 @@ const buildShikiRoleContext = (rawScope, tok, lang, opt, preResolvedLangKey = ''
   const langKey = preResolvedLangKey || resolveShikiRoleLang(lang, scopeCandidates, token, opt)
   const lowerScopeCandidates = toLowerScopeCandidates(scopeCandidates)
   const hasAnyScopePatternCached = createScopePatternMatcher(lowerScopeCandidates)
+  const isIdentifier = shikiSimpleIdentifierReg.test(tokenTrim)
+  const isPunctuation = shikiPunctuationTokenReg.test(tokenTrim)
+  const tokenBucket = classifyShikiRoleByToken(tokenContent, langKey, tokenTrim, tokenLower, isPunctuation)
   return {
     rawScope,
     token,
@@ -336,8 +342,9 @@ const buildShikiRoleContext = (rawScope, tok, lang, opt, preResolvedLangKey = ''
     tokenContent,
     tokenTrim,
     tokenLower,
-    isIdentifier: shikiSimpleIdentifierReg.test(tokenTrim),
-    isPunctuation: shikiPunctuationTokenReg.test(tokenTrim),
+    isIdentifier,
+    isPunctuation,
+    tokenBucket,
     hasAnyScopePattern: hasAnyScopePatternCached,
     hasScopePattern: (pattern) => hasAnyScopePatternCached([pattern]),
   }
@@ -347,7 +354,6 @@ const classifyShikiScopeRoleBaseFromContext = (context) => {
   if (!context || typeof context !== 'object') return 'text'
   let best = 'text'
   let bestScore = shikiRoleBucketScore.text
-  const candidates = Array.isArray(context.scopeCandidates) ? context.scopeCandidates : []
   const lowerScopeCandidates = Array.isArray(context.lowerScopeCandidates) ? context.lowerScopeCandidates : []
   const hasAnyPattern = (context && typeof context.hasAnyScopePattern === 'function')
     ? context.hasAnyScopePattern
@@ -356,12 +362,11 @@ const classifyShikiScopeRoleBaseFromContext = (context) => {
     ? context.hasScopePattern
     : (pattern) => hasAnyPattern([pattern])
   const langKey = String(context.langKey || '')
-  const tokenContent = context.tokenContent
   if (langKey === 'hcl' || langKey === 'terraform') {
     const hclBucket = classifyShikiHclRoleBucket(lowerScopeCandidates, hasAnyPattern)
     if (hclBucket) return hclBucket
   }
-  if (hasJsonYamlPropertyNameScope(candidates)) return 'type'
+  if (hasJsonYamlPropertyNameScope(lowerScopeCandidates)) return 'type'
   if (langKey === 'yaml' && hasScope('entity.name.tag.yaml')) return 'tag'
   for (let i = 0; i < lowerScopeCandidates.length; i++) {
     const bucket = classifyShikiScopeRoleSingle(lowerScopeCandidates[i])
@@ -378,7 +383,7 @@ const classifyShikiScopeRoleBaseFromContext = (context) => {
       bestScore = shikiRoleBucketScore.text + 1
     }
   }
-  const tokenBucket = classifyShikiRoleByToken(tokenContent, langKey)
+  const tokenBucket = context.tokenBucket
   if (tokenBucket) {
     const tokenScore = (shikiRoleBucketScore[tokenBucket] || shikiRoleBucketScore.text) + 1
     if (best !== 'string' && best !== 'string-unquoted' && tokenScore > bestScore) best = tokenBucket
@@ -407,12 +412,7 @@ const classifyShikiScopeRole = (rawScope, tok, lang, opt, preResolvedRoleLang = 
     tokenLower,
   )
   const baseBucket = classifyShikiScopeRoleBaseFromContext(context)
-  const postHelpers = {
-    classifyToken: classifyShikiRoleByToken,
-    hasAnyScopePattern: context.hasAnyScopePattern,
-    hasScopePattern: context.hasScopePattern,
-  }
-  const postBucket = applyShikiRoleLegacyPostRules(baseBucket, context, postHelpers)
+  const postBucket = applyShikiRoleLegacyPostRules(baseBucket, context)
   const finalBucket = applyRoleV4Rules(postBucket, context)
   return finalBucket || postBucket || baseBucket
 }

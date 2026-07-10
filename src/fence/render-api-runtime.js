@@ -308,6 +308,7 @@ const applyCustomHighlights = (root, options = {}) => {
   let insertedScopeStyleMap = null
   if (!incremental) clearAppliedHighlightNames(queryRoot)
   const allScopeRanges = new Map()
+  const runtimeScopeNamesByVariant = new Map()
   let appliedBlocks = 0
   let appliedRanges = 0
   let pendingCss = ''
@@ -351,8 +352,8 @@ const applyCustomHighlights = (root, options = {}) => {
         payloadDigestByBlock.set(blockId, blockPayloadDigest)
       }
     }
-    const textSnapshot = typeof codeEl.textContent === 'string' ? codeEl.textContent : null
-    const boundaryRefs = getCodeBoundaryRefs(codeEl)
+    const textSnapshot = incremental && typeof codeEl.textContent === 'string' ? codeEl.textContent : null
+    const boundaryRefs = incremental ? getCodeBoundaryRefs(codeEl) : null
     const cached = prevBlockCache ? prevBlockCache.get(blockId) : null
     if (cached &&
       cached.codeEl === codeEl &&
@@ -404,6 +405,11 @@ const applyCustomHighlights = (root, options = {}) => {
     const appliedNames = new Set()
     const appliedNameList = []
     const scopeRuntimeNames = new Array(activePayload.scopes.length)
+    let runtimeScopeNameCache = runtimeScopeNamesByVariant.get(activePayload.variantKey)
+    if (!runtimeScopeNameCache) {
+      runtimeScopeNameCache = new Map()
+      runtimeScopeNamesByVariant.set(activePayload.variantKey, runtimeScopeNameCache)
+    }
     const scopeStyles = Array.isArray(activePayload.scopeStyles) ? activePayload.scopeStyles : null
     const blockScopeRanges = nextBlockCache ? new Map() : null
     const blockScopeMetaParts = nextBlockCache ? new Map() : null
@@ -448,7 +454,12 @@ const applyCustomHighlights = (root, options = {}) => {
       }
       let runtimeName = scopeRuntimeNames[scopeIdx]
       if (!runtimeName) {
-        runtimeName = getRuntimeScopeName(scopeName, activePayload.variantKey)
+        const scopeCacheKey = String(scopeName)
+        runtimeName = runtimeScopeNameCache.get(scopeCacheKey)
+        if (!runtimeName) {
+          runtimeName = getRuntimeScopeName(scopeCacheKey, activePayload.variantKey)
+          runtimeScopeNameCache.set(scopeCacheKey, runtimeName)
+        }
         scopeRuntimeNames[scopeIdx] = runtimeName
         if (scopeStyles) {
           const css = styleToHighlightCss(scopeStyles[scopeIdx])

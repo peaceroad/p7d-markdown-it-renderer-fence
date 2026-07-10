@@ -293,8 +293,6 @@ const getShikiTokenStyle = (token) => {
   const style = {}
   if (typeof token.color === 'string' && token.color) style.color = token.color
   const fontStyle = Number.isFinite(token.fontStyle) ? token.fontStyle : 0
-  if (fontStyle & 1) style.fontStyle = 'italic'
-  if (fontStyle & 2) style.fontWeight = '700'
   if (fontStyle & 4) style.textDecoration = 'underline'
   return normalizeScopeStyle(style)
 }
@@ -666,8 +664,8 @@ const buildShikiTokenOption = (chOpt, targetLang, themeOverride = '') => {
 }
 
 const getApiProviderEntries = (token, lang, chOpt, md, env, override) => {
-  const context = { token, md, env, option: chOpt }
   if (chOpt.provider === 'custom') {
+    const context = { token, md, env, option: chOpt }
     const getRanges = chOpt._customGetRanges
     if (typeof getRanges !== 'function') throw new Error('customHighlight.getRanges must be a function')
     const result = getRanges(token.content, lang, context)
@@ -675,6 +673,7 @@ const getApiProviderEntries = (token, lang, chOpt, md, env, override) => {
     return normalizeCustomProviderRanges(result)
   }
   if (chOpt.provider === 'hljs') {
+    const context = { token, md, env, option: chOpt }
     const highlightFn = chOpt._hljsHighlightFn
     if (typeof highlightFn !== 'function') {
       throw new Error('customHighlight.hljsHighlight (or customHighlight.highlight / md.options.highlight) must be a function when provider=hljs')

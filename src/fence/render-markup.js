@@ -114,32 +114,36 @@ const renderFenceMarkup = (context, md, opt, slf) => {
 
   const useHighlightPre = opt.useHighlightPre && hasHighlightPre
   const needLineNumber = !useHighlightPre && opt.setLineNumber && startNumber >= 0
+  const wantsEmphasis = !useHighlightPre && opt.setEmphasizeLines && emphasizeLines.length > 0
+  const wantsAdvancedLineNumbers = needLineNumber && (lineNumberSkipValue !== undefined || lineNumberSetValue !== undefined)
+  const wantsLineNotes = !useHighlightPre && !!(lineNotes && lineNotes.length)
+  const hasCommentCandidate = !!(
+    !useHighlightPre &&
+    commentMarkValue &&
+    sourceContent.indexOf(commentMarkValue) !== -1
+  )
+  const needsMappedLineCounts = wantsAdvancedLineNumbers || wantsLineNotes || hasCommentCandidate
   let sourceLogicalLineCount = -1
   let highlightedLogicalLineCount = -1
-  const ensureLogicalLineCounts = () => {
-    if (sourceLogicalLineCount === -1) sourceLogicalLineCount = getLogicalLineCount(sourceContent)
-    if (highlightedLogicalLineCount === -1) highlightedLogicalLineCount = getLogicalLineCount(content)
-  }
+  if (wantsEmphasis || needsMappedLineCounts) highlightedLogicalLineCount = getLogicalLineCount(content)
+  if (needsMappedLineCounts) sourceLogicalLineCount = getLogicalLineCount(sourceContent)
+
   let normalizedEmphasis = []
-  if (!useHighlightPre && opt.setEmphasizeLines && emphasizeLines.length > 0) {
-    ensureLogicalLineCounts()
+  if (wantsEmphasis) {
     normalizedEmphasis = normalizeEmphasisRanges(emphasizeLines, highlightedLogicalLineCount)
   }
   let lineNumberPlan = null
-  if (needLineNumber && (lineNumberSkipValue !== undefined || lineNumberSetValue !== undefined)) {
-    ensureLogicalLineCounts()
+  if (wantsAdvancedLineNumbers) {
     lineNumberPlan = resolveAdvancedLineNumberPlan(lineNumberSkipValue, lineNumberSetValue, sourceLogicalLineCount, highlightedLogicalLineCount)
   }
   let lineNotePlan = null
-  if (!useHighlightPre && lineNotes && lineNotes.length) {
-    ensureLogicalLineCounts()
+  if (wantsLineNotes) {
     lineNotePlan = resolveLineNotesPlan(lineNotes, sourceLogicalLineCount, highlightedLogicalLineCount, lineNoteIdPrefix)
   }
   const needEmphasis = normalizedEmphasis.length > 0
   const needEndSpan = opt.lineEndSpanThreshold > 0
 
-  if (!useHighlightPre && commentMarkValue && sourceContent.indexOf(commentMarkValue) !== -1) {
-    ensureLogicalLineCounts()
+  if (hasCommentCandidate) {
     if (highlightedLogicalLineCount === sourceLogicalLineCount) {
       commentLines = getCommentLineFlags(sourceContent, commentMarkValue)
       needComment = !!commentLines

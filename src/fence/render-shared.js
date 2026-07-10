@@ -26,6 +26,7 @@ const preWrapStyle = 'white-space: pre-wrap; overflow-wrap: anywhere;'
 const voidTags = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr'])
 const nonNegativeIntReg = /^\d+$/
 const positiveIntReg = /^[1-9]\d*$/
+const attrOrderRankCacheMaxSize = 256
 
 const getLineNoteIdPrefix = (token, idx) => {
   const tokenMap = token && Array.isArray(token.map) ? token.map : null
@@ -254,6 +255,8 @@ const getLineNumberSkipRanges = (attrVal) => {
 const normalizeEmphasisRanges = (emphasizeLines, maxLine) => {
   const normalized = []
   if (!emphasizeLines || !emphasizeLines.length || maxLine <= 0) return normalized
+  let previousStart = -1
+  let needsSort = false
   for (const range of emphasizeLines) {
     let s = range[0]
     let e = range[1]
@@ -267,8 +270,25 @@ const normalizeEmphasisRanges = (emphasizeLines, maxLine) => {
     }
     if (s > maxLine || e < 1) continue
     if (e > maxLine) e = maxLine
+    if (previousStart > s) needsSort = true
     normalized.push([s, e])
+    previousStart = s
   }
+  if (normalized.length < 2) return normalized
+  if (needsSort) normalized.sort((a, b) => a[0] - b[0] || a[1] - b[1])
+
+  let writeIndex = 1
+  for (let i = 1; i < normalized.length; i++) {
+    const previous = normalized[writeIndex - 1]
+    const current = normalized[i]
+    if (current[0] <= previous[1] + 1) {
+      if (current[1] > previous[1]) previous[1] = current[1]
+      continue
+    }
+    normalized[writeIndex] = current
+    writeIndex++
+  }
+  normalized.length = writeIndex
   return normalized
 }
 
@@ -560,6 +580,7 @@ const orderTokenAttrs = (token, opt) => {
     let rank = rankCache.get(name)
     if (rank === undefined) {
       rank = opt._attrOrderIndex(name)
+      if (rankCache.size >= attrOrderRankCacheMaxSize) rankCache.clear()
       rankCache.set(name, rank)
     }
     return rank
@@ -600,7 +621,17 @@ const prepareFenceRenderContext = (tokens, idx, opt) => {
   const lineNoteIdPrefix = lineNotes && lineNotes.length ? getLineNoteIdPrefix(token, idx) : ''
   const attrNormalizeStartedAt = timingEnabled ? getNowMs() : 0
 
-  if (token.attrs) {
+  const classOnlyAttr = !!(
+    token.attrs &&
+    token.attrs.length === 1 &&
+    token.attrs[0][0] === 'class'
+  )
+  if (classOnlyAttr) {
+    const classLang = getLangFromClassAttr(token.attrs[0][1], opt.langPrefix)
+    if (classLang) lang = classLang
+  }
+
+  if (token.attrs && !classOnlyAttr) {
     const newAttrs = []
     let dataPreStartIndex = -1
     let dataPreEmphasisIndex = -1
@@ -616,7 +647,7 @@ const prepareFenceRenderContext = (tokens, idx, opt) => {
     let sawEmphasisAttr = false
     let sawLineNumberSkipAttr = false
     let sawLineNumberSetAttr = false
-    const appendOrder = []
+    let appendOrder = null
 
     for (const attr of token.attrs) {
       const name = attr[0]
@@ -646,6 +677,7 @@ const prepareFenceRenderContext = (tokens, idx, opt) => {
           startNumber = parseStartNumber(val) ?? -1
           startValue = val
           if (!sawStartAttr) {
+            if (!appendOrder) appendOrder = []
             appendOrder.push('start')
             sawStartAttr = true
           }
@@ -677,6 +709,7 @@ const prepareFenceRenderContext = (tokens, idx, opt) => {
           if (opt.setEmphasizeLines) emphasizeLines = getEmphasizeLines(val)
           emphasisValue = val
           if (!sawEmphasisAttr) {
+            if (!appendOrder) appendOrder = []
             appendOrder.push('emphasis')
             sawEmphasisAttr = true
           }
@@ -684,6 +717,7 @@ const prepareFenceRenderContext = (tokens, idx, opt) => {
         case 'comment-mark':
           commentMarkValue = val
           if (!sawCommentMark) {
+            if (!appendOrder) appendOrder = []
             appendOrder.push('comment')
             sawCommentMark = true
           }
@@ -698,6 +732,7 @@ const prepareFenceRenderContext = (tokens, idx, opt) => {
         case 'pre-line-number-skip':
           lineNumberSkipValue = val
           if (!sawLineNumberSkipAttr) {
+            if (!appendOrder) appendOrder = []
             appendOrder.push('line-number-skip')
             sawLineNumberSkipAttr = true
           }
@@ -706,6 +741,7 @@ const prepareFenceRenderContext = (tokens, idx, opt) => {
         case 'pre-line-number-set':
           lineNumberSetValue = val
           if (!sawLineNumberSetAttr) {
+            if (!appendOrder) appendOrder = []
             appendOrder.push('line-number-set')
             sawLineNumberSetAttr = true
           }
@@ -732,17 +768,19 @@ const prepareFenceRenderContext = (tokens, idx, opt) => {
     if (lineNumberSkipValue !== undefined && dataPreLineNumberSkipIndex >= 0) newAttrs[dataPreLineNumberSkipIndex][1] = lineNumberSkipValue
     if (lineNumberSetValue !== undefined && dataPreLineNumberSetIndex >= 0) newAttrs[dataPreLineNumberSetIndex][1] = lineNumberSetValue
 
-    for (const kind of appendOrder) {
-      if (kind === 'start' && dataPreStartIndex === -1 && startValue !== undefined) {
-        newAttrs.push(['data-pre-start', startValue])
-      } else if (kind === 'emphasis' && dataPreEmphasisIndex === -1 && emphasisValue !== undefined) {
-        newAttrs.push(['data-pre-emphasis', emphasisValue])
-      } else if (kind === 'comment' && dataPreCommentIndex === -1 && commentMarkValue !== undefined) {
-        newAttrs.push(['data-pre-comment-mark', commentMarkValue])
-      } else if (kind === 'line-number-skip' && dataPreLineNumberSkipIndex === -1 && lineNumberSkipValue !== undefined) {
-        newAttrs.push(['data-pre-line-number-skip', lineNumberSkipValue])
-      } else if (kind === 'line-number-set' && dataPreLineNumberSetIndex === -1 && lineNumberSetValue !== undefined) {
-        newAttrs.push(['data-pre-line-number-set', lineNumberSetValue])
+    if (appendOrder) {
+      for (const kind of appendOrder) {
+        if (kind === 'start' && dataPreStartIndex === -1 && startValue !== undefined) {
+          newAttrs.push(['data-pre-start', startValue])
+        } else if (kind === 'emphasis' && dataPreEmphasisIndex === -1 && emphasisValue !== undefined) {
+          newAttrs.push(['data-pre-emphasis', emphasisValue])
+        } else if (kind === 'comment' && dataPreCommentIndex === -1 && commentMarkValue !== undefined) {
+          newAttrs.push(['data-pre-comment-mark', commentMarkValue])
+        } else if (kind === 'line-number-skip' && dataPreLineNumberSkipIndex === -1 && lineNumberSkipValue !== undefined) {
+          newAttrs.push(['data-pre-line-number-skip', lineNumberSkipValue])
+        } else if (kind === 'line-number-set' && dataPreLineNumberSetIndex === -1 && lineNumberSetValue !== undefined) {
+          newAttrs.push(['data-pre-line-number-set', lineNumberSetValue])
+        }
       }
     }
 
