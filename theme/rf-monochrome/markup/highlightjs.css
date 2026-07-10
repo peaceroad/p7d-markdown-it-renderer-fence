@@ -1,5 +1,14 @@
 /*! rf-monochrome highlightjs markup theme | MIT License */
 
+:root {
+  --rf-monochrome-strong-font-weight: 700;
+  --rf-monochrome-normal-font-weight: 400;
+  --rf-monochrome-comment-font-style: italic;
+  --rf-monochrome-meta-font-style: normal;
+  --rf-monochrome-meta-font-weight: var(--rf-monochrome-normal-font-weight);
+  --rf-monochrome-doctag-font-weight: var(--rf-monochrome-normal-font-weight);
+}
+
 pre {
   --rf-monochrome-fg: var(--rf-code-fg);
   --rf-monochrome-bg: var(--rf-code-bg);
@@ -12,10 +21,6 @@ pre samp,
 .hljs {
   color: var(--rf-monochrome-fg, var(--rf-code-fg));
   background: transparent;
-  --rf-monochrome-comment-font-style: italic;
-  --rf-monochrome-meta-font-style: italic;
-  --rf-monochrome-meta-font-weight: 400;
-  --rf-monochrome-doctag-font-weight: 400;
 }
 
 /*
@@ -39,7 +44,7 @@ pre:has(> samp) {
 .hljs-type,
 .hljs-strong {
   color: var(--rf-monochrome-fg, var(--rf-code-fg));
-  font-weight: 700;
+  font-weight: var(--rf-monochrome-strong-font-weight, 700);
 }
 
 .hljs-title,
@@ -48,7 +53,7 @@ pre:has(> samp) {
 .hljs-function,
 .hljs-class {
   color: var(--rf-monochrome-fg, var(--rf-code-fg));
-  font-weight: 400;
+  font-weight: var(--rf-monochrome-normal-font-weight, 400);
 }
 
 .hljs-comment,
@@ -63,10 +68,21 @@ pre:has(> samp) {
   font-style: var(--rf-monochrome-comment-font-style, italic);
 }
 
+/*
+ * CJK fonts rarely provide a true italic face. Let the inherited document or
+ * container language disable synthetic italics for comments automatically.
+ * `:lang(ja)` also matches language tags such as `ja-JP`.
+ */
+.hljs-comment:lang(ja),
+.hljs-comment:lang(zh),
+.hljs-comment:lang(ko) {
+  --rf-monochrome-comment-font-style: normal;
+}
+
 .hljs-meta,
 .hljs-doctag {
   color: var(--rf-monochrome-fg, var(--rf-code-fg));
-  font-style: var(--rf-monochrome-meta-font-style, italic);
+  font-style: var(--rf-monochrome-meta-font-style, normal);
   font-weight: var(--rf-monochrome-meta-font-weight, 400);
 }
 
@@ -78,7 +94,7 @@ pre:has(> samp) {
 .hljs-comment .hljs-type,
 .hljs-comment .hljs-variable {
   font-style: inherit;
-  font-weight: 400;
+  font-weight: var(--rf-monochrome-normal-font-weight, 400);
 }
 
 /*
@@ -114,7 +130,7 @@ pre:has(> samp) .hljs-meta.prompt_ {
 .hljs-deletion {
   color: var(--rf-monochrome-fg, var(--rf-code-fg));
   font-style: normal;
-  font-weight: 400;
+  font-weight: var(--rf-monochrome-normal-font-weight, 400);
 }
 
 .hljs-addition,
@@ -130,5 +146,5 @@ pre:has(> samp) .hljs-meta.prompt_ {
 pre:has(> samp) [class^="hljs-"],
 pre:has(> samp) [class*=" hljs-"] {
   font-style: normal;
-  font-weight: 400;
+  font-weight: var(--rf-monochrome-normal-font-weight, 400);
 }

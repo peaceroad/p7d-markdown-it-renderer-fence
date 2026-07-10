@@ -39,21 +39,32 @@ import { rfMonochromeShikiTheme } from '@peaceroad/markdown-it-renderer-fence/th
 
 - No underline by default; underline makes code harder to scan and can look like links.
 - Keywords, type/class/tag-like structural tokens use bold.
-- Comments and meta-like regions use italic by default.
-- Doc tags and method-like titles stay normal weight so they do not compete with structural keywords.
+- Comments use italic by default; metadata stays normal so it does not become visually indistinguishable from prose comments.
+- Doc tags and ordinary function/method titles stay normal weight so they do not compete with structural keywords. Shiki may classify constructor-like tokens as `storage.type`; keeping those bold avoids a broader override that would also neutralize `const` / `let` / `var` declarations inside method bodies.
 - Terminal-like `<samp>` blocks suppress token-level bold/italic so prompts, commands, and output do not look inconsistently emphasized.
 
-Italic comments are only a default. CJK comments may be easier to read without italics:
+Italic comments are only a default. When the rendered code inherits `lang="ja"`, `lang="zh"`, or `lang="ko"` from the document or a nearer container, the preset automatically renders comment tokens upright. CSS `:lang()` matching also covers subtags such as `ja-JP`.
+
+You can still disable comment italics explicitly for another language or a specific container:
 
 ```css
-pre code,
-pre samp,
-.hljs {
+/* Global or scoped to the container that owns rendered Markdown. */
+.docs-theme {
   --rf-monochrome-comment-font-style: normal;
 }
 ```
 
-For Shiki markup output, create the theme with `createRfMonochromeShikiTheme({ commentFontStyle: '' })`.
+For Shiki markup output, the preset CSS overrides the default inline italic style for inherited CJK languages. Create the theme with `createRfMonochromeShikiTheme({ commentFontStyle: '' })` when comments should remain upright regardless of language.
+
+Typography defaults live on `:root` and inherit into code blocks, so an application can override them globally or on a Markdown container. Structural emphasis can be tuned without rewriting the theme. highlight.js consumers can override `--rf-monochrome-strong-font-weight` (default `700`) and `--rf-monochrome-normal-font-weight` (default `400`). Shiki accepts `createRfMonochromeShikiTheme({ structuralFontStyle: '' })` when an application wants a completely regular-weight one-color rendering. Shiki's TextMate `fontStyle` supports semantic `bold` rather than an arbitrary numeric weight, so exact `600`/`650` parity remains CSS/highlight.js-specific.
+
+Metadata is normal by default. Sites that prefer italic preprocessor or metadata tokens can opt in:
+
+```css
+.docs-theme {
+  --rf-monochrome-meta-font-style: italic;
+}
+```
 
 ## File roles
 

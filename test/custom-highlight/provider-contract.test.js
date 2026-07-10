@@ -68,10 +68,15 @@ for (const rootBlock of presetCss.matchAll(/:root\s*\{([\s\S]*?)\}/g)) {
 }
 assert.ok(monochromeCss.includes('.hljs-keyword'), 'monochrome CSS should style highlight.js keyword classes')
 assert.ok(monochromeCss.includes('.hljs-title.function_'), 'monochrome CSS should explicitly neutralize highlight.js function title classes')
-assert.ok(monochromeCss.includes('font-weight: 700'), 'monochrome CSS should use font weight')
-assert.ok(monochromeCss.includes('font-weight: 400'), 'monochrome CSS should keep method-like titles at normal weight')
+assert.ok(monochromeCss.includes('--rf-monochrome-strong-font-weight: 700'), 'monochrome CSS should expose structural font weight')
+assert.ok(monochromeCss.includes('font-weight: var(--rf-monochrome-strong-font-weight, 700)'), 'monochrome CSS should use the structural font-weight variable')
+assert.ok(monochromeCss.includes('--rf-monochrome-normal-font-weight: 400'), 'monochrome CSS should expose normal font weight')
+assert.ok(monochromeCss.includes('font-weight: var(--rf-monochrome-normal-font-weight, 400)'), 'monochrome CSS should keep method-like titles at the configurable normal weight')
 assert.ok(monochromeCss.includes('--rf-monochrome-comment-font-style: italic'), 'monochrome CSS should default comments to italic')
+assert.ok(monochromeCss.includes('--rf-monochrome-meta-font-style: normal'), 'monochrome CSS should keep metadata distinct from italic comments by default')
 assert.ok(monochromeCss.includes('font-style: var(--rf-monochrome-comment-font-style, italic)'), 'monochrome CSS should allow CJK-heavy sites to disable italic comments')
+assert.ok(monochromeCss.includes('.hljs-comment:lang(ja)'), 'monochrome CSS should normalize highlight.js comments for inherited Japanese language')
+assert.ok(monochromeCss.includes('span[style*="font-style"][style*="italic"]:lang(ja)'), 'monochrome CSS should normalize Shiki comment italics for inherited Japanese language')
 assert.ok(!monochromeCss.includes('text-decoration'), 'monochrome CSS should avoid underline by default')
 assert.strictEqual(createRfMonochromeShikiTheme({ name: 'mono-x' }).name, 'mono-x', 'monochrome Shiki theme factory should allow a custom name')
 assert.strictEqual(packageJson.exports['./theme'], undefined, 'package should not expose an ambiguous theme JS helper entry')
@@ -150,7 +155,7 @@ const monochromeHtml = monochromeHighlighter.codeToHtml('const x = "hi" // note'
   lang: 'javascript',
   theme: rfMonochromeShikiThemeName,
 })
-const monochromeMethodHtml = monochromeHighlighter.codeToHtml('class A {\n  constructor() {}\n  ok() { return 1 }\n}', {
+const monochromeMethodHtml = monochromeHighlighter.codeToHtml('class A {\n  constructor() {}\n  ok() { const value = 1; return value }\n}', {
   lang: 'javascript',
   theme: rfMonochromeShikiThemeName,
 })
@@ -158,8 +163,25 @@ assert.ok(monochromeHtml.includes('color:currentColor'), 'monochrome Shiki theme
 assert.ok(monochromeHtml.includes('font-weight:bold'), 'monochrome Shiki theme should make structural syntax bold')
 assert.ok(monochromeHtml.includes('font-style:italic'), 'monochrome Shiki theme should make comments italic')
 assert.ok(!monochromeHtml.includes('text-decoration'), 'monochrome Shiki theme should avoid underline by default')
-assert.ok(!monochromeMethodHtml.includes('font-weight:bold">  constructor'), 'monochrome Shiki theme should avoid bold method-like constructor names')
+assert.ok(monochromeMethodHtml.includes('font-weight:bold">  constructor'), 'monochrome Shiki theme may keep constructor-like storage tokens structural and bold')
+assert.ok(monochromeMethodHtml.includes('font-weight:bold">const'), 'monochrome Shiki theme should keep declarations inside methods bold')
 assert.ok(monochromeMethodHtml.includes('font-weight:bold">return'), 'monochrome Shiki theme should keep control keywords bold')
+
+{
+  const noBoldTheme = createRfMonochromeShikiTheme({
+    name: 'mono-regular-structure',
+    structuralFontStyle: '',
+  })
+  const noBoldHighlighter = await createHighlighter({
+    themes: [noBoldTheme],
+    langs: ['javascript'],
+  })
+  const noBoldHtml = noBoldHighlighter.codeToHtml('const value = 1', {
+    lang: 'javascript',
+    theme: 'mono-regular-structure',
+  })
+  assert.ok(!noBoldHtml.includes('font-weight:bold'), 'monochrome Shiki theme should allow regular-weight structural tokens')
+}
 
 {
   const noItalicCommentTheme = createRfMonochromeShikiTheme({

@@ -43,7 +43,14 @@ const scopeCss = (css, scope) => {
     if (!trimmed || trimmed.startsWith('@')) return match
     const scopedSelector = trimmed
       .split(',')
-      .map((selector) => `${scope} ${selector.trim()}`)
+      .map((selector) => {
+        const normalizedSelector = selector.trim()
+        if (normalizedSelector === ':root') return scope
+        if (normalizedSelector.startsWith(':root ')) {
+          return `${scope}${normalizedSelector.slice(5)}`
+        }
+        return `${scope} ${normalizedSelector}`
+      })
       .join(',\n')
     return `${scopedSelector} {${body}}`
   })

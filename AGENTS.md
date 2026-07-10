@@ -92,6 +92,9 @@ Plugin flow:
   - `createRfBasicShikiRoleCustomHighlightOptions()`: recommended CSS-managed Shiki role profile (`role`, `includeScopeStyles: false`).
   - `rfMonochromeThemeName` / `rfMonochromeShikiTheme` / `rfMonochromeShikiThemeName`: one-color Shiki markup theme from `theme/rf-monochrome`; not useful for API mode because `::highlight(...)` cannot apply `font-weight` / `font-style`.
   - The complete color CSS preset is exported separately as `theme/rf-basic.css`; provider-specific split CSS is under `theme/rf-basic/`; `example/theme.css` is only a local wrapper for repository examples.
+  - Monochrome Shiki normal-scope overrides must stay narrow: a broad `meta.method.declaration ... storage.type` override also neutralizes `const` / `let` / `var` inside method bodies. Constructor-like tokens may remain bold rather than weakening common declarations.
+  - Monochrome typography defaults keep structural tokens bold, comments italic, metadata normal, and terminal `samp` tokens regular. highlight.js exposes numeric strong/normal weight variables; Shiki exposes `structuralFontStyle` / `commentFontStyle` because TextMate theme font styles are semantic rather than numeric.
+  - Monochrome preset CSS uses inherited `:lang(ja)` / `:lang(zh)` / `:lang(ko)` to keep CJK comments upright. The Shiki rule narrowly targets the preset's inline italic spans and needs `!important`; explicit `commentFontStyle: ''` remains the language-independent option.
   - preset base CSS imports the package-owned theme-neutral line-number/line-notes layouts; example CSS files are wrappers/reference entrypoints, not a second implementation source.
   - shared base CSS applies `color-scheme` to `pre` code/samp surfaces through `--rf-code-color-scheme` / `--rf-samp-color-scheme`, not to `:root`, so importing a component theme does not alter document-wide UA colors.
 - `customHighlight.shikiScopeMode` is the canonical Shiki naming option:

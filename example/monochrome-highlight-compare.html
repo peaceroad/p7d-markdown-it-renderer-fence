@@ -429,7 +429,14 @@ pre:has(> samp) .language-javascript {
   color: var(--rf-samp-fg);
 }
 
-.card--mono pre {
+.card--mono {
+  --rf-monochrome-strong-font-weight: 700;
+  --rf-monochrome-normal-font-weight: 400;
+  --rf-monochrome-comment-font-style: italic;
+  --rf-monochrome-meta-font-style: normal;
+  --rf-monochrome-meta-font-weight: var(--rf-monochrome-normal-font-weight);
+  --rf-monochrome-doctag-font-weight: var(--rf-monochrome-normal-font-weight);
+}.card--mono pre {
   --rf-monochrome-fg: var(--rf-code-fg);
   --rf-monochrome-bg: var(--rf-code-bg);
   color: var(--rf-monochrome-fg);
@@ -439,10 +446,6 @@ pre:has(> samp) .language-javascript {
 .card--mono .hljs {
   color: var(--rf-monochrome-fg, var(--rf-code-fg));
   background: transparent;
-  --rf-monochrome-comment-font-style: italic;
-  --rf-monochrome-meta-font-style: italic;
-  --rf-monochrome-meta-font-weight: 400;
-  --rf-monochrome-doctag-font-weight: 400;
 }.card--mono pre:has(> samp) {
   --rf-monochrome-fg: var(--rf-samp-fg);
   --rf-monochrome-bg: var(--rf-samp-bg);
@@ -457,24 +460,28 @@ pre:has(> samp) .language-javascript {
 .card--mono .hljs-type,
 .card--mono .hljs-strong {
   color: var(--rf-monochrome-fg, var(--rf-code-fg));
-  font-weight: 700;
+  font-weight: var(--rf-monochrome-strong-font-weight, 700);
 }.card--mono .hljs-title,
 .card--mono .hljs-title.function_,
 .card--mono .hljs-built_in,
 .card--mono .hljs-function,
 .card--mono .hljs-class {
   color: var(--rf-monochrome-fg, var(--rf-code-fg));
-  font-weight: 400;
+  font-weight: var(--rf-monochrome-normal-font-weight, 400);
 }.card--mono .hljs-comment,
 .card--mono .hljs-quote,
 .card--mono .hljs-emphasis {
   color: var(--rf-monochrome-fg, var(--rf-code-fg));
   
   font-style: var(--rf-monochrome-comment-font-style, italic);
+}.card--mono .hljs-comment:lang(ja),
+.card--mono .hljs-comment:lang(zh),
+.card--mono .hljs-comment:lang(ko) {
+  --rf-monochrome-comment-font-style: normal;
 }.card--mono .hljs-meta,
 .card--mono .hljs-doctag {
   color: var(--rf-monochrome-fg, var(--rf-code-fg));
-  font-style: var(--rf-monochrome-meta-font-style, italic);
+  font-style: var(--rf-monochrome-meta-font-style, normal);
   font-weight: var(--rf-monochrome-meta-font-weight, 400);
 }.card--mono .hljs-comment .hljs-doctag {
   font-style: inherit;
@@ -482,7 +489,7 @@ pre:has(> samp) .language-javascript {
 }.card--mono .hljs-comment .hljs-type,
 .card--mono .hljs-comment .hljs-variable {
   font-style: inherit;
-  font-weight: 400;
+  font-weight: var(--rf-monochrome-normal-font-weight, 400);
 }.card--mono .hljs-meta.prompt_,
 .card--mono pre:has(> samp) .hljs-meta.prompt_ {
   color: var(--rf-monochrome-fg, var(--rf-code-fg));
@@ -509,14 +516,14 @@ pre:has(> samp) .language-javascript {
 .card--mono .hljs-deletion {
   color: var(--rf-monochrome-fg, var(--rf-code-fg));
   font-style: normal;
-  font-weight: 400;
+  font-weight: var(--rf-monochrome-normal-font-weight, 400);
 }.card--mono .hljs-addition,
 .card--mono .hljs-deletion {
   background: transparent;
 }.card--mono pre:has(> samp) [class^="hljs-"],
 .card--mono pre:has(> samp) [class*=" hljs-"] {
   font-style: normal;
-  font-weight: 400;
+  font-weight: var(--rf-monochrome-normal-font-weight, 400);
 }.card--mono pre.rf-monochrome {
   color: var(--rf-code-fg) !important;
   background-color: var(--rf-code-bg) !important;
@@ -526,7 +533,11 @@ pre:has(> samp) .language-javascript {
   border-color: var(--rf-samp-border);
 }.card--mono pre:has(> samp).rf-monochrome span[style] {
   font-style: normal !important;
-  font-weight: 400 !important;
+  font-weight: var(--rf-monochrome-normal-font-weight, 400) !important;
+}.card--mono pre.rf-monochrome span[style*="font-style"][style*="italic"]:lang(ja),
+.card--mono pre.rf-monochrome span[style*="font-style"][style*="italic"]:lang(zh),
+.card--mono pre.rf-monochrome span[style*="font-style"][style*="italic"]:lang(ko) {
+  font-style: normal !important;
 }
 
 
@@ -729,12 +740,12 @@ export NODE_ENV=test
 <span class="line"><span style="color:currentColor;font-style:italic"> * @returns {string}</span></span>
 <span class="line"><span style="color:currentColor;font-style:italic"> */</span></span>
 <span class="line"><span style="color:currentColor;font-weight:bold">class</span><span style="color:currentColor;font-weight:bold"> Greeter</span><span style="color:currentColor"> {</span></span>
-<span class="line"><span style="color:currentColor">  constructor(name = </span><span style="color:currentColor">"cat"</span><span style="color:currentColor">) {</span></span>
+<span class="line"><span style="color:currentColor;font-weight:bold">  constructor</span><span style="color:currentColor">(name = </span><span style="color:currentColor">"cat"</span><span style="color:currentColor">) {</span></span>
 <span class="line"><span style="color:currentColor">    this.name = name</span></span>
 <span class="line"><span style="color:currentColor">  }</span></span>
 <span class="line"></span>
 <span class="line"><span style="color:currentColor">  hello(user) {</span></span>
-<span class="line"><span style="color:currentColor">    const count = 3</span></span>
+<span class="line"><span style="color:currentColor;font-weight:bold">    const</span><span style="color:currentColor"> count = 3</span></span>
 <span class="line"><span style="color:currentColor;font-weight:bold">    return</span><span style="color:currentColor"> `${</span><span style="color:currentColor">this.name</span><span style="color:currentColor">}:${</span><span style="color:currentColor">user</span><span style="color:currentColor">}:${</span><span style="color:currentColor">count</span><span style="color:currentColor">}`</span></span>
 <span class="line"><span style="color:currentColor">  }</span></span>
 <span class="line"><span style="color:currentColor">}</span></span>

@@ -23,5 +23,16 @@ pre:has(> samp).rf-monochrome {
  */
 pre:has(> samp).rf-monochrome span[style] {
   font-style: normal !important;
-  font-weight: 400 !important;
+  font-weight: var(--rf-monochrome-normal-font-weight, 400) !important;
+}
+
+/*
+ * The rf-monochrome Shiki theme emits italic only for comment scopes by
+ * default. Normalize those inline styles when the inherited language is CJK;
+ * `!important` is required because Shiki writes font-style inline.
+ */
+pre.rf-monochrome span[style*="font-style"][style*="italic"]:lang(ja),
+pre.rf-monochrome span[style*="font-style"][style*="italic"]:lang(zh),
+pre.rf-monochrome span[style*="font-style"][style*="italic"]:lang(ko) {
+  font-style: normal !important;
 }

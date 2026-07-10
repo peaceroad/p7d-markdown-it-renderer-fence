@@ -9,8 +9,6 @@ const createTokenFontStyle = (scope, foreground, fontStyle) => ({
 })
 
 const rfMonochromeNormalScopeOverrides = Object.freeze([
-  'meta.method.declaration.js storage.type.js',
-  'meta.method.declaration.ts storage.type.ts',
   'keyword.operator.or.regexp',
   'keyword.operator.quantifier.regexp',
 ])
@@ -35,6 +33,7 @@ const createRfMonochromeShikiTheme = ({
   foreground = 'currentColor',
   background = 'transparent',
   commentFontStyle = 'italic',
+  structuralFontStyle = 'bold',
 } = {}) => ({
   name,
   type: 'light',
@@ -45,9 +44,9 @@ const createRfMonochromeShikiTheme = ({
   tokenColors: [
     { settings: { foreground, background } },
     createTokenFontStyle(rendererFenceShikiThemeScopeGroups.comment, foreground, commentFontStyle),
-    createTokenFontStyle(rendererFenceShikiThemeScopeGroups.keyword, foreground, 'bold'),
-    createTokenFontStyle(rendererFenceShikiThemeScopeGroups.type, foreground, 'bold'),
-    createTokenFontStyle(rendererFenceShikiThemeScopeGroups.tag, foreground, 'bold'),
+    createTokenFontStyle(rendererFenceShikiThemeScopeGroups.keyword, foreground, structuralFontStyle),
+    createTokenFontStyle(rendererFenceShikiThemeScopeGroups.type, foreground, structuralFontStyle),
+    createTokenFontStyle(rendererFenceShikiThemeScopeGroups.tag, foreground, structuralFontStyle),
     createTokenFontStyle(rendererFenceShikiThemeScopeGroups.title, foreground, ''),
     createTokenFontStyle(rendererFenceShikiThemeScopeGroups.string, foreground, ''),
     createTokenFontStyle(rendererFenceShikiThemeScopeGroups.number, foreground, ''),
