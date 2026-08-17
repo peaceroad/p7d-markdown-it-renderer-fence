@@ -12,6 +12,7 @@ if (!payloadMatch) {
   throw new Error('pre-highlight-data payload script was not found')
 }
 const payloadMap = JSON.parse(payloadMatch[1])
+const baseTextColor = 'VAR(--RF-CODE-FG)'
 
 const cssRules = Array.from(html.matchAll(/([^{}]+)\{([^{}]*)\}/g), (m) => ({
   selector: String(m[1] || ''),
@@ -47,23 +48,26 @@ const extractHighlightColorMap = (prefix) => {
 const shikiRoleColorFallback = extractHighlightColorMap('hl-shiki-')
 const hljsApiColorFallback = extractHighlightColorMap('hl-hljs-')
 
-const extractHljsMarkupClassColorMap = () => {
-  const out = new Map()
-  for (const rule of cssRules) {
-    const color = extractCssColor(rule.body)
-    if (!color) continue
-    for (const selector of rule.selector.split(',')) {
-      const classes = Array.from(selector.matchAll(/\.([A-Za-z0-9_-]+)/g), (m) => m[1])
-      for (const cls of classes) {
-        if (cls === 'hljs' || !cls.startsWith('hljs')) continue
-        out.set(cls, color)
-      }
-    }
-  }
-  return out
+const normalizeHljsScopePart = (part) => {
+  let next = String(part || '')
+  if (next.startsWith('hljs-')) next = next.slice(5)
+  next = next.replace(/_+$/g, '')
+  return next.replace(/[^A-Za-z0-9_-]+/g, '-').replace(/-+/g, '-').replace(/^-+|-+$/g, '')
 }
 
-const hljsMarkupClassColor = extractHljsMarkupClassColorMap()
+const hljsClassTextToScopeName = (classText) => {
+  const parts = String(classText || '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map(normalizeHljsScopePart)
+    .filter((part) => part && part !== 'hljs')
+  return parts.length ? `hljs-${parts.join('-')}` : ''
+}
+
+const hljsMarkupClassColor = new Map(
+  Object.entries(hljsApiColorFallback).map(([name, color]) => [name.replace(/^hl-/, ''), color]),
+)
 
 const decodeHtmlEntities = (text) => {
   return text
@@ -104,7 +108,7 @@ const resolvePayloadId = (lang, kind) => {
 const toColorMapFromPayload = (payloadId, fallbackColorMap) => {
   const payload = payloadMap[payloadId]
   if (!payload) return null
-  const map = new Array(payload.textLength).fill('')
+  const map = new Array(payload.textLength).fill(baseTextColor)
   for (const tuple of payload.ranges || []) {
     if (!Array.isArray(tuple) || tuple.length < 3) continue
     const scopeIdx = tuple[0]
@@ -113,7 +117,7 @@ const toColorMapFromPayload = (payloadId, fallbackColorMap) => {
     if (!Number.isSafeInteger(scopeIdx) || !Number.isSafeInteger(start) || !Number.isSafeInteger(end)) continue
     if (scopeIdx < 0 || scopeIdx >= payload.scopes.length) continue
     const scopeName = payload.scopes[scopeIdx]
-    let color = ''
+    let color = baseTextColor
     if (Array.isArray(payload.scopeStyles) && payload.scopeStyles[scopeIdx] && payload.scopeStyles[scopeIdx].color) {
       color = String(payload.scopeStyles[scopeIdx].color).toUpperCase()
     } else if (fallbackColorMap && fallbackColorMap[scopeName]) {
@@ -129,14 +133,19 @@ const toColorMapFromMarkupShikiInside = (sectionHtml) => {
   if (!m) return null
   const src = m[1]
   const out = []
-  let activeColor = ''
+  let textOut = ''
+  const colorStack = [baseTextColor]
   let i = 0
   while (i < src.length) {
     const lt = src.indexOf('<', i)
     const textEnd = lt === -1 ? src.length : lt
     if (textEnd > i) {
       const text = decodeHtmlEntities(src.slice(i, textEnd))
-      for (const ch of text) out.push(activeColor)
+      textOut += text
+      const activeColor = colorStack[colorStack.length - 1] || baseTextColor
+      for (let n = 0; n < text.length; n++) {
+        out.push(activeColor)
+      }
     }
     if (lt === -1) break
     const gt = src.indexOf('>', lt + 1)
@@ -144,13 +153,14 @@ const toColorMapFromMarkupShikiInside = (sectionHtml) => {
     const tag = src.slice(lt + 1, gt)
     if (/^span\b/i.test(tag)) {
       const colorMatch = /style="[^"]*color:\s*([^";]+)[^"]*"/i.exec(tag)
-      if (colorMatch) activeColor = colorMatch[1].toUpperCase()
+      const parentColor = colorStack[colorStack.length - 1] || baseTextColor
+      colorStack.push(colorMatch ? colorMatch[1].toUpperCase() : parentColor)
     } else if (/^\/span/i.test(tag)) {
-      activeColor = ''
+      if (colorStack.length > 1) colorStack.pop()
     }
     i = gt + 1
   }
-  return out
+  return { colors: out, text: textOut }
 }
 
 const toColorMapFromMarkupHljs = (sectionHtml) => {
@@ -158,31 +168,30 @@ const toColorMapFromMarkupHljs = (sectionHtml) => {
   if (!m) return null
   const src = m[1]
   const out = []
-  const colorStack = ['']
+  let textOut = ''
+  const colorStack = [baseTextColor]
   let i = 0
   while (i < src.length) {
     const lt = src.indexOf('<', i)
     const textEnd = lt === -1 ? src.length : lt
     if (textEnd > i) {
       const text = decodeHtmlEntities(src.slice(i, textEnd))
-      const color = colorStack[colorStack.length - 1] || ''
-      for (const ch of text) out.push(color)
+      textOut += text
+      const color = colorStack[colorStack.length - 1] || baseTextColor
+      for (let n = 0; n < text.length; n++) {
+        out.push(color)
+      }
     }
     if (lt === -1) break
     const gt = src.indexOf('>', lt + 1)
     if (gt === -1) break
     const tag = src.slice(lt + 1, gt)
     if (/^span\b/i.test(tag)) {
-      let color = colorStack[colorStack.length - 1] || ''
+      let color = colorStack[colorStack.length - 1] || baseTextColor
       const classMatch = /class="([^"]+)"/i.exec(tag)
       if (classMatch) {
-        const classes = classMatch[1].trim().split(/\s+/).filter(Boolean)
-        for (const cls of classes) {
-          if (hljsMarkupClassColor.has(cls)) {
-            color = hljsMarkupClassColor.get(cls)
-            break
-          }
-        }
+        const scopeName = hljsClassTextToScopeName(classMatch[1])
+        if (hljsMarkupClassColor.has(scopeName)) color = hljsMarkupClassColor.get(scopeName)
       }
       colorStack.push(color)
     } else if (/^\/span/i.test(tag)) {
@@ -190,17 +199,29 @@ const toColorMapFromMarkupHljs = (sectionHtml) => {
     }
     i = gt + 1
   }
-  return out
+  return { colors: out, text: textOut }
 }
 
-const compareColorMaps = (a, b) => {
-  const len = Math.min(a.length, b.length)
-  if (len <= 0) return { len: 0, same: 0, ratio: 1 }
+const compareColorMaps = (a, b, text) => {
+  const len = Math.max(a.length, b.length, text.length)
+  if (len <= 0) return { len: 0, same: 0, ratio: 1, nonWhitespaceRatio: 1 }
   let same = 0
+  let nonWhitespace = 0
+  let sameNonWhitespace = 0
   for (let i = 0; i < len; i++) {
-    if ((a[i] || '') === (b[i] || '')) same++
+    const isSame = (a[i] || baseTextColor) === (b[i] || baseTextColor)
+    if (isSame) same++
+    if (!/\s/u.test(text[i] || '')) {
+      nonWhitespace++
+      if (isSame) sameNonWhitespace++
+    }
   }
-  return { len, same, ratio: same / len }
+  return {
+    len,
+    same,
+    ratio: same / len,
+    nonWhitespaceRatio: nonWhitespace ? (sameNonWhitespace / nonWhitespace) : 1,
+  }
 }
 
 const pad = (v, n = 8) => String(v).padEnd(n, ' ')
@@ -240,7 +261,7 @@ const printSummary = () => {
 }
 
 const printParity = () => {
-  console.log('\n=== Color Parity (ratio) ===')
+  console.log('\n=== Color Parity (all/non-ws ratio) ===')
   console.log('lang      shiki-color  shiki-semantic shiki-role    hljs-api')
   const sections = getLangSections()
   for (const item of sections) {
@@ -256,10 +277,11 @@ const printParity = () => {
 
     if (!shikiColor || !shikiSemantic || !shikiRole || !hljsApi) continue
 
-    const rColor = compareColorMaps(shikiColor, shikiMarkup).ratio.toFixed(3)
-    const rSemantic = compareColorMaps(shikiSemantic, shikiMarkup).ratio.toFixed(3)
-    const rRole = compareColorMaps(shikiRole, shikiMarkup).ratio.toFixed(3)
-    const rHljs = compareColorMaps(hljsApi, hljsMarkup).ratio.toFixed(3)
+    const formatParity = (result) => `${result.ratio.toFixed(3)}/${result.nonWhitespaceRatio.toFixed(3)}`
+    const rColor = formatParity(compareColorMaps(shikiColor, shikiMarkup.colors, shikiMarkup.text))
+    const rSemantic = formatParity(compareColorMaps(shikiSemantic, shikiMarkup.colors, shikiMarkup.text))
+    const rRole = formatParity(compareColorMaps(shikiRole, shikiMarkup.colors, shikiMarkup.text))
+    const rHljs = formatParity(compareColorMaps(hljsApi, hljsMarkup.colors, hljsMarkup.text))
     console.log(`${pad(lang, 9)} ${pad(rColor, 12)} ${pad(rSemantic, 14)} ${pad(rRole, 16)} ${rHljs}`)
   }
 }

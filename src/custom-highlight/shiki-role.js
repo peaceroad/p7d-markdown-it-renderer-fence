@@ -122,10 +122,8 @@ const extractShikiRoleLangCandidatesFromScope = (scope) => {
 
 const getShikiScopeCandidates = (tok, rawScope) => {
   const out = []
-  const seen = new Set()
   const push = (scope) => {
-    if (typeof scope !== 'string' || !scope || seen.has(scope)) return
-    seen.add(scope)
+    if (typeof scope !== 'string' || !scope || out.includes(scope)) return
     out.push(scope)
   }
   push(rawScope)
@@ -148,14 +146,13 @@ const getShikiScopeCandidates = (tok, rawScope) => {
 }
 
 const toLowerScopeCandidates = (scopeCandidates) => {
-  if (!Array.isArray(scopeCandidates)) return []
   const out = new Array(scopeCandidates.length)
-  for (let i = 0; i < scopeCandidates.length; i++) out[i] = String(scopeCandidates[i] || '').toLowerCase()
+  for (let i = 0; i < scopeCandidates.length; i++) out[i] = scopeCandidates[i].toLowerCase()
   return out
 }
 
 const hasAnyScopePattern = (lowerScopeCandidates, patterns) => {
-  if (!Array.isArray(lowerScopeCandidates) || lowerScopeCandidates.length === 0 || !Array.isArray(patterns) || patterns.length === 0) return false
+  if (lowerScopeCandidates.length === 0) return false
   for (let i = 0; i < lowerScopeCandidates.length; i++) {
     const s = lowerScopeCandidates[i]
     if (!s) continue
@@ -166,22 +163,7 @@ const hasAnyScopePattern = (lowerScopeCandidates, patterns) => {
   return false
 }
 
-const createScopePatternMatcher = (lowerScopeCandidates) => {
-  const cache = new Map()
-  return (patterns) => {
-    if (!Array.isArray(patterns) || patterns.length === 0) return false
-    const key = patterns.length === 1 ? patterns[0] : patterns.join('\u0001')
-    const cached = cache.get(key)
-    if (cached !== undefined) return cached
-    const hit = hasAnyScopePattern(lowerScopeCandidates, patterns)
-    cache.set(key, hit)
-    return hit
-  }
-}
-
-const classifyShikiScopeRoleSingle = (scope) => {
-  const s = String(scope || '').toLowerCase()
-  if (!s) return 'text'
+const classifyShikiScopeRoleSingle = (s) => {
   const cached = shikiScopeRoleCache.get(s)
   if (cached) return cached
   let bucket = 'text'
@@ -210,6 +192,7 @@ const classifyShikiScopeRoleSingle = (scope) => {
   else if (s.includes('storage.type.built-in.primitive')) bucket = 'type-primitive'
   else if (s.includes('entity.name.type.namespace') || s.includes('entity.name.type') || s.includes('support.class')) bucket = 'type-name'
   else if (s.includes('support.type')) bucket = 'type'
+  else if (s.startsWith('meta.')) bucket = 'meta'
   else if (s.includes('storage') || s.includes('keyword') || s.includes('operator') || s.includes('control') || s.includes('modifier')) bucket = 'keyword'
   else if (s.includes('variable')) bucket = 'variable'
   else if (s.includes('punctuation')) bucket = 'punctuation'
@@ -220,7 +203,6 @@ const classifyShikiScopeRoleSingle = (scope) => {
 }
 
 const hasJsonYamlPropertyNameScope = (lowerScopeCandidates) => {
-  if (!Array.isArray(lowerScopeCandidates)) return false
   for (let i = 0; i < lowerScopeCandidates.length; i++) {
     const s = lowerScopeCandidates[i]
     if (!s.includes('property-name') && !s.includes('dictionary-key')) continue
@@ -229,18 +211,16 @@ const hasJsonYamlPropertyNameScope = (lowerScopeCandidates) => {
   return false
 }
 
-const classifyShikiHclRoleBucket = (lowerScopeCandidates, hasAnyPattern) => {
-  const hasAny = (typeof hasAnyPattern === 'function') ? hasAnyPattern : (patterns) => hasAnyScopePattern(lowerScopeCandidates, patterns)
-  if (!Array.isArray(lowerScopeCandidates) || lowerScopeCandidates.length === 0) return null
-  if (hasAny(['entity.name.type.hcl', 'entity-name-type-hcl'])) return 'title-class'
-  if (hasAny(['variable.other.enummember.hcl', 'variable-other-enummember-hcl'])) return 'variable-const'
-  if (hasAny(['variable.declaration.hcl', 'variable-declaration-hcl'])) return 'variable-parameter'
-  if (hasAny(['variable.other.readwrite.hcl', 'variable-other-readwrite-hcl'])) return 'variable-plain'
-  if (hasAny(['storage-type-hcl', 'keyword-operator-assignment-hcl'])) return 'keyword'
-  if (hasAny(['constant-numeric', 'number'])) return 'number'
-  if (hasAny(['string'])) return 'string'
-  if (hasAny(['punctuation'])) return 'punctuation'
-  if (hasAny(['meta-block-hcl'])) return 'text'
+const classifyShikiHclRoleBucket = (hasAnyPattern) => {
+  if (hasAnyPattern(['entity.name.type.hcl', 'entity-name-type-hcl'])) return 'title-class'
+  if (hasAnyPattern(['variable.other.enummember.hcl', 'variable-other-enummember-hcl'])) return 'variable-const'
+  if (hasAnyPattern(['variable.declaration.hcl', 'variable-declaration-hcl'])) return 'variable-parameter'
+  if (hasAnyPattern(['variable.other.readwrite.hcl', 'variable-other-readwrite-hcl'])) return 'variable-plain'
+  if (hasAnyPattern(['storage-type-hcl', 'keyword-operator-assignment-hcl'])) return 'keyword'
+  if (hasAnyPattern(['constant-numeric', 'number'])) return 'number'
+  if (hasAnyPattern(['string'])) return 'string'
+  if (hasAnyPattern(['punctuation'])) return 'punctuation'
+  if (hasAnyPattern(['meta-block-hcl'])) return 'text'
   return null
 }
 
@@ -302,69 +282,48 @@ const resolveShikiRoleLang = (lang, scopeCandidates, tok, opt) => {
   return ''
 }
 
-const classifyShikiRoleByToken = (content, langKey, trimmedValue, lowerValue, punctuationValue) => {
-  const text = String(content || '')
-  const trimmed = typeof trimmedValue === 'string' ? trimmedValue : text.trim()
-  if (!trimmed) return 'text'
-  const rawLower = typeof lowerValue === 'string' ? lowerValue : trimmed.toLowerCase()
-  const lower = rawLower.replace(/\s+/g, ' ')
+const classifyShikiRoleByToken = (tokenLower, langKey, isPunctuation) => {
+  const lower = tokenLower.replace(/\s+/g, ' ')
   if (lower.startsWith('#!')) return 'meta'
   if (langKey !== 'sql' && shikiGlobalLiteralTokenSet.has(lower)) return 'literal'
   if (shikiNumberTokenReg.test(lower)) return 'number'
   const set = shikiLangKeywordTokens[langKey]
   if (set && set.has(lower)) return 'keyword'
   if (langKey === 'css' && lower.startsWith('@')) return 'keyword'
-  const isPunctuation = typeof punctuationValue === 'boolean'
-    ? punctuationValue
-    : shikiPunctuationTokenReg.test(trimmed)
   if (isPunctuation) return 'punctuation'
   return null
 }
 
-const buildShikiRoleContext = (rawScope, tok, lang, opt, preResolvedLangKey = '', tokenContentArg, tokenTrimArg, tokenLowerArg) => {
-  const token = (tok && typeof tok === 'object') ? tok : {}
-  const tokenContent = (typeof tokenContentArg === 'string') ? tokenContentArg : String(token.content || '')
-  const tokenTrim = (typeof tokenTrimArg === 'string') ? tokenTrimArg : tokenContent.trim()
-  const tokenLower = (typeof tokenLowerArg === 'string') ? tokenLowerArg : tokenTrim.toLowerCase()
+const buildShikiRoleContext = (rawScope, token, lang, opt, preResolvedLangKey, tokenTrim, tokenLower) => {
   const scopeCandidates = getShikiScopeCandidates(token, rawScope)
   const langKey = preResolvedLangKey || resolveShikiRoleLang(lang, scopeCandidates, token, opt)
   const lowerScopeCandidates = toLowerScopeCandidates(scopeCandidates)
-  const hasAnyScopePatternCached = createScopePatternMatcher(lowerScopeCandidates)
+  const matchesAnyScope = (patterns) => hasAnyScopePattern(lowerScopeCandidates, patterns)
   const isIdentifier = shikiSimpleIdentifierReg.test(tokenTrim)
   const isPunctuation = shikiPunctuationTokenReg.test(tokenTrim)
-  const tokenBucket = classifyShikiRoleByToken(tokenContent, langKey, tokenTrim, tokenLower, isPunctuation)
+  const tokenBucket = classifyShikiRoleByToken(tokenLower, langKey, isPunctuation)
   return {
-    rawScope,
-    token,
-    lang: String(lang || ''),
     langKey,
-    scopeCandidates,
     lowerScopeCandidates,
-    tokenContent,
     tokenTrim,
     tokenLower,
     isIdentifier,
     isPunctuation,
     tokenBucket,
-    hasAnyScopePattern: hasAnyScopePatternCached,
-    hasScopePattern: (pattern) => hasAnyScopePatternCached([pattern]),
+    hasAnyScopePattern: matchesAnyScope,
+    hasScopePattern: (pattern) => matchesAnyScope([pattern]),
   }
 }
 
 const classifyShikiScopeRoleBaseFromContext = (context) => {
-  if (!context || typeof context !== 'object') return 'text'
   let best = 'text'
   let bestScore = shikiRoleBucketScore.text
-  const lowerScopeCandidates = Array.isArray(context.lowerScopeCandidates) ? context.lowerScopeCandidates : []
-  const hasAnyPattern = (context && typeof context.hasAnyScopePattern === 'function')
-    ? context.hasAnyScopePattern
-    : (patterns) => hasAnyScopePattern(lowerScopeCandidates, patterns)
-  const hasScope = (context && typeof context.hasScopePattern === 'function')
-    ? context.hasScopePattern
-    : (pattern) => hasAnyPattern([pattern])
-  const langKey = String(context.langKey || '')
+  const lowerScopeCandidates = context.lowerScopeCandidates
+  const hasAnyPattern = context.hasAnyScopePattern
+  const hasScope = context.hasScopePattern
+  const langKey = context.langKey
   if (langKey === 'hcl' || langKey === 'terraform') {
-    const hclBucket = classifyShikiHclRoleBucket(lowerScopeCandidates, hasAnyPattern)
+    const hclBucket = classifyShikiHclRoleBucket(hasAnyPattern)
     if (hclBucket) return hclBucket
   }
   if (hasJsonYamlPropertyNameScope(lowerScopeCandidates)) return 'type'
@@ -408,14 +367,12 @@ const classifyShikiScopeRole = (rawScope, tok, lang, opt, preResolvedRoleLang = 
     lang,
     opt,
     preResolvedRoleLang,
-    tokenContent,
     tokenTrim,
     tokenLower,
   )
   const baseBucket = classifyShikiScopeRoleBaseFromContext(context)
   const postBucket = applyShikiRoleLegacyPostRules(baseBucket, context)
-  const finalBucket = applyRoleV4Rules(postBucket, context)
-  return finalBucket || postBucket || baseBucket
+  return applyRoleV4Rules(postBucket, context)
 }
 
 export {

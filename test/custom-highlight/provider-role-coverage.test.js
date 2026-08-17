@@ -7,6 +7,7 @@ import highlightjs from 'highlight.js'
 import { createHighlighter } from 'shiki'
 
 import mditRendererFence, { customHighlightPayloadSchemaVersion } from '../../index.js'
+import { classifyShikiScopeRole } from '../../src/custom-highlight/shiki-role.js'
 import { prewarmShikiHighlighter } from './shiki-prewarm.js'
 
 const __dirname = path.dirname(new URL(import.meta.url).pathname)
@@ -19,6 +20,39 @@ const fixtures = JSON.parse(fs.readFileSync(fixturePath, 'utf-8'))
 if (!Array.isArray(fixtures) || fixtures.length === 0) {
   throw new Error('provider-role fixtures are empty')
 }
+
+const classifyContainerLeaf = (content, leafScope, containerScope, lang = '') => classifyShikiScopeRole(
+  leafScope,
+  {
+    content,
+    explanation: [{
+      scopes: [
+        { scopeName: lang ? `source.${lang}` : 'source.example' },
+        { scopeName: containerScope },
+        { scopeName: leafScope },
+      ],
+    }],
+  },
+  lang,
+  {},
+)
+
+const controlContainer = 'meta.parens.control.loop.example'
+assert.strictEqual(
+  classifyContainerLeaf('item', 'variable.other.local.example', controlContainer),
+  'variable-plain',
+  'a control container must not override a concrete variable leaf scope',
+)
+assert.strictEqual(
+  classifyContainerLeaf(':', 'punctuation.separator.loop.example', controlContainer),
+  'punctuation',
+  'a control container must not override a concrete punctuation leaf scope',
+)
+assert.strictEqual(
+  classifyContainerLeaf('(', 'punctuation.definition.parameters.begin.java', 'meta.record.identifier.java', 'java'),
+  'punctuation',
+  'a Java record container must preserve parameter punctuation',
+)
 
 const langs = Array.from(new Set(fixtures.map((f) => String(f.lang || '').trim()).filter(Boolean)))
 const shikiHighlighter = await createHighlighter({

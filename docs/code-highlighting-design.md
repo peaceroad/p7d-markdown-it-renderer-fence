@@ -151,6 +151,7 @@ Rules for maintaining role mode:
 - Prefer role buckets over language-specific taxonomy.
 - Keep the bucket list small and themeable.
 - Use Shiki explanation scopes first, then token text and language-specific rules only when they clarify a role.
+- Treat ancestor `meta.*` scopes as structural containers even when their names contain words such as `control` or `operator`; a concrete lexical leaf such as `variable.*` or `punctuation.*` should win.
 - Do not classify all `keyword.operator` scopes as `punctuation`; only demote safe punctuation-like operators.
 - Avoid adding framework, library, or application names as keywords.
 - Avoid bulk-importing large upstream keyword lists unless the data has a clear maintenance owner and test value.

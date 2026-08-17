@@ -124,6 +124,7 @@ Plugin flow:
   - 未知言語や未対応aliasは安全に scopeヒューリスティックへフォールバックする。
   - 例: SQL の `true` を `literal` として扱う、HTML の `attribute-name` を `attribute` 優先で扱う。
   - package preset themeとの整合では、genericな `meta` は装飾対象ではなくコンテナ扱いに近いため `text` 色に寄せる。`meta-shebang` など明確なものは個別バケットで扱う。
+  - ancestor `meta.*` scope名に `control` / `operator` などが含まれてもlexical roleへ昇格させず、具体的なleaf `variable.*` / `punctuation.*` を優先する。上流grammarのscope細分化でcontainer名が実トークン分類を上書きしないようにする。
   - `keyword.operator` 全体を一括で `punctuation` 扱いしない。記号演算子として安全な下位scope + punctuation tokenだけを落とす。
   - JSON property-nameの引用符、HTML本文、CSSのproperty value / color、SQL table/database名のように、Shiki explanationの広い候補で過剰分類されやすいものは、roleとして自然な局所ルールで補正する。
   - token text fallbackは未分類/弱分類の補助として使い、`string` / `string-unquoted` のような強いscope分類は上書きしない。

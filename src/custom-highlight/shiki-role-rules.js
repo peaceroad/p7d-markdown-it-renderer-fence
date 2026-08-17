@@ -1,5 +1,3 @@
-const shikiSimpleIdentifierReg = /^[A-Za-z_$][\w$]*$/
-const shikiPunctuationTokenReg = /^[()[\]{}<>.,;:!?~`'"@#$%^&*+=|/\\-]+$/
 const shikiFunctionLikeIdentifierReg = /^[A-Za-z_$][\w$]*[!?]?$/
 const shikiShellOptionTokenReg = /^-[A-Za-z0-9][A-Za-z0-9-]*$/
 const shikiShellTestOperatorSet = new Set(['-n', '-z', '-gt', '-lt', '-ge', '-le', '-eq', '-ne'])
@@ -132,13 +130,6 @@ const roleV4LangRules = {
       setBucket: 'keyword',
     },
     {
-      id: 'java-record-signature-neutral',
-      priority: 1995,
-      scopeIncludesAny: ['meta.record.identifier.java'],
-      tokenRegex: /[(),]/,
-      setBucket: 'text',
-    },
-    {
       id: 'java-package-separator-punctuation',
       priority: 1980,
       scopeIncludesAny: ['punctuation.separator.java'],
@@ -149,14 +140,6 @@ const roleV4LangRules = {
       priority: 1970,
       scopeIncludesAny: ['punctuation.bracket.angle.java'],
       setBucket: 'punctuation',
-    },
-    {
-      id: 'java-record-keyword',
-      priority: 1960,
-      scopeIncludesAny: ['storage.modifier.java'],
-      tokenKind: 'identifier',
-      tokenEquals: ['record'],
-      setBucket: 'keyword',
     },
     {
       id: 'java-record-type-name',
@@ -367,14 +350,6 @@ const roleV4LangRules = {
       setBucket: 'attribute',
     },
     {
-      id: 'python-fstring-conversion-neutral',
-      priority: 1900,
-      baseIn: ['string'],
-      scopeIncludesAny: ['meta.fstring.python'],
-      tokenEquals: ['s', 'r', 'a'],
-      setBucket: 'text',
-    },
-    {
       id: 'python-fstring-identifier-neutral',
       priority: 1890,
       baseIn: ['string'],
@@ -399,55 +374,53 @@ const roleV4LangRules = {
   ],
 }
 
-const roleV4SortedGlobalRules = roleV4GlobalRules.slice().sort((a, b) => (b.priority || 0) - (a.priority || 0))
+const prepareFirstMatchRules = (rules, groupName) => {
+  for (let i = 0; i < rules.length; i++) {
+    const rule = rules[i]
+    if (!rule || typeof rule.setBucket !== 'string' || !rule.setBucket) {
+      throw new TypeError(`Shiki role rule ${groupName}[${i}] must define setBucket`)
+    }
+    if ('stop' in rule) {
+      throw new TypeError(`Shiki role rule ${groupName}[${i}] cannot override first-match behavior`)
+    }
+  }
+  return rules.sort((a, b) => (b.priority || 0) - (a.priority || 0))
+}
+
+const roleV4SortedGlobalRules = prepareFirstMatchRules(roleV4GlobalRules, 'global')
 const roleV4SortedLangRules = new Map(
   Object.keys(roleV4LangRules).map((lang) => [
     lang,
-    roleV4LangRules[lang].slice().sort((a, b) => (b.priority || 0) - (a.priority || 0)),
+    prepareFirstMatchRules(roleV4LangRules[lang], lang),
   ]),
 )
 
-const applyShikiRoleLegacyPostRules = (currentBucket, ctx, helper) => {
-  const postHelper = helper && typeof helper === 'object' ? helper : (ctx || {})
-  const hasAnyScopePattern = typeof postHelper.hasAnyScopePattern === 'function'
-    ? postHelper.hasAnyScopePattern
-    : () => false
-  const hasScopePattern = typeof postHelper.hasScopePattern === 'function'
-    ? postHelper.hasScopePattern
-    : (pattern) => hasAnyScopePattern([pattern])
-  const classifyToken = typeof postHelper.classifyToken === 'function'
-    ? postHelper.classifyToken
-    : null
+const applyShikiRoleLegacyPostRules = (currentBucket, ctx) => {
+  const hasAnyScopePattern = ctx.hasAnyScopePattern
+  const hasScopePattern = ctx.hasScopePattern
+  const bucket = currentBucket || 'text'
+  const langKey = ctx.langKey
+  const trimmed = ctx.tokenTrim
+  const tokenLower = ctx.tokenLower
+  const isIdentifier = ctx.isIdentifier
+  const isPunctuation = ctx.isPunctuation
+  const tokenBucket = ctx.tokenBucket
+  const isShell = langKey === 'bash' || langKey === 'shellscript'
 
-  const bucket = String(currentBucket || 'text')
-  const langKey = String(ctx && ctx.langKey || '')
-  const lowerScopeCandidates = Array.isArray(ctx && ctx.lowerScopeCandidates) ? ctx.lowerScopeCandidates : []
-  const tokenContent = String(ctx && ctx.tokenContent || '')
-  const trimmed = String(ctx && ctx.tokenTrim || '')
-  const tokenLower = (ctx && typeof ctx.tokenLower === 'string') ? ctx.tokenLower : trimmed.toLowerCase()
-  const isIdentifier = (ctx && typeof ctx.isIdentifier === 'boolean')
-    ? ctx.isIdentifier
-    : shikiSimpleIdentifierReg.test(trimmed)
-  const isPunctuation = (ctx && typeof ctx.isPunctuation === 'boolean')
-    ? ctx.isPunctuation
-    : shikiPunctuationTokenReg.test(trimmed)
-  if (!trimmed) return 'text'
-
-  if ((langKey === 'bash' || langKey === 'shellscript') && shikiShellOptionTokenReg.test(trimmed)) {
+  if (isShell && shikiShellOptionTokenReg.test(trimmed)) {
     return shikiShellTestOperatorSet.has(tokenLower) ? 'punctuation' : 'string'
   }
   if ((langKey === 'hcl' || langKey === 'terraform') && trimmed === '=') return 'keyword'
   if (bucket === 'comment' && trimmed.startsWith('#!')) return 'meta-shebang'
-  if (bucket === 'string') {
+  if (bucket === 'string' || bucket === 'string-unquoted') {
     if (
-      (langKey === 'bash' || langKey === 'shellscript') &&
+      isShell &&
       hasAnyScopePattern(['entity.name.function.shell', 'entity.name.command.shell'])
     ) return 'title-function'
     if (
-      (langKey === 'bash' || langKey === 'shellscript') &&
+      isShell &&
       (
         hasAnyScopePattern(['variable.parameter.positional.shell', 'variable.language.special.shell']) ||
-        shikiShellOptionTokenReg.test(trimmed) ||
         trimmed.startsWith('${') ||
         trimmed === '}'
       )
@@ -455,36 +428,17 @@ const applyShikiRoleLegacyPostRules = (currentBucket, ctx, helper) => {
       ? 'variable-plain'
       : 'string'
     if (
-      (langKey === 'bash' || langKey === 'shellscript') &&
+      isShell &&
       hasAnyScopePattern(['constant.other.option'])
     ) return shikiShellTestOperatorSet.has(tokenLower) ? 'punctuation' : 'string'
+    if (bucket === 'string-unquoted') {
+      if (hasAnyScopePattern(['entity.name.tag.yaml'])) return 'tag'
+      return 'string'
+    }
     if (langKey === 'python' && hasAnyScopePattern(['storage.type.string.python'])) return 'keyword'
     if (hasAnyScopePattern(['keyword.operator.string'])) return 'keyword'
     if (hasAnyScopePattern(['constant.character.escape', 'constant.character.format.placeholder'])) return 'literal'
     if (hasAnyScopePattern(['variable.other.', 'variable.ruby', 'meta.attribute.python'])) return 'variable-plain'
-  }
-  if (bucket === 'string-unquoted') {
-    if (
-      (langKey === 'bash' || langKey === 'shellscript') &&
-      hasAnyScopePattern(['entity.name.function.shell', 'entity.name.command.shell'])
-    ) return 'title-function'
-    if (
-      (langKey === 'bash' || langKey === 'shellscript') &&
-      (
-        hasAnyScopePattern(['variable.parameter.positional.shell', 'variable.language.special.shell']) ||
-        shikiShellOptionTokenReg.test(trimmed) ||
-        trimmed.startsWith('${') ||
-        trimmed === '}'
-      )
-    ) return hasAnyScopePattern(['variable.parameter.positional.shell', 'variable.language.special.shell'])
-      ? 'variable-plain'
-      : 'string'
-    if (
-      (langKey === 'bash' || langKey === 'shellscript') &&
-      hasAnyScopePattern(['constant.other.option'])
-    ) return shikiShellTestOperatorSet.has(tokenLower) ? 'punctuation' : 'string'
-    if (hasAnyScopePattern(['entity.name.tag.yaml'])) return 'tag'
-    return 'string'
   }
   if (bucket === 'title-function') {
     if (hasAnyScopePattern(['support.function.builtin', 'support.function.kernel', 'support.function.construct'])) return 'title-function-builtin'
@@ -507,6 +461,8 @@ const applyShikiRoleLegacyPostRules = (currentBucket, ctx, helper) => {
     if (hasAnyScopePattern(['entity.name.scope-resolution', 'entity.name.namespace'])) return 'namespace'
     if (hasAnyScopePattern(['source.sql', 'source.python', 'source.ruby', 'source.rust'])) return 'text'
     if (hasAnyScopePattern(['punctuation.terminator.statement', 'punctuation.section.block', 'punctuation.brackets.curly', 'meta.body.function.definition'])) return 'punctuation'
+    if (!isIdentifier && tokenBucket) return tokenBucket
+    return bucket
   }
   if (bucket === 'variable') {
     if (
@@ -545,48 +501,33 @@ const applyShikiRoleLegacyPostRules = (currentBucket, ctx, helper) => {
   if (bucket === 'keyword' && hasAnyScopePattern(['variable.language.this'])) return 'variable-this'
   if (bucket === 'literal' && langKey === 'sql') return 'text'
   if (bucket === 'text') {
-    const tokenBucket = classifyToken
-      ? classifyToken(tokenContent, langKey)
-      : ((ctx && ctx.tokenBucket) || null)
     if (tokenBucket) return tokenBucket
     if (hasAnyScopePattern(['source.sql', 'source.python', 'source.ruby', 'text.html.basic'])) return 'text'
     if (isIdentifier) return 'variable-plain'
-  }
-  if (!isIdentifier && (bucket === 'text' || bucket === 'meta')) {
-    const tokenBucket = classifyToken
-      ? classifyToken(tokenContent, langKey)
-      : ((ctx && ctx.tokenBucket) || null)
-    if (tokenBucket) return tokenBucket
   }
   return bucket
 }
 
 const matchRoleV4Rule = (rule, currentBucket, ctx) => {
-  const hasAnyScopePattern = (ctx && typeof ctx.hasAnyScopePattern === 'function')
-    ? ctx.hasAnyScopePattern
-    : (() => false)
-  if (!rule) return false
-  if (Array.isArray(rule.baseIn) && rule.baseIn.length > 0 && !rule.baseIn.includes(currentBucket)) return false
-  if (Array.isArray(rule.lang) && rule.lang.length > 0 && !rule.lang.includes(ctx.langKey)) return false
-  if (Array.isArray(rule.scopeIncludesAny) && rule.scopeIncludesAny.length > 0 && !hasAnyScopePattern(rule.scopeIncludesAny)) return false
-  if (Array.isArray(rule.scopeExcludesAny) && rule.scopeExcludesAny.length > 0 && hasAnyScopePattern(rule.scopeExcludesAny)) return false
-  if (Array.isArray(rule.tokenEquals) && rule.tokenEquals.length > 0 && !rule.tokenEquals.includes(ctx.tokenLower)) return false
-  if (rule.tokenRegex instanceof RegExp && !rule.tokenRegex.test(ctx.tokenTrim)) return false
+  const hasAnyScopePattern = ctx.hasAnyScopePattern
+  if (rule.baseIn && !rule.baseIn.includes(currentBucket)) return false
+  if (rule.lang && !rule.lang.includes(ctx.langKey)) return false
+  if (rule.scopeIncludesAny && !hasAnyScopePattern(rule.scopeIncludesAny)) return false
+  if (rule.scopeExcludesAny && hasAnyScopePattern(rule.scopeExcludesAny)) return false
+  if (rule.tokenEquals && !rule.tokenEquals.includes(ctx.tokenLower)) return false
+  if (rule.tokenRegex && !rule.tokenRegex.test(ctx.tokenTrim)) return false
   if (rule.tokenKind === 'identifier' && !ctx.isIdentifier) return false
   if (rule.tokenKind === 'punctuation' && !ctx.isPunctuation) return false
   return true
 }
 
 const applyRuleSet = (currentBucket, rules, ctx) => {
-  if (!Array.isArray(rules) || rules.length === 0) return currentBucket
-  let next = currentBucket
+  if (!rules) return currentBucket
   for (let i = 0; i < rules.length; i++) {
     const rule = rules[i]
-    if (!matchRoleV4Rule(rule, next, ctx)) continue
-    next = rule.setBucket || next
-    if (rule.stop !== false) break
+    if (matchRoleV4Rule(rule, currentBucket, ctx)) return rule.setBucket
   }
-  return next
+  return currentBucket
 }
 
 const applyRoleV4Rules = (currentBucket, ctx) => {
