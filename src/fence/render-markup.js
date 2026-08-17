@@ -27,22 +27,24 @@ const markupHighlightPreDisabledFeatures = Object.freeze(['setLineNumber', 'line
 const markupPassthroughDisabledFeatures = Object.freeze([...markupHighlightPreDisabledFeatures, 'wrap', 'setPreWrapStyle'])
 
 const renderFenceMarkup = (context, md, opt, slf) => {
-  const token = context.token
-  const lang = context.lang
-  const timingEnabled = context.timingEnabled
-  const timings = context.timings
-  const fenceStartedAt = context.fenceStartedAt
-  const startNumber = context.startNumber
-  const emphasizeLines = context.emphasizeLines
-  const lineNumberSkipValue = context.lineNumberSkipValue
-  const lineNumberSetValue = context.lineNumberSetValue
-  const wrapEnabled = context.wrapEnabled
-  const preWrapValue = context.preWrapValue
-  const commentMarkValue = context.commentMarkValue
-  const lineNotes = context.lineNotes
-  const lineNoteIdPrefix = context.lineNoteIdPrefix
-
-  const isSamp = context.isSamp
+  const {
+    token,
+    lang,
+    langAttrs,
+    timingEnabled,
+    timings,
+    fenceStartedAt,
+    startNumber,
+    emphasizeLines,
+    lineNumberSkipValue,
+    lineNumberSetValue,
+    wrapEnabled,
+    preWrapValue,
+    commentMarkValue,
+    lineNotes,
+    lineNoteIdPrefix,
+    isSamp,
+  } = context
   const sourceContent = token.content
   let content = sourceContent
   let commentLines
@@ -51,7 +53,7 @@ const renderFenceMarkup = (context, md, opt, slf) => {
   if (opt.setHighlight && md.options.highlight) {
     const highlightStartedAt = timingEnabled ? getNowMs() : 0
     if (lang && lang !== 'samp') {
-      content = md.options.highlight(content, lang)
+      content = md.options.highlight(content, lang, langAttrs) || md.utils.escapeHtml(sourceContent)
     } else {
       content = md.utils.escapeHtml(sourceContent)
     }
@@ -110,8 +112,12 @@ const renderFenceMarkup = (context, md, opt, slf) => {
       preAttrs[idx][1] = appendStyleValue(preAttrs[idx][1], preWrapStyle)
     }
   }
-  if (preAttrs.length) orderTokenAttrs({ attrs: preAttrs }, opt)
-  const preAttrsText = preAttrs.length ? slf.renderAttrs({ attrs: preAttrs }) : ''
+  let preAttrsText = ''
+  if (preAttrs.length) {
+    const preToken = { attrs: preAttrs }
+    orderTokenAttrs(preToken, opt)
+    preAttrsText = slf.renderAttrs(preToken)
+  }
 
   const useHighlightPre = opt.useHighlightPre && hasHighlightPre
   const needLineNumber = !useHighlightPre && opt.setLineNumber && startNumber >= 0

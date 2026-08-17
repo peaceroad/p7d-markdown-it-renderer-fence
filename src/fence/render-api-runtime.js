@@ -22,6 +22,15 @@ const globalRuntimeInsertedScopeStyles = new Map()
 const runtimeInsertedScopeStylesByDoc = new WeakMap()
 const runtimeApplyStateByRoot = new WeakMap()
 const validColorSchemeSet = new Set(['light', 'dark', 'auto'])
+const strictPayloadVersionSet = new Set(customHighlightPayloadSupportedVersions)
+
+const getRuntimeQueryRoot = (scopeRoot) => {
+  if (scopeRoot && typeof scopeRoot.querySelectorAll === 'function') return scopeRoot
+  const ownerDocument = scopeRoot && scopeRoot.ownerDocument
+  if (ownerDocument && typeof ownerDocument.querySelectorAll === 'function') return ownerDocument
+  if (typeof document !== 'undefined' && document && typeof document.querySelectorAll === 'function') return document
+  return null
+}
 
 const getCustomHighlightBlockId = (node) => {
   if (!node || typeof node.getAttribute !== 'function') return null
@@ -56,11 +65,14 @@ const clearAppliedHighlightNames = (queryRoot) => {
   const nodes = queryRoot.querySelectorAll(customHighlightAppliedSelector)
   const removed = new Set()
   for (const pre of nodes) {
-    const names = String(pre.getAttribute(customHighlightAppliedAttr) || '').split(/\s+/).filter(Boolean)
-    for (const name of names) {
-      if (removed.has(name)) continue
-      CSS.highlights.delete(name)
-      removed.add(name)
+    const value = String(pre.getAttribute(customHighlightAppliedAttr) || '').trim()
+    if (value) {
+      const names = value.split(/\s+/)
+      for (const name of names) {
+        if (removed.has(name)) continue
+        CSS.highlights.delete(name)
+        removed.add(name)
+      }
     }
     pre.removeAttribute(customHighlightAppliedAttr)
   }
@@ -71,7 +83,8 @@ const getCachedPayloadString = (payload, cache) => {
   if (!cache || payload == null || (typeof payload !== 'object' && typeof payload !== 'function')) {
     return JSON.stringify(payload)
   }
-  if (cache.has(payload)) return cache.get(payload)
+  const cached = cache.get(payload)
+  if (cached !== undefined) return cached
   const text = JSON.stringify(payload)
   cache.set(payload, text)
   return text
@@ -126,16 +139,17 @@ const addMediaQueryChangeListener = (queryList, listener) => {
 
 const getRuntimeSupportedPayloadVersions = (options = {}) => {
   if (options.strictVersion === true) {
-    return new Set(customHighlightPayloadSupportedVersions)
+    return strictPayloadVersionSet
   }
-  const set = new Set()
-  if (Number.isSafeInteger(options.supportedVersion)) set.add(options.supportedVersion)
+  let set = null
+  if (Number.isSafeInteger(options.supportedVersion)) set = new Set([options.supportedVersion])
   if (Array.isArray(options.supportedVersions)) {
     for (const v of options.supportedVersions) {
-      if (Number.isSafeInteger(v)) set.add(v)
+      if (!Number.isSafeInteger(v)) continue
+      if (!set) set = new Set()
+      set.add(v)
     }
   }
-  if (set.size === 0) return null
   return set
 }
 
@@ -168,19 +182,21 @@ const resolvePayloadVariantView = (payload, colorScheme) => {
       variantKey: '',
     }
   }
-  const availableKeys = Object.keys(variants)
-  if (!availableKeys.length) {
-    return {
-      scopes: baseScopes,
-      ranges: baseRanges,
-      scopeStyles: baseScopeStyles,
-      variantKey: '',
-    }
-  }
   let key = ''
   if (colorScheme && variants[colorScheme]) key = colorScheme
   if (!key && typeof payload.defaultVariant === 'string' && variants[payload.defaultVariant]) key = payload.defaultVariant
-  if (!key) key = availableKeys[0]
+  if (!key) {
+    const availableKeys = Object.keys(variants)
+    if (!availableKeys.length) {
+      return {
+        scopes: baseScopes,
+        ranges: baseRanges,
+        scopeStyles: baseScopeStyles,
+        variantKey: '',
+      }
+    }
+    key = availableKeys[0]
+  }
   const variant = variants[key] && typeof variants[key] === 'object' ? variants[key] : {}
   const scopes = Array.isArray(variant.scopes) ? variant.scopes : baseScopes
   const ranges = Array.isArray(variant.ranges) ? variant.ranges : baseRanges
@@ -242,7 +258,8 @@ const applyCustomHighlights = (root, options = {}) => {
     return { appliedBlocks: 0, appliedRanges: 0, reason: 'api-unsupported' }
   }
 
-  const queryRoot = scopeRoot.querySelectorAll ? scopeRoot : (scopeRoot.ownerDocument || document)
+  const queryRoot = getRuntimeQueryRoot(scopeRoot)
+  if (!queryRoot) return { appliedBlocks: 0, appliedRanges: 0, reason: 'no-document' }
   const doc = queryRoot.ownerDocument || (typeof queryRoot.createElement === 'function' ? queryRoot : (typeof document !== 'undefined' ? document : null))
   if (!doc) return { appliedBlocks: 0, appliedRanges: 0, reason: 'no-document' }
   const onRuntimeDiagnostic = (typeof options.onRuntimeDiagnostic === 'function') ? options.onRuntimeDiagnostic : null
@@ -607,8 +624,8 @@ const observeCustomHighlights = (root, options = {}) => {
     }
   }
 
-  const queryRoot = scopeRoot.querySelectorAll ? scopeRoot : (scopeRoot.ownerDocument || document)
-  if (!queryRoot || typeof queryRoot.querySelectorAll !== 'function') {
+  const queryRoot = getRuntimeQueryRoot(scopeRoot)
+  if (!queryRoot) {
     return {
       supported: false,
       reason: 'invalid-root',
@@ -711,7 +728,8 @@ const clearCustomHighlights = (root) => {
   const scopeRoot = root || (typeof document !== 'undefined' ? document : null)
   if (!scopeRoot) return { cleared: 0, reason: 'no-document' }
   if (typeof CSS === 'undefined' || !CSS.highlights) return { cleared: 0, reason: 'api-unsupported' }
-  const queryRoot = scopeRoot.querySelectorAll ? scopeRoot : (scopeRoot.ownerDocument || document)
+  const queryRoot = getRuntimeQueryRoot(scopeRoot)
+  if (!queryRoot) return { cleared: 0, reason: 'no-document' }
   clearRuntimeApplyState(queryRoot)
   return { cleared: clearAppliedHighlightNames(queryRoot) }
 }

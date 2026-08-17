@@ -1,23 +1,25 @@
 const styleValueSafeReg = /^[#(),.%\w\s-]+$/
+const inlinePayloadAttrName = 'data-pre-highlight'
+const jsonPayloadScriptSelector = `script[type="application/json"][id], script[type="application/json"][${inlinePayloadAttrName}]`
 
-const getPayloadMapFromScript = (root, scriptId = 'pre-highlight-data', inlineAttrName = 'data-pre-highlight') => {
-  if (!root || typeof root.querySelector !== 'function') return {}
+const getPayloadMapFromScript = (root, scriptId = 'pre-highlight-data') => {
+  if (!root || typeof root.querySelectorAll !== 'function') return {}
   const map = {}
-  const safeScriptId = scriptId || 'pre-highlight-data'
-  const script = root.querySelector(`#${safeScriptId}`)
-  if (script && script.textContent) {
+  const aggregateId = String(scriptId || 'pre-highlight-data')
+  const scripts = root.querySelectorAll(jsonPayloadScriptSelector)
+  for (const script of scripts) {
+    if (!script || typeof script.getAttribute !== 'function' || !script.textContent) continue
+    const isAggregate = script.getAttribute('id') === aggregateId
+    const inlineId = script.getAttribute(inlinePayloadAttrName)
+    if (!isAggregate && !inlineId) continue
+    let parsed
     try {
-      const parsed = JSON.parse(script.textContent)
-      if (parsed && typeof parsed === 'object') Object.assign(map, parsed)
-    } catch (e) {}
-  }
-  const inlineScripts = root.querySelectorAll(`script[type="application/json"][${inlineAttrName}]`)
-  for (const item of inlineScripts) {
-    const id = item && typeof item.getAttribute === 'function' ? item.getAttribute(inlineAttrName) : null
-    if (!id || !item.textContent) continue
-    try {
-      map[id] = JSON.parse(item.textContent)
-    } catch (e) {}
+      parsed = JSON.parse(script.textContent)
+    } catch (e) {
+      continue
+    }
+    if (isAggregate && parsed && typeof parsed === 'object') Object.assign(map, parsed)
+    if (inlineId) map[inlineId] = parsed
   }
   return map
 }

@@ -548,7 +548,11 @@ const createMockRuntimeRoot = () => {
   const byId = new Map()
   const headNodes = []
   const documentElementNodes = []
-  const aggregateScript = { textContent: '{}', getAttribute: () => null }
+  let aggregateScriptId = 'pre-highlight-data'
+  const aggregateScript = {
+    textContent: '{}',
+    getAttribute: (name) => (name === 'id' ? aggregateScriptId : null),
+  }
   const inlineScripts = []
   const blocks = []
   let walkerCallCount = 0
@@ -585,11 +589,8 @@ const createMockRuntimeRoot = () => {
   }
   const root = {
     ownerDocument: doc,
-    querySelector: (selector) => {
-      if (selector === '#pre-highlight-data') return aggregateScript
-      return null
-    },
     querySelectorAll: (selector) => {
+      if (selector === 'script[type="application/json"][id], script[type="application/json"][data-pre-highlight]') return [aggregateScript, ...inlineScripts]
       if (selector.includes('script[type="application/json"][data-pre-highlight]')) return inlineScripts
       if (selector.includes('pre[data-pre-highlight] > code')) return blocks.map((pre) => pre.codeEl)
       if (selector === 'pre[data-pre-highlight]') return blocks
@@ -598,7 +599,8 @@ const createMockRuntimeRoot = () => {
     },
   }
 
-  const setPayloadMap = (payloadMap) => {
+  const setPayloadMap = (payloadMap, scriptId = 'pre-highlight-data') => {
+    aggregateScriptId = String(scriptId)
     aggregateScript.textContent = JSON.stringify(payloadMap || {})
   }
   const setInlinePayload = (payloadById) => {
@@ -728,9 +730,64 @@ const runRuntimeApiReapplyTest = () => {
 
       const cleared = clearCustomHighlights(runtime.root)
       assert.strictEqual(cleared.cleared, 1)
+
       assert.ok(!store.has(secondApplied))
     })
     console.log('Test: custom-highlight-runtime-reapply >>>')
+    return true
+  } catch (e) {
+    console.log('incorrect:')
+    console.log(e)
+    return false
+  }
+}
+
+const runRuntimePayloadScriptIdTest = () => {
+  console.log('===========================================================')
+  console.log('custom-highlight-runtime-payload-script-id')
+  try {
+    withMockHighlightApi(() => {
+      const runtime = createMockRuntimeRoot()
+      runtime.setBlocks([{ id: 'hl-11', text: 'throw 2' }])
+      runtime.setPayloadMap({
+        'hl-11': {
+          v: 1,
+          engine: 'custom',
+          lang: 'js',
+          offsetEncoding: 'utf16',
+          newline: 'lf',
+          textLength: 7,
+          scopes: ['hl-keyword'],
+          ranges: [[0, 0, 5]],
+        },
+      }, 'payload:id with spaces')
+      const result = applyCustomHighlights(runtime.root, { dataScriptId: 'payload:id with spaces' })
+      assert.deepStrictEqual(result, { appliedBlocks: 1, appliedRanges: 1 })
+    })
+    console.log('Test: custom-highlight-runtime-payload-script-id >>>')
+    return true
+  } catch (e) {
+    console.log('incorrect:')
+    console.log(e)
+    return false
+  }
+}
+
+const runRuntimeInvalidRootTest = () => {
+  console.log('===========================================================')
+  console.log('custom-highlight-runtime-invalid-root')
+  try {
+    withMockHighlightApi(() => {
+      assert.deepStrictEqual(
+        applyCustomHighlights({}),
+        { appliedBlocks: 0, appliedRanges: 0, reason: 'no-document' },
+      )
+      assert.deepStrictEqual(
+        clearCustomHighlights({}),
+        { cleared: 0, reason: 'no-document' },
+      )
+    })
+    console.log('Test: custom-highlight-runtime-invalid-root >>>')
     return true
   } catch (e) {
     console.log('incorrect:')
@@ -756,12 +813,12 @@ const runRuntimeInlineScriptTest = () => {
           newline: 'lf',
           textLength: 8,
           scopes: ['hl-keyword'],
-          ranges: [[0, 0, 6]],
+          ranges: [[0, 7, 8], [0, 0, 6]],
           scopeStyles: [],
         },
       })
       const result = applyCustomHighlights(runtime.root)
-      assert.deepStrictEqual(result, { appliedBlocks: 1, appliedRanges: 1 })
+      assert.deepStrictEqual(result, { appliedBlocks: 1, appliedRanges: 2 })
       const applied = runtime.blocks[0].getAttribute('data-pre-highlight-applied')
       assert.ok(applied)
       const cleared = clearCustomHighlights(runtime.root)
@@ -1411,6 +1468,108 @@ const runApiHljsProviderTest = () => {
     assert.ok(Array.isArray(payload.ranges) && payload.ranges.length > 0)
     assert.ok(payload.scopes.every(name => name.startsWith('hl-hljs-')))
     console.log('Test: api-hljs-provider >>>')
+    return true
+  } catch (e) {
+    console.log('incorrect:')
+    console.log(e)
+    return false
+  }
+}
+
+const runApiHljsHtmlStringProviderTest = () => {
+  console.log('===========================================================')
+  console.log('api-hljs-html-string-provider')
+  try {
+    const mdInstance = mdit({ html: true, langPrefix: 'language-' }).use(mditRendererFence, {
+      highlightRenderer: 'api',
+      customHighlight: {
+        provider: 'hljs',
+        hljsHighlight: () => '<pre><code><span class="other hljs-keyword">if<spanish></spanish> ok</span> &amp; <span class="hljs-string other">&quot;x&quot;</span><br></code></pre>',
+      },
+    })
+    const env = {}
+    mdInstance.render('```js\nif ok & "x"\n```\n', env)
+    const payload = env.rendererFenceCustomHighlights['hl-1']
+    assert.strictEqual(payload.textLength, 12)
+    const keywordIndex = payload.scopes.indexOf('hl-hljs-keyword')
+    const stringIndex = payload.scopes.indexOf('hl-hljs-string')
+    assert.ok(keywordIndex >= 0)
+    assert.ok(stringIndex >= 0)
+    assert.ok(payload.ranges.some((range) => range[0] === keywordIndex && range[1] === 0 && range[2] === 5))
+    assert.ok(payload.ranges.some((range) => range[0] === stringIndex && range[1] === 8 && range[2] === 11))
+    console.log('Test: api-hljs-html-string-provider >>>')
+    return true
+  } catch (e) {
+    console.log('incorrect:')
+    console.log(e)
+    return false
+  }
+}
+
+const runLineEndSpanHighlightedMarkupTest = () => {
+  console.log('===========================================================')
+  console.log('line-end-span-highlighted-markup')
+  try {
+    const mdInstance = mdit({
+      html: true,
+      highlight: () => '<span class="tok">abcdef</span>\n',
+    }).use(mditRendererFence, {
+      lineEndSpanThreshold: 6,
+    })
+    const html = mdInstance.render('```txt\nabcdef\n```\n')
+    assert.ok(html.includes('<span class="tok">abcdef<span class="pre-lineend-spacer"></span></span>'))
+    console.log('Test: line-end-span-highlighted-markup >>>')
+    return true
+  } catch (e) {
+    console.log('incorrect:')
+    console.log(e)
+    return false
+  }
+}
+
+const runMarkupFalsyHighlightFallbackTest = () => {
+  console.log('===========================================================')
+  console.log('markup-falsy-highlight-fallback')
+  try {
+    const options = {
+      html: true,
+      highlight: () => '',
+    }
+    const markdown = '```js\nif (a < b) return true\n```\n'
+    const expected = mdit(options).render(markdown)
+    const actual = mdit(options).use(mditRendererFence).render(markdown)
+    assert.strictEqual(actual, expected)
+    console.log('Test: markup-falsy-highlight-fallback >>>')
+    return true
+  } catch (e) {
+    console.log('incorrect:')
+    console.log(e)
+    return false
+  }
+}
+
+const runMarkupHighlightLangAttrsTest = () => {
+  console.log('===========================================================')
+  console.log('markup-highlight-lang-attrs')
+  try {
+    const markdown = '```js {title="example" start="2"}\nconst value = 1\n```\n'
+    const defaultCalls = []
+    const pluginCalls = []
+    mdit({
+      highlight: (...args) => {
+        defaultCalls.push(args)
+        return ''
+      },
+    }).render(markdown)
+    mdit({
+      highlight: (...args) => {
+        pluginCalls.push(args)
+        return ''
+      },
+    }).use(mditRendererFence).render(markdown)
+    assert.strictEqual(defaultCalls.length, 1)
+    assert.deepStrictEqual(pluginCalls, defaultCalls)
+    console.log('Test: markup-highlight-lang-attrs >>>')
     return true
   } catch (e) {
     console.log('incorrect:')
@@ -2359,6 +2518,45 @@ const runLineNotesMapMergeTest = () => {
   }
 }
 
+const runLineNotesDenseCompactionTest = () => {
+  console.log('===========================================================')
+  console.log('line-notes-dense-compaction')
+  try {
+    const mdInstance = mdit({ html: true }).use(mditRendererFence, { setHighlight: false })
+    let originalTokens = null
+    let originalSplice = null
+    let sameTokenArray = false
+    let spliceCalls = 0
+    mdInstance.core.ruler.before('renderer_fence_line_notes', 'line_notes_compaction_before', (state) => {
+      originalTokens = state.tokens
+      originalSplice = state.tokens.splice
+      state.tokens.splice = function (...args) {
+        spliceCalls++
+        return originalSplice.apply(this, args)
+      }
+    })
+    mdInstance.core.ruler.after('renderer_fence_line_notes', 'line_notes_compaction_after', (state) => {
+      sameTokenArray = state.tokens === originalTokens
+      state.tokens.splice = originalSplice
+    })
+    let markdown = ''
+    for (let i = 0; i < 20; i++) {
+      markdown += `\`\`\`js\nconst value${i} = ${i}\n\`\`\`\n\`\`\`line-notes\n1: note ${i}\n\`\`\`\n`
+    }
+    const html = mdInstance.render(markdown)
+    assert.strictEqual(sameTokenArray, true)
+    assert.strictEqual(spliceCalls, 0)
+    assert.strictEqual((html.match(/role="note"/g) || []).length, 20)
+    assert.ok(!html.includes('<code class="language-line-notes">'))
+    console.log('Test: line-notes-dense-compaction >>>')
+    return true
+  } catch (e) {
+    console.log('incorrect:')
+    console.log(e)
+    return false
+  }
+}
+
 const runAdvancedLineNumberHighlightPreDisabledTest = () => {
   console.log('===========================================================')
   console.log('advanced-line-number-highlight-pre-disabled')
@@ -2718,6 +2916,10 @@ const runRuntimeFallbackReasonContractTest = () => {
     assert.strictEqual(shouldRuntimeFallback('apply-error'), true)
     assert.strictEqual(shouldRuntimeFallback('provider-error'), false)
     assert.strictEqual(shouldRuntimeFallback('range-invalid', { fallbackOn: ['api-unsupported'] }), false)
+    assert.strictEqual(shouldRuntimeFallback('range-invalid', {
+      fallbackOn: ['api-unsupported'],
+      _fallbackOnSet: new Set(['range-invalid']),
+    }), false)
     console.log('Test: custom-highlight-runtime-fallback-reason-contract >>>')
     return true
   } catch (e) {
@@ -2822,6 +3024,10 @@ pass = runApiFixture({
   },
 }) && pass
 pass = runApiHljsProviderTest() && pass
+pass = runApiHljsHtmlStringProviderTest() && pass
+pass = runLineEndSpanHighlightedMarkupTest() && pass
+pass = runMarkupFalsyHighlightFallbackTest() && pass
+pass = runMarkupHighlightLangAttrsTest() && pass
 pass = runApiRendererAliasTest() && pass
 pass = runApiLineFeatureDisableDecisionTest() && pass
 pass = runApiShikiProviderNoStylesTest() && pass
@@ -2857,6 +3063,7 @@ pass = runLineNotesWidthAttrTest() && pass
 pass = runLineNotesMultilineAttrOnlyContinuationTest() && pass
 pass = runApiLineNotesTest() && pass
 pass = runLineNotesMapMergeTest() && pass
+pass = runLineNotesDenseCompactionTest() && pass
 pass = runAdvancedLineNumberMismatchFallbackTest() && pass
 pass = runAdvancedLineNumberHighlightPreDisabledTest() && pass
 pass = runApiAdvancedLineNumberTest() && pass
@@ -2865,6 +3072,8 @@ pass = runAdvancedLineNumberSetOverlapInvalidTest() && pass
 pass = runRemovedLineNumberResetAttrTest() && pass
 pass = runRuntimeApiReapplyTest() && pass
 pass = runRuntimeInlineScriptTest() && pass
+pass = runRuntimePayloadScriptIdTest() && pass
+pass = runRuntimeInvalidRootTest() && pass
 pass = runRuntimeIncrementalSkipTest() && pass
 pass = runRuntimeFallbackReasonContractTest() && pass
 pass = runRuntimeIncrementalInPlaceMutationTest() && pass

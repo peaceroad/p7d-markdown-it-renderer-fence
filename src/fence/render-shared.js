@@ -602,8 +602,10 @@ const orderTokenAttrs = (token, opt) => {
 
 const prepareFenceRenderContext = (tokens, idx, opt) => {
   const token = tokens[idx]
-  const match = token.info.trim().match(infoReg)
+  const info = token.info.trim()
+  const match = info.match(infoReg)
   let lang = match ? match[1] : ''
+  const langAttrs = match && info.length > lang.length ? info.slice(lang.length).trim() : ''
   const timingEnabled = !!(opt.onFenceDecisionTiming && typeof opt.onFenceDecision === 'function')
   const fenceStartedAt = timingEnabled ? getNowMs() : 0
   const timings = timingEnabled ? {} : null
@@ -816,6 +818,7 @@ const prepareFenceRenderContext = (tokens, idx, opt) => {
   return {
     token,
     lang,
+    langAttrs,
     isSamp,
     startNumber,
     emphasizeLines,

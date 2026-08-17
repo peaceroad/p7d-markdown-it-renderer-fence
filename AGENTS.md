@@ -36,6 +36,8 @@ Plugin flow:
      - On provider errors, fallback by `customHighlight.fallback` (`plain` / `markup`).
    - `highlightRenderer: 'markup'` (default):
      - If `setHighlight` and `md.options.highlight` are enabled, call highlight.
+     - Pass `(content, lang, langAttrs)` using markdown-it's fence highlighter callback shape.
+     - A falsy highlight result falls back to escaped source, matching markdown-it's fence renderer contract.
      - Otherwise escape HTML.
 4. Markup mode `<pre><code>` wrapper handling:
    - If highlight output contains `<pre><code>`, parse and merge code attrs into token attrs and pre attrs into `preAttrs`.
@@ -50,6 +52,7 @@ Plugin flow:
 6. Render final `<pre><code|samp>` with ordered attrs.
 
 ## Options and compatibility notes
+- markdown-it 15 compatibility does not require a runtime shim: production code uses only public APIs on the active `md` instance (`md.utils`, rulers, and renderer rules), with no `markdown-it/lib/*` imports or plugin-side `Token` construction.
 - Package exports now provide explicit entrypoints:
   - `@peaceroad/markdown-it-renderer-fence` (compat dispatcher)
   - `@peaceroad/markdown-it-renderer-fence/markup-highlight` (markup-only load path)
@@ -172,6 +175,7 @@ Plugin flow:
 - `line-number-skip` / `line-number-set` values are forwarded during attr normalization and parsed lazily only when line-number rendering needs them.
 - `line-notes` are folded in a core rule after block parse; output HTML is merged into the previous fence wrapper rather than emitted as a second standalone block, and the previous fence token `map` is extended to cover the absorbed sidecar fence lines.
   - The core rule has a cheap source sentinel (`notes`) before scanning token pairs, and uses a small info-name scanner instead of regex/set lookup for the sidecar fence hot path.
+  - Valid sidecars are removed with one in-place read/write compaction pass, preserving `state.tokens` identity without repeated `splice()` tail shifts; copying starts only after the first fold, so sentinel false positives stay write-free.
 - `line-notes` render structurally in markup mode and in API mode when `customHighlight.lineFeatureStrategy !== 'disable'`; API payload-backed `em-lines` / `comment-mark` follow the same strategy gate.
 - `em-lines` parser accepts open-ended ranges (`3-`, `-2`), normalizes reversed ranges (`5-3` -> `3-5`), sorts ranges, and coalesces overlapping/adjacent ranges before markup wrapping or API payload generation.
 - `comment-mark` scanning is skipped when `useHighlightPre` passthrough is active.
@@ -206,6 +210,8 @@ Plugin flow:
 - runtime mock-DOM tests in `test/test.js`:
   - `custom-highlight-runtime-reapply` (SPA-style re-render + external re-apply trigger)
   - `custom-highlight-runtime-inline-script` (inline payload script parsing path)
+  - `custom-highlight-runtime-payload-script-id` (non-CSS-safe aggregate script IDs are matched without dynamic selector interpolation)
+  - `custom-highlight-runtime-invalid-root` (apply/clear fail closed for roots without a queryable document)
   - `custom-highlight-runtime-incremental-skip` (incremental no-op path for unchanged DOM/payload)
   - `custom-highlight-runtime-incremental-in-place-mutation` (same-reference payload/text mutation invalidates the correct cache path)
   - `custom-highlight-runtime-fallback-reason-contract` (runtime/server fallback reason boundary)
@@ -216,6 +222,7 @@ Plugin flow:
   - `custom-highlight-runtime-lazy-observer` (`observeCustomHighlights` lazy apply path)
 - adapter/helper tests in `test/test.js`:
   - `api-hljs-provider` (highlight.js -> payload conversion path)
+  - `api-hljs-html-string-provider` (highlight.js HTML-string bridge, exact tag matching, wrapper parsing, class selection, and entity offsets)
   - `api-shiki-provider-missing-highlighter` (`provider: shiki` misconfiguration falls back to plain without payload by default)
   - `api-shiki-provider-scope-mode-semantic` (canonical scope mode option)
   - `api-shiki-provider-scope-mode-role` (canonical `role` mode behavior)

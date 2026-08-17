@@ -176,10 +176,6 @@ const normalizeCustomHighlightOpt = (opt = {}) => {
   return next
 }
 
-const isNormalizedCustomHighlightOpt = (opt) => {
-  return !!(opt && typeof opt === 'object' && opt._fallbackOnSet instanceof Set)
-}
-
 const shouldApplyApiFallbackForReason = (chOpt, reason) => {
   if (!reason) return true
   if (!chOpt || !chOpt._fallbackOnSet) return true
@@ -187,11 +183,12 @@ const shouldApplyApiFallbackForReason = (chOpt, reason) => {
 }
 
 const uniqueHighlightName = (base, usedMap) => {
-  if (!usedMap.has(base)) {
+  const count = usedMap.get(base)
+  if (count === undefined) {
     usedMap.set(base, 1)
     return base
   }
-  let seq = usedMap.get(base) + 1
+  const seq = count + 1
   usedMap.set(base, seq)
   return `${base}-${seq}`
 }
@@ -349,8 +346,9 @@ const hljsScopeToName = (scope, lang) => {
 
 const getHljsScopeFromClassText = (classText, lang) => {
   if (!classText) return null
-  const classes = String(classText).trim().split(/\s+/).filter(Boolean)
-  if (!classes.length) return null
+  const value = String(classText).trim()
+  if (!value) return null
+  const classes = value.split(/\s+/)
   for (let i = 0; i < classes.length; i++) {
     const name = classes[i]
     if (name.startsWith('hljs-') && name !== 'hljs') return name
@@ -393,7 +391,7 @@ const createRangesFromHighlightHtml = (lang, html) => {
     }
     const body = source.slice(lt + 1, gt).trim()
     if (body.startsWith('/')) {
-      if (body.slice(1).trim().toLowerCase().startsWith('span') && stack.length) stack.pop()
+      if (body.slice(1).trim().toLowerCase() === 'span' && stack.length) stack.pop()
     } else {
       const space = body.indexOf(' ')
       const name = (space === -1 ? body : body.slice(0, space)).replace(/\/$/, '').toLowerCase()
@@ -693,7 +691,7 @@ const getApiProviderEntries = (token, lang, chOpt, md, env, override) => {
     return createRangesFromHljsResult(resolvedLang, result)
   }
 
-  if (chOpt._hasShikiHighlighter === false || !chOpt.highlighter || typeof chOpt.highlighter.codeToTokens !== 'function') {
+  if (!chOpt.highlighter || typeof chOpt.highlighter.codeToTokens !== 'function') {
     throw new Error('customHighlight.highlighter.codeToTokens must be a function when provider=shiki')
   }
 
@@ -801,7 +799,6 @@ export {
   createApiPayloadForFence,
   customHighlightPayloadSchemaVersion,
   customHighlightPayloadSupportedVersions,
-  isNormalizedCustomHighlightOpt,
   normalizeCustomHighlightOpt,
   renderCustomHighlightPayloadScript,
   renderCustomHighlightScopeStyleTag,

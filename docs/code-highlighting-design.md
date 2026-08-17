@@ -53,9 +53,10 @@ Markup mode is the default and should remain the recommended path for most users
 In markup mode:
 
 1. the plugin normalizes fence attrs and language classes
-2. `md.options.highlight` may return escaped HTML, `<code>...</code>`, or `<pre><code>...</code>`
-3. the plugin merges safe wrapper attrs when possible
-4. line features are applied only when the output can be line-split safely
+2. the plugin calls `md.options.highlight(content, lang, langAttrs)`, matching markdown-it's fence callback shape
+3. the highlighter may return escaped/tokenized code contents or a highlighter-owned `<pre><code>...</code>` wrapper
+4. the plugin merges safe wrapper attrs when possible
+5. line features are applied only when the output can be line-split safely
 
 Design rules:
 
@@ -116,6 +117,7 @@ It should be judged by practical visual role parity, not by one-to-one upstream 
 
 The highlight.js provider converts highlight.js output into API payload ranges.
 It is a compatibility bridge for users who want API mode while using highlight.js.
+HTML-string results are scanned conservatively with exact tag-name matching and decoded-text offsets; the bridge is not a general-purpose HTML parser.
 
 If normal highlight.js HTML is enough, prefer markup mode.
 That keeps highlight.js in its usual ownership model: markup classes plus CSS.

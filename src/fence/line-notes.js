@@ -178,18 +178,29 @@ const installLineNotesCoreRule = (md) => {
     const tokens = state && state.tokens
     if (!Array.isArray(tokens) || tokens.length < 2) return
 
-    for (let i = 0; i < tokens.length - 1; i++) {
-      const token = tokens[i]
-      const next = tokens[i + 1]
-      if (!token || token.type !== 'fence' || !next || next.type !== 'fence') continue
-      if (!isLineNoteFenceInfo(next.info)) continue
-      if (isLineNoteFenceInfo(token.info)) continue
-      const notes = parseLineNotesContent(next.content)
-      if (!notes || !notes.length) continue
-      setTokenLineNotes(token, notes)
-      extendTokenMapWithImmediateFollower(token, next)
-      tokens.splice(i + 1, 1)
+    let writeIndex = 0
+    let changed = false
+    for (let readIndex = 0; readIndex < tokens.length; readIndex++) {
+      const token = tokens[readIndex]
+      const next = tokens[readIndex + 1]
+      let foldNext = false
+      if (token && token.type === 'fence' && next && next.type === 'fence' &&
+        isLineNoteFenceInfo(next.info) && !isLineNoteFenceInfo(token.info)) {
+        const notes = parseLineNotesContent(next.content)
+        if (notes && notes.length) {
+          setTokenLineNotes(token, notes)
+          extendTokenMapWithImmediateFollower(token, next)
+          foldNext = true
+        }
+      }
+      if (changed) tokens[writeIndex] = token
+      writeIndex++
+      if (foldNext) {
+        changed = true
+        readIndex++
+      }
     }
+    if (changed) tokens.length = writeIndex
   })
 }
 

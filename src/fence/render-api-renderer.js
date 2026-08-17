@@ -50,14 +50,29 @@ const buildApiPreAttrs = (preWrapValue, wrapEnabled, opt) => {
   return preAttrs
 }
 
-const renderFenceApiOrPlain = (token, lang, isSamp, md, opt, slf, env, startNumber, emphasizeLines, lineNumberSkipValue, lineNumberSetValue, wrapEnabled, preWrapValue, commentMarkValue, lineNotes, lineNoteIdPrefix, includePayload, timings) => {
+const renderFenceApiOrPlain = (context, md, opt, slf, env, includePayload) => {
+  const {
+    token,
+    lang,
+    isSamp,
+    startNumber,
+    emphasizeLines,
+    lineNumberSkipValue,
+    lineNumberSetValue,
+    wrapEnabled,
+    preWrapValue,
+    commentMarkValue,
+    lineNotes,
+    lineNoteIdPrefix,
+    timings,
+  } = context
   const tag = isSamp ? 'samp' : 'code'
   let content = md.utils.escapeHtml(token.content)
-  const lineStrategy = opt.customHighlight.lineFeatureStrategy
-  const needLineNumber = lineStrategy === 'hybrid' && opt.setLineNumber && startNumber >= 0
-  const needEndSpan = lineStrategy === 'hybrid' && opt.lineEndSpanThreshold > 0
+  const lineFeaturesEnabled = opt.customHighlight.lineFeatureStrategy !== 'disable'
+  const needLineNumber = lineFeaturesEnabled && opt.setLineNumber && startNumber >= 0
+  const needEndSpan = lineFeaturesEnabled && opt.lineEndSpanThreshold > 0
   const needAdvancedLineNumberPlan = needLineNumber && (lineNumberSkipValue !== undefined || lineNumberSetValue !== undefined)
-  const needLineNotes = lineStrategy !== 'disable' && !!(lineNotes && lineNotes.length)
+  const needLineNotes = lineFeaturesEnabled && !!(lineNotes && lineNotes.length)
   const logicalLineCount = (needAdvancedLineNumberPlan || needLineNotes)
     ? getLogicalLineCount(token.content)
     : -1
@@ -98,29 +113,21 @@ const renderFenceApiOrPlain = (token, lang, isSamp, md, opt, slf, env, startNumb
     }
   }
 
-  if (preAttrs.length) orderTokenAttrs({ attrs: preAttrs }, opt)
-  const preAttrsText = preAttrs.length ? slf.renderAttrs({ attrs: preAttrs }) : ''
+  let preAttrsText = ''
+  if (preAttrs.length) {
+    const preToken = { attrs: preAttrs }
+    orderTokenAttrs(preToken, opt)
+    preAttrsText = slf.renderAttrs(preToken)
+  }
   const preHtml = `<pre${preAttrsText}><${tag}${slf.renderAttrs(token)}>${content}</${tag}></pre>`
   const html = wrapFencePreWithLineNotes(preHtml, lineNotePlan)
   return inlinePayloadScript ? html + inlinePayloadScript : html
 }
 
 const getFenceHtml = (context, md, opt, slf, env) => {
-  const token = context.token
-  const lang = context.lang
   const timingEnabled = context.timingEnabled
   const timings = context.timings
   const fenceStartedAt = context.fenceStartedAt
-  const startNumber = context.startNumber
-  const emphasizeLines = context.emphasizeLines
-  const lineNumberSkipValue = context.lineNumberSkipValue
-  const lineNumberSetValue = context.lineNumberSetValue
-  const wrapEnabled = context.wrapEnabled
-  const preWrapValue = context.preWrapValue
-  const commentMarkValue = context.commentMarkValue
-  const lineNotes = context.lineNotes
-  const lineNoteIdPrefix = context.lineNoteIdPrefix
-  const isSamp = context.isSamp
 
   const apiDecisionBase = {
     renderer: 'api',
@@ -132,7 +139,7 @@ const getFenceHtml = (context, md, opt, slf, env) => {
       : [],
   }
   try {
-    const html = renderFenceApiOrPlain(token, lang, isSamp, md, opt, slf, env, startNumber, emphasizeLines, lineNumberSkipValue, lineNumberSetValue, wrapEnabled, preWrapValue, commentMarkValue, lineNotes, lineNoteIdPrefix, true, timings)
+    const html = renderFenceApiOrPlain(context, md, opt, slf, env, true)
     if (timingEnabled) apiDecisionBase.timings = finalizeFenceTimings(timings, fenceStartedAt)
     emitFenceDecision(opt, apiDecisionBase)
     return html
@@ -147,7 +154,7 @@ const getFenceHtml = (context, md, opt, slf, env) => {
         reason: 'provider-error',
         lineFeatureStrategy: opt.customHighlight.lineFeatureStrategy,
       }
-      const html = renderFenceApiOrPlain(token, lang, isSamp, md, opt, slf, env, startNumber, emphasizeLines, lineNumberSkipValue, lineNumberSetValue, wrapEnabled, preWrapValue, commentMarkValue, lineNotes, lineNoteIdPrefix, false, timings)
+      const html = renderFenceApiOrPlain(context, md, opt, slf, env, false)
       if (timingEnabled) fallbackDecision.timings = finalizeFenceTimings(timings, fenceStartedAt)
       emitFenceDecision(opt, fallbackDecision)
       return html

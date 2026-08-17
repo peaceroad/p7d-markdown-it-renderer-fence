@@ -171,7 +171,8 @@ const createScopePatternMatcher = (lowerScopeCandidates) => {
   return (patterns) => {
     if (!Array.isArray(patterns) || patterns.length === 0) return false
     const key = patterns.length === 1 ? patterns[0] : patterns.join('\u0001')
-    if (cache.has(key)) return cache.get(key)
+    const cached = cache.get(key)
+    if (cached !== undefined) return cached
     const hit = hasAnyScopePattern(lowerScopeCandidates, patterns)
     cache.set(key, hit)
     return hit
