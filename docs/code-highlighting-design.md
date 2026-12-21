@@ -60,7 +60,7 @@ In markup mode:
 
 Design rules:
 
-- Keep `md.options.highlight` as the highlighter boundary.
+- For a named language, pass the remaining fence info to `md.options.highlight` as the third argument. Preserve internal whitespace and decode escapes and entities with the active markdown-it instance. Attributes already consumed by `markdown-it-attrs` are available on the token.
 - Do not require a package-specific highlighter helper for normal markup mode.
 - Treat `<samp>` as an output semantics decision, not as a syntax language. Use `sampLang` for site-wide terminal defaults and `{samp}` / `{code}` for per-fence overrides.
 - If `useHighlightPre` passes through highlighter-owned `<pre><code>`, structural line features must be skipped.
@@ -84,7 +84,7 @@ In API mode:
 
 API mode is useful when:
 
-- a page wants text content to remain clean and span-free
+- a page wants escaped code without per-token spans
 - line notes and other overlays should remain outside copied code text
 - a SPA can explicitly re-apply highlights after DOM updates
 - light/dark styling should be controlled by CSS variables and runtime variant selection
@@ -115,12 +115,13 @@ It should be judged by practical visual role parity, not by one-to-one upstream 
 
 ### highlight.js Provider
 
-The highlight.js provider converts highlight.js output into API payload ranges.
-It is a compatibility bridge for users who want API mode while using highlight.js.
-HTML-string results are scanned conservatively with exact tag-name matching and decoded-text offsets; the bridge is not a general-purpose HTML parser.
+The highlight.js provider converts the full result or its HTML into UTF-16 ranges. `src/custom-highlight/hljs.js` reads the emitter when available. If its structure or text is invalid, the adapter discards partial ranges and tries the HTML in `value`. A tree without scopes can also recover highlighting from HTML spans.
 
-If normal highlight.js HTML is enough, prefer markup mode.
-That keeps highlight.js in its usual ownership model: markup classes plus CSS.
+The HTML reader handles stock highlight.js spans, nested classes, escaped text, line breaks and optional `<pre><code>` wrappers. It reconstructs standard compound scopes from the ordered underscores in classes such as `hljs-title class_ inherited__`. Custom class prefixes and arbitrary HTML rewrites can lose information.
+
+Both paths check text against the exact display source, including unstyled spans. A missing final newline is safe. Other mismatches use the configured `provider-error` policy. Direct range providers remain responsible for matching their own offsets to the source.
+
+For normal HTML output use markup mode. For browser ranges see [highlight.js styling](custom-highlight-styling-guide.md#8-highlightjs-provider-notes).
 
 ### Custom Provider
 
@@ -151,6 +152,8 @@ Rules for maintaining role mode:
 - Prefer role buckets over language-specific taxonomy.
 - Keep the bucket list small and themeable.
 - Use Shiki explanation scopes first, then token text and language-specific rules only when they clarify a role.
+- Inside template substitutions, prefer concrete function, parameter and separator scopes over an enclosing string. Retain quoted text inside the expression. Check scope boundaries within a token when Shiki combines text with trailing spaces.
+- Preserve word operators as keywords and recognized properties as properties even when the theme leaves them uncolored. The preset groups language-defined symbols such as shell special parameters with literals. Positional parameters keep their variable role.
 - Treat ancestor `meta.*` scopes as structural containers even when their names contain words such as `control` or `operator`; a concrete lexical leaf such as `variable.*` or `punctuation.*` should win.
 - Do not classify all `keyword.operator` scopes as `punctuation`; only demote safe punctuation-like operators.
 - Avoid adding framework, library, or application names as keywords.
@@ -165,10 +168,14 @@ Role parity should improve through:
 3. small rules with clear comments and tests
 4. package theme tuning when a mismatch is visual rather than semantic
 
-The target is high practical parity, not 100% identical Shiki output for every token.
+The provider matrix prioritizes non-whitespace foreground agreement. It reports all characters separately and checks the Shiki API against an additional markup render without whitespace merging. The audit checks this second reference against raw tokens.
 For the curated matrix samples, it is reasonable to keep each language around 98% or better non-whitespace parity when the correction is role-level and easy to explain.
 The holdout regression gate can stay more conservative than that target: it should catch broad regressions with an average non-whitespace floor plus a minimum-language floor, because some grammars expose coarse or theme-specific scopes.
 Forcing 100% everywhere would likely require cloning theme-specific and grammar-specific behavior, which would make the plugin heavier and more brittle.
+
+Markdown lists and markup containers can enclose other languages. A prose leaf such as an inline code span, HTML body text or JSX child remains text even if it contains a number or keyword. An embedded token uses its own grammar. A Markdown fence can identify the inner language through `meta.embedded.block.*` even when it omits a `source.*` scope.
+
+The built-in role classifier reuses a result within a single fence when the trimmed token and every ordered scope candidate match. The cache holds up to 512 distinct token strings and four contexts per string. A custom classifier or language resolver bypasses it. Repeated renders always consult the current highlighter.
 
 ## 7. Theme Policy
 
@@ -227,10 +234,20 @@ Line features must preserve safe mapping from source lines to rendered lines.
 
 Important behavior:
 
-- `line-notes` / `notes` are immediate sidecar fences.
-- Sidecar notes render outside `<code>` / `<samp>` to keep copied code cleaner.
+- `line-notes` / `notes` are immediate sidecar fences. Numeric entries address the original lines. Named entries belong to a single fence with `lineNoteComments` enabled.
+- For comment notes the core rule records the display source in token metadata. Plain code and highlight.js use a built-in comment scanner. A supplied Shiki grammar takes precedence. Both paths track state within the fence and stop at the last candidate and its possible target. The renderer only calls the highlighter on the resulting code. The original `token.content` and source map remain available to other rules. Rendering uses a separate token for the cleaned code, including the provider callback, emphasis ranges and line numbering.
+- A single `ol.pre-line-note-layer` follows `pre`. Each `li` contains the escaped text in a target with `role="note"` and a link back to the source. The `.pre-line-content` span points to that target through `aria-describedby`. It encloses the entire annotated range when the ranges are disjoint. The adjacent `.pre-line-note-ref` is a link with no text nodes. CSS draws the leader or the circled index.
+- Use `code.textContent` or `samp.textContent` for a copy button. This preserves the UTF-16 offsets and blank lines of the displayed code. Selection and `innerText` depend on how the browser lays out block rows. Each annotated block keeps the original newline inside its `.pre-line` span, after the empty reference if present. This preserves blank rows and avoids collapse to spaces during selection in Firefox.
+- The note index follows source order within each fence. Source coordinates in `data-pre-line-note-from` and `data-pre-line-note-to` stay independent of visible counters. IDs use the source map and token position within a document. When assembling independent renders, keep their fragment identifiers distinct.
+- With the supplied CSS, the default is a list below the block. With container queries, subgrid and typed `attr()` support, blocks at least `46rem` wide share row heights between wrapped code and notes. The final visual row of a single line shares a baseline with the start of its note. A `.pre-line-range` and its note share one grid row. Inside each range, a local grid fits the code and reserves space for a bracket and its leader. CSS draws both on the empty reference link. Overlapping numeric ranges keep the list layout with links on their starting lines.
+- `data-pre-row-count` on the wrapper counts layout rows. Each `li` uses `data-pre-row`, and multi-row emphasis uses `data-pre-row-span`. All three use `attr(... type(<integer>))`. An explicit `width` sets `data-pre-note-width` on the note body, read as `<length-percentage>`. `--line-note-width` remains the CSS default. The renderer emits no layout styles, horizontal coordinates or leader lengths.
+- Keep the ordered list exposed to accessibility tools with `role="list"` when markers are hidden. Following a wide leader reveals the note’s return link. Both directions work without scripting.
+- A soft wrap adds no indentation by default. `wrap-indent` overrides `wrapIndent` for a single fence. With explicit wrapping or an active note layout, a valid value adds `data-pre-wrap-indent` on `pre`. The preset uses `attr(data-pre-wrap-indent ch)` for the continuation indent. `setPreWrapStyle: false` suppresses only wrapping and indentation styles. `omitInlineStyles: true` also suppresses counter styles. Non-default starts or resets then use explicit `data-pre-line-label` values. The renderer preserves author and highlighter styles.
+- The grid layout replaces `position-anchor` and the old line-count estimate. Update custom selectors targeting the old `div` note items. Regenerate the HTML together with the CSS.
+- Markup and hybrid API output use one `.pre-lines-emphasis` wrapper per merged run unless a boundary cuts through a group of lines. Split the wrapper at that boundary and count whole groups as one grid row. API payloads retain the corresponding non-empty UTF-16 ranges for custom styles. A single blank line can have a visible rule even though it has no text to register.
 - Malformed sidecar fences fail closed and remain literal code blocks.
-- Line features are skipped when highlighter output line counts do not match source line counts.
+- When the highlighter changes the line count, skip line-number overrides, comment marks and notes. With extracted comments, restore the escaped source and any folded definitions so the explanation stays visible. A trailing fragment without a corresponding source line cannot start an emphasis wrapper.
+- A highlighter may return LF, CRLF or CR, including mixed line endings. Preserve these separators when adding line wrappers.
 - `useHighlightPre` passthrough disables structural line splitting by design.
 - `comment-mark` should avoid extra scans unless the feature is enabled and line splitting is safe.
 
@@ -290,9 +307,18 @@ For code highlighting changes, prefer this order:
 npm run test:theme:contrast
 npm run test:provider:role
 npm run test:provider:role:holdout
+npm run build:example:custom-highlight
 npm run test:provider:matrix
 npm test
 ```
+
+### Local Shiki comparison
+
+Run `npm run check:shiki` after updating Shiki. It renders the matrix samples and the independent holdouts with the installed highlighter. It reads `test/custom-highlight/shiki-role-baseline.json` and reports the Shiki versions, changes in non-whitespace color agreement, and changes in assigned roles even when their colors match. It lists changed source samples separately so editing a fixture does not look like a grammar regression.
+
+The comparison is local and read-only. A decrease in agreement for unchanged input returns a nonzero status for review. Inspect the roles before deciding whether the difference is desirable. To accept a reviewed result, run `npm run check:shiki -- --update` and inspect the JSON diff. The standard test command keeps its own checks and never updates the baseline.
+
+For larger inputs, `npm run test:performance:provider-modes -- --large --iterations 1` measures normal and whitespace-skipping role rendering. It reports raw and gzip payload sizes and verifies the HTML and retained scopes before timing.
 
 Use the mismatch report when improving role mode:
 
@@ -309,6 +335,8 @@ Before accepting a new rule, check:
 - Does it preserve payload invariants?
 - Does it keep the public bucket list stable?
 - Does it require new CSS variables, and are light/dark contrast checks updated?
+
+For live DOM range tests, serve the repository over HTTP and open [the browser regression test](../test/custom-highlight/runtime-browser.test.html) in a browser with the Custom Highlight API. It checks that highlights follow replaced text nodes and are released when the last block disappears.
 
 ## 12. Future Direction
 

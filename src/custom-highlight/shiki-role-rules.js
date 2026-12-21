@@ -4,42 +4,17 @@ const shikiShellTestOperatorSet = new Set(['-n', '-z', '-gt', '-lt', '-ge', '-le
 
 const roleV4GlobalRules = [
   {
-    id: 'string-delimiter-punctuation',
-    priority: 2300,
-    scopeIncludesAny: ['punctuation.definition.string'],
-    tokenRegex: /^(?:\$?['"`]+|[<>])$/,
-    setBucket: 'punctuation',
-  },
-  {
-    id: 'string-interpolation-punctuation',
-    priority: 2295,
-    baseIn: ['string', 'string-unquoted'],
-    scopeIncludesAny: [
-      'punctuation.definition.interpolation',
-      'punctuation.section.embedded',
-      'punctuation.accessor',
-    ],
-    tokenKind: 'punctuation',
-    setBucket: 'punctuation',
-  },
-  {
-    id: 'variable-prefix-punctuation',
-    priority: 2292,
-    scopeIncludesAny: ['punctuation.definition.variable'],
-    tokenKind: 'punctuation',
-    setBucket: 'punctuation',
-  },
-  {
-    id: 'generic-definition-punctuation',
+    id: 'definition-or-section-punctuation',
     priority: 2291,
-    scopeIncludesAny: ['punctuation.definition.'],
+    scopeIncludesAny: ['punctuation.definition.', 'punctuation.section.'],
     tokenKind: 'punctuation',
     setBucket: 'punctuation',
   },
   {
-    id: 'generic-section-punctuation',
+    id: 'string-accessor-punctuation',
     priority: 2290,
-    scopeIncludesAny: ['punctuation.section.'],
+    baseIn: ['string', 'string-unquoted'],
+    scopeIncludesAny: ['punctuation.accessor'],
     tokenKind: 'punctuation',
     setBucket: 'punctuation',
   },
@@ -88,13 +63,6 @@ const roleV4GlobalRules = [
     lang: ['rust'],
     scopeIncludesAny: ['entity.name.type.lifetime.rust'],
     setBucket: 'type-name',
-  },
-  {
-    id: 'regex-alternative-operator-punctuation',
-    priority: 2040,
-    scopeIncludesAny: ['keyword.operator.or.regexp'],
-    tokenEquals: ['|'],
-    setBucket: 'punctuation',
   },
 ]
 
@@ -210,14 +178,6 @@ const roleV4LangRules = {
       baseIn: ['variable-member'],
       tokenKind: 'identifier',
       setBucket: 'variable',
-    },
-  ],
-  typescript: [
-    {
-      id: 'ts-support-property-blue',
-      priority: 1950,
-      scopeIncludesAny: ['support.variable.property.ts'],
-      setBucket: 'variable-const',
     },
   ],
   javascript: [
@@ -338,7 +298,7 @@ const roleV4LangRules = {
     {
       id: 'python-fstring-period-punctuation',
       priority: 1920,
-      scopeIncludesAny: ['meta.fstring.python', 'punctuation.separator.period.python'],
+      scopeIncludesAny: ['punctuation.separator.period.python'],
       tokenEquals: ['.'],
       setBucket: 'punctuation',
     },
@@ -417,20 +377,10 @@ const applyShikiRoleLegacyPostRules = (currentBucket, ctx) => {
       isShell &&
       hasAnyScopePattern(['entity.name.function.shell', 'entity.name.command.shell'])
     ) return 'title-function'
-    if (
-      isShell &&
-      (
-        hasAnyScopePattern(['variable.parameter.positional.shell', 'variable.language.special.shell']) ||
-        trimmed.startsWith('${') ||
-        trimmed === '}'
-      )
-    ) return hasAnyScopePattern(['variable.parameter.positional.shell', 'variable.language.special.shell'])
-      ? 'variable-plain'
-      : 'string'
-    if (
-      isShell &&
-      hasAnyScopePattern(['constant.other.option'])
-    ) return shikiShellTestOperatorSet.has(tokenLower) ? 'punctuation' : 'string'
+    if (isShell) {
+      if (trimmed.startsWith('${') || trimmed === '}') return 'string'
+      if (hasScopePattern('constant.other.option')) return shikiShellTestOperatorSet.has(tokenLower) ? 'punctuation' : 'string'
+    }
     if (bucket === 'string-unquoted') {
       if (hasAnyScopePattern(['entity.name.tag.yaml'])) return 'tag'
       return 'string'
@@ -502,22 +452,21 @@ const applyShikiRoleLegacyPostRules = (currentBucket, ctx) => {
   if (bucket === 'literal' && langKey === 'sql') return 'text'
   if (bucket === 'text') {
     if (tokenBucket) return tokenBucket
-    if (hasAnyScopePattern(['source.sql', 'source.python', 'source.ruby', 'text.html.basic'])) return 'text'
+    if (hasAnyScopePattern(['source.sql', 'source.python', 'source.ruby', 'text.html.basic', 'text.html.markdown'])) return 'text'
     if (isIdentifier) return 'variable-plain'
   }
   return bucket
 }
 
 const matchRoleV4Rule = (rule, currentBucket, ctx) => {
-  const hasAnyScopePattern = ctx.hasAnyScopePattern
-  if (rule.baseIn && !rule.baseIn.includes(currentBucket)) return false
-  if (rule.lang && !rule.lang.includes(ctx.langKey)) return false
-  if (rule.scopeIncludesAny && !hasAnyScopePattern(rule.scopeIncludesAny)) return false
-  if (rule.scopeExcludesAny && hasAnyScopePattern(rule.scopeExcludesAny)) return false
-  if (rule.tokenEquals && !rule.tokenEquals.includes(ctx.tokenLower)) return false
-  if (rule.tokenRegex && !rule.tokenRegex.test(ctx.tokenTrim)) return false
   if (rule.tokenKind === 'identifier' && !ctx.isIdentifier) return false
   if (rule.tokenKind === 'punctuation' && !ctx.isPunctuation) return false
+  if (rule.baseIn && !rule.baseIn.includes(currentBucket)) return false
+  if (rule.lang && !rule.lang.includes(ctx.langKey)) return false
+  if (rule.tokenEquals && !rule.tokenEquals.includes(ctx.tokenLower)) return false
+  if (rule.tokenRegex && !rule.tokenRegex.test(ctx.tokenTrim)) return false
+  if (rule.scopeIncludesAny && !ctx.hasAnyScopePattern(rule.scopeIncludesAny)) return false
+  if (rule.scopeExcludesAny && ctx.hasAnyScopePattern(rule.scopeExcludesAny)) return false
   return true
 }
 
@@ -531,10 +480,14 @@ const applyRuleSet = (currentBucket, rules, ctx) => {
 }
 
 const applyRoleV4Rules = (currentBucket, ctx) => {
-  let next = applyRuleSet(currentBucket, roleV4SortedGlobalRules, ctx)
-  const langRules = roleV4SortedLangRules.get(ctx.langKey)
-  next = applyRuleSet(next, langRules, ctx)
-  return next
+  // In TextMate the delimiter may be an ancestor of the value it delimits.
+  // A language-defined symbol uses the same role as other built-in literals.
+  const leaf = ctx.lowerScopeCandidates[0] || ''
+  if (leaf.startsWith('variable.language.special.') || leaf.startsWith('variable.language.wildcard.')) return 'literal'
+  if (leaf.startsWith('variable.parameter.positional.')) return 'variable-parameter'
+  if (leaf.startsWith('string.quoted.') && ctx.hasScopePattern('string.interpolated.')) return 'string'
+  const next = applyRuleSet(currentBucket, roleV4SortedGlobalRules, ctx)
+  return applyRuleSet(next, roleV4SortedLangRules.get(ctx.langKey), ctx)
 }
 
 export {

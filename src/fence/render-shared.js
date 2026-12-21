@@ -1,16 +1,23 @@
 import {
   appendStyleValue,
-  createAttrOrderIndexGetter,
+  createAttrComparator,
   escapeHtmlAttr,
   getInfoAttr,
   getLangFromClassAttr,
 } from '../utils/attr-utils.js'
 import {
   getTokenLineNotes,
+  installLineNotesCoreRule,
 } from './line-notes.js'
+import { resolveCommentNotes } from './comment-notes.js'
 
-const infoReg = /^([^{\s]*)(?:\s*\{(.*)\})?$/
-const tagReg = /<\/?([A-Za-z][A-Za-z0-9-]*)(?:\s+[^>]*?)?\/?\s*>/g
+const fenceTransportKey = '__rendererFenceTransport'
+const infoAttrsReg = /^([^{\s]*)\s*\{(.*)\}$/
+const infoSpaceReg = /\s/
+const infoAttrBoundaryReg = /[\s{]/
+const lineBreakReg = /\r\n?|\n/g
+const tagReg = /<!--[\s\S]*?-->|<\/?([A-Za-z][A-Za-z0-9-]*)(?:\s(?:[^>"']|"[^"]*"|'[^']*')*)?\/?>/g
+const styledSpanReg = /^<span(?:\s+(?:class|style)\s*=\s*(?:"[^"]*"|'[^']*'))+\s*>$/i
 const preLineTag = '<span class="pre-line">'
 const preLineNoNumberClass = 'pre-line-no-number'
 const preLineHasEndNoteClass = 'pre-line-has-end-note'
@@ -22,12 +29,23 @@ const lineNoteLayerClass = 'pre-line-note-layer'
 const lineNoteClass = 'pre-line-note'
 const closeTag = '</span>'
 const closeTagLen = closeTag.length
-const defaultPreLineTags = { open: preLineTag, close: closeTag }
 const preWrapStyle = 'white-space: pre-wrap; overflow-wrap: anywhere;'
 const voidTags = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr'])
 const nonNegativeIntReg = /^\d+$/
 const positiveIntReg = /^[1-9]\d*$/
-const attrOrderRankCacheMaxSize = 256
+const fenceAttrAliases = {
+  __proto__: null,
+  start: 'data-pre-start',
+  'pre-start': 'data-pre-start',
+  'line-number-start': 'data-pre-start',
+  'em-lines': 'data-pre-emphasis',
+  'emphasize-lines': 'data-pre-emphasis',
+  'comment-mark': 'data-pre-comment-mark',
+  'line-number-skip': 'data-pre-line-number-skip',
+  'pre-line-number-skip': 'data-pre-line-number-skip',
+  'line-number-set': 'data-pre-line-number-set',
+  'pre-line-number-set': 'data-pre-line-number-set',
+}
 
 const getLineNoteIdPrefix = (token, idx) => {
   const tokenMap = token && Array.isArray(token.map) ? token.map : null
@@ -81,51 +99,58 @@ const finalizeFenceTimings = (timings, startedAtMs) => {
   return out
 }
 
-const applyLineEndAlias = (opt, sourceOption) => {
-  if (sourceOption && sourceOption.lineEndSpanThreshold == null && sourceOption.setLineEndSpan != null) {
-    opt.lineEndSpanThreshold = sourceOption.setLineEndSpan
-  }
-}
-
-const createCommonFenceOptionDefaults = (md) => {
-  return {
+const createCommonFenceOptions = (md, option) => {
+  const opt = {
     attrsOrder: ['class', 'id', 'data-*', 'style'],
     setHighlight: true,
     setLineNumber: true,
     setEmphasizeLines: true,
-    lineEndSpanThreshold: 0,
-    lineEndSpanClass: 'pre-lineend-spacer',
+    omitInlineStyles: false,
     setPreWrapStyle: true,
+    wrapIndent: null,
     useHighlightPre: false,
+    lineNoteComments: false,
     onFenceDecision: null,
     onFenceDecisionTiming: false,
     sampLang: 'shell,console',
     langPrefix: md.options.langPrefix || 'language-',
   }
-}
-
-const finalizeCommonFenceOption = (opt) => {
-  const sampLangs = ['samp']
-  const extraSampLangs = String(opt.sampLang ?? '').split(',')
-  for (let i = 0; i < extraSampLangs.length; i++) {
-    const lang = extraSampLangs[i].trim()
-    if (lang) sampLangs.push(lang)
+  // The markup entry must not evaluate options owned by the API provider.
+  if (option) {
+    if (Object.hasOwn(option, 'setInlineStyle')) {
+      throw new TypeError('setInlineStyle was removed. Use omitInlineStyles: true to omit renderer-generated styles.')
+    }
+    for (const key of Object.keys(option)) {
+      if (Object.hasOwn(opt, key)) opt[key] = option[key]
+    }
   }
-  opt._sampLangSet = new Set(sampLangs)
-  opt._attrOrderIndex = createAttrOrderIndexGetter(opt.attrsOrder || [])
-  opt._attrOrderRankCache = new Map()
-  opt.lineEndSpanClass = escapeHtmlAttr(opt.lineEndSpanClass)
+  opt.omitInlineStyles = opt.omitInlineStyles === true
+  if (opt.omitInlineStyles) opt.setPreWrapStyle = false
+  if (opt.wrapIndent != null) opt.wrapIndent = parseNonNegativeInteger(opt.wrapIndent)
+  opt.lineEndSpanThreshold = option?.lineEndSpanThreshold ?? option?.setLineEndSpan ?? 0
+  if (opt.lineEndSpanThreshold > 0) {
+    const { lineEndSpanClass = 'pre-lineend-spacer' } = option
+    opt._lineEndSpanTag = `<span class="${escapeHtmlAttr(lineEndSpanClass)}"></span>`
+  }
+  if (typeof opt.onFenceDecision !== 'function') opt.onFenceDecision = null
+  opt.onFenceDecisionTiming = !!(opt.onFenceDecision && opt.onFenceDecisionTiming)
+  opt._sampLangSet = new Set(['samp'])
+  for (const name of String(opt.sampLang ?? '').split(',')) {
+    const lang = name.trim()
+    if (lang) opt._sampLangSet.add(lang)
+  }
+  opt._compareAttrs = createAttrComparator(opt.attrsOrder || [])
   return opt
 }
 
-const emitFenceDecision = (opt, data) => {
-  if (!opt || typeof opt.onFenceDecision !== 'function') return
+const emitFenceDecision = (opt, context, data) => {
+  if (context.timings) data.timings = finalizeFenceTimings(context.timings, context.fenceStartedAt)
   try {
     opt.onFenceDecision(data)
   } catch (e) {}
 }
 
-const parseStartNumber = (val) => {
+const parseNonNegativeInteger = (val) => {
   const str = String(val ?? '')
   if (!nonNegativeIntReg.test(str)) return null
   const num = Number(str)
@@ -150,18 +175,34 @@ const escapeHtmlText = (value) => {
     .replace(/>/g, '&gt;')
 }
 
-const getLogicalLineCount = (text) => {
-  const str = String(text ?? '')
-  if (!str) return 0
-  let count = 1
-  for (let i = 0; i < str.length; i++) {
-    const ch = str.charCodeAt(i)
-    if (ch !== 10 && ch !== 13) continue
-    if (ch === 13 && i + 1 < str.length && str.charCodeAt(i + 1) === 10) i++
+const scanMixedLines = (text, visit) => {
+  let start = 0
+  let count = 0
+  while (start < text.length) {
+    lineBreakReg.lastIndex = start
+    const match = lineBreakReg.exec(text)
+    const end = match ? match.index : text.length
+    if (visit) visit(start, end, count)
     count++
+    if (!match) break
+    start = end + match[0].length
   }
-  const last = str.charCodeAt(str.length - 1)
-  if (last === 10 || last === 13) count--
+  return count
+}
+
+// Markdown-it normalizes to LF. Avoid a regex match object per source line.
+// A final break terminates the current line without adding a blank row.
+const scanLogicalLines = (text, visit) => {
+  if (text.includes('\r')) return scanMixedLines(text, visit)
+  let start = 0
+  let count = 0
+  while (start < text.length) {
+    const end = text.indexOf('\n', start)
+    if (visit) visit(start, end < 0 ? text.length : end, count)
+    count++
+    if (end < 0) break
+    start = end + 1
+  }
   return count
 }
 
@@ -175,106 +216,30 @@ const lineStartsWithAfterIndent = (str, start, end, marker) => {
   return str.startsWith(marker, pos)
 }
 
-const scanLogicalLineBounds = (str, onLine) => {
-  let lineStart = 0
-  let lineIndex = 0
-
-  for (let i = 0; i <= str.length; i++) {
-    const code = i < str.length ? str.charCodeAt(i) : 10
-    if (code !== 10 && code !== 13) continue
-    onLine(lineStart, i, lineIndex)
-    if (code === 13 && i + 1 < str.length && str.charCodeAt(i + 1) === 10) i++
-    lineStart = i + 1
-    lineIndex++
-  }
-}
-
-const getCommentLineFlags = (text, commentMarkValue) => {
-  const str = String(text ?? '')
-  const marker = String(commentMarkValue ?? '')
-  if (!str || !marker) return null
-  const flags = []
-  let hasComment = false
-
-  scanLogicalLineBounds(str, (lineStart, lineEnd, lineIndex) => {
-    if (lineStartsWithAfterIndent(str, lineStart, lineEnd, marker)) {
-      flags[lineIndex] = true
-      hasComment = true
-    }
-  })
-
-  return hasComment ? flags : null
-}
-
-const getCommentLineRanges = (text, commentMarkValue) => {
-  const str = String(text ?? '')
-  const marker = String(commentMarkValue ?? '')
-  if (!str || !marker) return null
-  const ranges = []
-
-  scanLogicalLineBounds(str, (lineStart, lineEnd) => {
-    if (lineEnd > lineStart && lineStartsWithAfterIndent(str, lineStart, lineEnd, marker)) {
-      ranges.push([lineStart, lineEnd])
-    }
-  })
-
-  return ranges.length ? ranges : null
-}
-
-const parseLineRangeList = (attrVal, parseValue) => {
-  const str = String(attrVal ?? '')
-  if (!str) return []
-  const result = []
-  for (const partRaw of str.split(',')) {
-    const part = partRaw.trim()
-    if (!part) continue
-    const hyphen = part.indexOf('-')
-    if (hyphen === -1) {
-      const n = parseValue(part)
-      if (n != null) result.push([n, n])
-      continue
-    }
-    const start = part.slice(0, hyphen).trim()
-    const end = part.slice(hyphen + 1).trim()
-    const s = start ? parseValue(start) : null
-    const e = end ? parseValue(end) : null
-    if (s == null && e == null) continue
-    if (start && s == null) continue
-    if (end && e == null) continue
-    result.push([s, e])
-  }
-  return result
-}
-
-const getEmphasizeLines = (attrVal) => {
-  return parseLineRangeList(attrVal, parsePositiveLineIndex)
-}
-
-const getLineNumberSkipRanges = (attrVal) => {
-  return parseLineRangeList(attrVal, parsePositiveLineIndex)
-}
-
-const normalizeEmphasisRanges = (emphasizeLines, maxLine) => {
+const normalizeLineRanges = (value, maxLine) => {
   const normalized = []
-  if (!emphasizeLines || !emphasizeLines.length || maxLine <= 0) return normalized
-  let previousStart = -1
+  if (!value || maxLine <= 0) return normalized
+  let previousStart = 0
   let needsSort = false
-  for (const range of emphasizeLines) {
-    let s = range[0]
-    let e = range[1]
-    if (s == null) s = 1
-    if (e == null) e = maxLine
-    if (!Number.isFinite(s) || !Number.isFinite(e) || s <= 0 || e <= 0) continue
-    if (s > e) {
-      const tmp = s
-      s = e
-      e = tmp
+  for (const part of String(value).split(',')) {
+    const hyphen = part.indexOf('-')
+    let start
+    let end
+    if (hyphen === -1) {
+      start = end = parsePositiveLineIndex(part)
+    } else {
+      const left = part.slice(0, hyphen).trim()
+      const right = part.slice(hyphen + 1).trim()
+      if (!left && !right) continue
+      start = left ? parsePositiveLineIndex(left) : 1
+      end = right ? parsePositiveLineIndex(right) : Infinity
     }
-    if (s > maxLine || e < 1) continue
-    if (e > maxLine) e = maxLine
-    if (previousStart > s) needsSort = true
-    normalized.push([s, e])
-    previousStart = s
+    if (start == null || end == null) continue
+    if (start > end) [start, end] = [end, start]
+    if (start > maxLine) continue
+    if (previousStart > start) needsSort = true
+    normalized.push([start, Math.min(end, maxLine)])
+    previousStart = start
   }
   if (normalized.length < 2) return normalized
   if (needsSort) normalized.sort((a, b) => a[0] - b[0] || a[1] - b[1])
@@ -294,77 +259,23 @@ const normalizeEmphasisRanges = (emphasizeLines, maxLine) => {
   return normalized
 }
 
-const getLineNumberSetEntries = (attrVal) => {
-  const str = String(attrVal ?? '')
-  if (!str) return []
-  const result = []
-  for (const partRaw of str.split(',')) {
-    const part = partRaw.trim()
-    if (!part) continue
+const getLineNumberSets = (value, maxLine) => {
+  const sets = []
+  for (const part of String(value).split(',')) {
     const colon = part.indexOf(':')
     if (colon === -1) continue
-    const lineNumber = parsePositiveLineIndex(part.slice(0, colon).trim())
-    const setNumber = parseStartNumber(part.slice(colon + 1).trim())
-    if (lineNumber == null || setNumber == null) continue
-    result.push([lineNumber, setNumber])
+    const line = parsePositiveLineIndex(part.slice(0, colon))
+    if (line == null || line > maxLine) continue
+    const setNumber = parseNonNegativeInteger(part.slice(colon + 1).trim())
+    if (setNumber != null) sets[line - 1] = setNumber
   }
-  return result
+  return sets
 }
 
-const createSparseLineFlagMap = (ranges, maxLine) => {
-  const normalized = normalizeEmphasisRanges(ranges, maxLine)
-  if (!normalized.length) return null
-  const flags = []
-  for (let i = 0; i < normalized.length; i++) {
-    const range = normalized[i]
-    for (let line = range[0]; line <= range[1]; line++) flags[line - 1] = true
-  }
-  return flags
-}
-
-const createSparseLineSetMap = (entries, maxLine, hidden) => {
-  if (!entries || !entries.length || maxLine <= 0) return null
-  const sets = []
-  let hasValue = false
-  for (let i = 0; i < entries.length; i++) {
-    const line = entries[i][0]
-    const value = entries[i][1]
-    if (!Number.isSafeInteger(line) || line <= 0 || line > maxLine) continue
-    if (hidden && hidden[line - 1]) continue
-    sets[line - 1] = value
-    hasValue = true
-  }
-  return hasValue ? sets : null
-}
-
-const buildAdvancedLineNumberPlan = (skipRanges, setEntries, lineCount) => {
-  const hasSkip = !!(skipRanges && skipRanges.length)
-  const hasSet = !!(setEntries && setEntries.length)
-  if (!hasSkip && !hasSet) return null
-  const hidden = hasSkip ? createSparseLineFlagMap(skipRanges, lineCount) : null
-  const sets = hasSet ? createSparseLineSetMap(setEntries, lineCount, hidden) : null
-  if (!hidden && !sets) return null
-  return { hidden, sets }
-}
-
-const resolveAdvancedLineNumberPlan = (lineNumberSkipValue, lineNumberSetValue, sourceLineCount, renderedLineCount) => {
-  const hasSkipValue = lineNumberSkipValue !== undefined
-  const hasSetValue = lineNumberSetValue !== undefined
-  if (!hasSkipValue && !hasSetValue) return null
-  if (!Number.isSafeInteger(sourceLineCount) || sourceLineCount <= 0) return null
-  if (sourceLineCount !== renderedLineCount) return null
-  const skipRanges = hasSkipValue ? getLineNumberSkipRanges(lineNumberSkipValue) : null
-  const setEntries = hasSetValue ? getLineNumberSetEntries(lineNumberSetValue) : null
-  return buildAdvancedLineNumberPlan(skipRanges, setEntries, sourceLineCount)
-}
-
-const createLineNotePlan = (lineNotes, maxLine, idPrefix) => {
+const createLineNotePlan = (lineNotes, maxLine, idPrefix, numberOffset) => {
   if (!Array.isArray(lineNotes) || !lineNotes.length || maxLine <= 0) return null
-  const anchors = []
   const items = []
   const noteIdPrefix = String(idPrefix || 'pre-line-note')
-  let prevFrom = 0
-  let prevTo = 0
   let needsSort = false
   for (let i = 0; i < lineNotes.length; i++) {
     const note = lineNotes[i]
@@ -379,441 +290,510 @@ const createLineNotePlan = (lineNotes, maxLine, idPrefix) => {
     if (to < 1 || from > maxLine) continue
     if (from < 1) from = 1
     if (to > maxLine) to = maxLine
-    if (anchors[from - 1] !== undefined) return null
-    const lineCount = Number.isSafeInteger(note.lineCount) && note.lineCount > 0
-      ? note.lineCount
-      : Math.max(getLogicalLineCount(note.text), 1)
     const item = {
       from,
       to,
       label: from === to ? String(from) : `${from}-${to}`,
       html: escapeHtmlText(note.text),
-      anchorName: `--pre-line-note-${from}`,
       id: `${noteIdPrefix}-${from}`,
-      lineCount,
       width: note.width || '',
     }
-    anchors[from - 1] = item
+    if (items.length && from < items[items.length - 1].from) needsSort = true
     items.push(item)
-    if (!needsSort && items.length > 1 && (from < prevFrom || (from === prevFrom && to < prevTo))) {
-      needsSort = true
-    }
-    prevFrom = from
-    prevTo = to
   }
   if (!items.length) return null
 
-  if (needsSort) items.sort((a, b) => a.from - b.from || a.to - b.to)
-  let canAnchor = true
-  let previousVisualEnd = 0
-  let overflowLines = 0
+  // References follow the source, independently of displayed line numbers.
+  if (needsSort) items.sort((a, b) => a.from - b.from)
+  let overlap = false
+  let collapsed = 0
+  let groups = null
   for (let i = 0; i < items.length; i++) {
     const item = items[i]
-    const visualEnd = item.from + item.lineCount - 1
-    if (item.from <= previousVisualEnd) canAnchor = false
-    if (visualEnd > maxLine) overflowLines = Math.max(overflowLines, visualEnd - maxLine)
-    previousVisualEnd = visualEnd
+    item.index = i + 1
+    if (i && item.from === items[i - 1].from) return null
+    if (i && item.from <= items[i - 1].to) overlap = true
+    // Each range and its note share one grid row, regardless of wrapping.
+    item.row = item.from - collapsed
+    if (item.to > item.from) {
+      if (numberOffset != null) item.rangeLabel = (item.from + numberOffset) + '–' + (item.to + numberOffset)
+      if (!groups) groups = []
+      groups.push(item)
+      collapsed += item.to - item.from
+    }
   }
-
-  return {
-    anchors,
-    items,
-    canAnchor,
-    overflowLines,
-  }
+  // Overlaps use the list layout with a reference at each start line.
+  return overlap ? { items, rowCount: 0 } : { items, rowCount: maxLine - collapsed, groups }
 }
 
-const resolveLineNotesPlan = (lineNotes, sourceLineCount, renderedLineCount, idPrefix) => {
-  if (!Array.isArray(lineNotes) || !lineNotes.length) return null
-  if (!Number.isSafeInteger(sourceLineCount) || sourceLineCount <= 0) return null
-  if (sourceLineCount !== renderedLineCount) return null
-  return createLineNotePlan(lineNotes, sourceLineCount, idPrefix)
-}
-
-const buildPreLineTags = (hidden, setNumber, lineNote) => {
-  if (!hidden && setNumber == null && !lineNote) return defaultPreLineTags
+const openPreLine = (hidden, setNumber, lineNote, useLabels) => {
+  if (!hidden && setNumber == null && !lineNote) return preLineTag
   let tag = '<span class="pre-line'
   if (hidden) tag += ' ' + preLineNoNumberClass
   if (lineNote) tag += ' ' + preLineHasEndNoteClass
   tag += '"'
-  if (setNumber != null) tag += ` style="counter-set:pre-line-number ${setNumber};"`
-  if (lineNote) {
-    tag += ` data-pre-line-note-from="${lineNote.from}"`
-    tag += ` data-pre-line-note-to="${lineNote.to}"`
+  if (setNumber != null) {
+    tag += useLabels ? ` data-pre-line-label="${setNumber}"` : ` style="counter-set:pre-line-number ${setNumber};"`
   }
-  tag += '>'
-  if (!lineNote) return { open: tag, close: closeTag }
-  const describedByAttr = lineNote.id ? ` aria-describedby="${lineNote.id}"` : ''
-  return {
-    open: `${tag}<span class="${preLineContentClass}" style="anchor-name:${lineNote.anchorName};"${describedByAttr}>`,
-    close: `${closeTag}${closeTag}`,
-  }
+  return lineNote ? openNote(tag, lineNote) : tag + '>'
 }
 
-const splitFenceBlockToLines = (content, emphasizeLines, needLineNumber, needEmphasis, needEndSpan, threshold, lineEndSpanClass, br, commentLines, commentClass, lineNumberPlan, lineNotePlan, wrapLastLine) => {
-  const lines = content.split(br)
-  const max = lines.length
-  const logicalLineMax = wrapLastLine ? max : Math.max(max - 1, 0)
-  const lineNumberHidden = lineNumberPlan ? lineNumberPlan.hidden : null
-  const lineNumberSets = lineNumberPlan ? lineNumberPlan.sets : null
-  const lineNoteAnchors = lineNotePlan ? lineNotePlan.anchors : null
-  const hasLineNotes = !!lineNoteAnchors
-  const needLineWrap = needLineNumber || hasLineNotes
-  let emIdx = 0
-  let emStart = -1
-  let emEnd = -1
-  let emphasisOpen = false
-  if (needEmphasis && emphasizeLines && emphasizeLines.length) {
-    emStart = emphasizeLines[0][0]
-    emEnd = emphasizeLines[0][1]
-  } else {
-    needEmphasis = false
+const openNote = (tag, { id, from, to }) =>
+  `${tag} data-pre-line-note-from="${from}" data-pre-line-note-to="${to}"><span class="${preLineContentClass}" aria-describedby="${id}">`
+
+// The marker is CSS-generated so code text and UTF-16 offsets stay intact.
+const closeNote = ({ id, index }) =>
+  `</span><a class="pre-line-note-ref" id="${id}-ref" href="#${id}" aria-label="${index}" aria-describedby="${id}"></a>`
+
+const emphasisTag = rows => rows > 1
+  ? `<span class="pre-lines-emphasis" data-pre-row-span="${rows}">`
+  : emphOpenTag
+
+// Both lists are sorted and disjoint. Nest whole ranges inside emphasis,
+// splitting the emphasis wrapper only where its boundary cuts through a range.
+const wrapLineNoteGroups = (lines, groups, emphasis) => {
+  const emphasize = (start, end, rows) => {
+    lines[start - 1] = emphasisTag(rows) + lines[start - 1]
+    lines[end - 1] += closeTag
   }
+  let next = 0
+  const groupThrough = limit => {
+    let collapsed = 0
+    while (next < groups.length && groups[next].to <= limit) {
+      const note = groups[next++]
+      const open = openNote(`<span class="pre-line-range ${preLineHasEndNoteClass}"`, note)
+      lines[note.from - 1] = open + lines[note.from - 1]
+      lines[note.to - 1] += closeNote(note) + closeTag
+      collapsed += note.to - note.from
+    }
+    return collapsed
+  }
+  for (let [start, end] of emphasis) {
+    groupThrough(start - 1)
+    const first = groups[next]
+    if (first && first.from < start) {
+      emphasize(start, Math.min(end, first.to))
+      if (end <= first.to) continue
+      start = first.to + 1
+      groupThrough(first.to)
+    }
+    const collapsed = groupThrough(end)
+    const last = groups[next]
+    if (last && last.from <= end) {
+      emphasize(last.from, end)
+      end = last.from - 1
+    }
+    if (start <= end) emphasize(start, end, end - start + 1 - collapsed)
+  }
+  groupThrough(lines.length)
+}
 
-  const endSpanTag = needEndSpan ? `<span class="${lineEndSpanClass}"></span>` : ''
+// Shiki and highlight.js usually emit complete spans within a single line.
+// Count those without allocating a match and a stack entry for every tag.
+const containsOnlyBalancedSpans = line => {
+  let depth = 0
+  for (let i = line.indexOf('<'); i !== -1; i = line.indexOf('<', i + 1)) {
+    if (line.startsWith('</span>', i)) {
+      if (!depth) return false
+      depth--
+      i += closeTagLen - 1
+    } else if (line.startsWith('<span class="', i) || line.startsWith('<span style="', i)) {
+      const end = line.indexOf('"', i + '<span class="'.length)
+      if (end < 0 || line[end + 1] !== '>') return false
+      depth++
+      i = end + 1
+    } else return false
+  }
+  return depth === 0
+}
 
-  for (let n = 0; n < max; n++) {
+const balanceLineTags = (lines, n, line, tagStack, split) => {
+  if (!tagStack.length && containsOnlyBalancedSpans(line)) return line
+  tagReg.lastIndex = 0
+  let match
+  while ((match = tagReg.exec(line)) !== null) {
+    const [tag, name] = match
+    if (!name) continue // HTML comment
+    if (tag.startsWith('</')) {
+      const open = tagStack[tagStack.length - 1]
+      if (open && (open[1] === name || open[1].toLowerCase() === name.toLowerCase())) tagStack.pop()
+    } else if (!tag.endsWith('/>') && !voidTags.has(name.toLowerCase())) {
+      tagStack.push(match)
+    }
+  }
+  if (!split || !tagStack.length) return line
+  for (let i = tagStack.length - 1; i >= 0; i--) {
+    const [tag, name] = tagStack[i]
+    const tagName = name.toLowerCase()
+    line += `</${tagName}>`
+    // Carry syntax highlighting across lines without copying IDs or other attributes.
+    const reopen = tagName === 'span' && styledSpanReg.test(tag) ? tag : `<${tagName}>`
+    lines[n + 1] = reopen + lines[n + 1]
+  }
+  tagStack.length = 0
+  return line
+}
+
+const splitFenceBlockToLines = (content, context, opt, mode, highlighted = false) => {
+  const { token, startNumber, lineNumberSkipValue, lineNumberSetValue, lineNotes, timings } = context
+  const needLineNumber = startNumber >= 0
+  const threshold = opt.lineEndSpanThreshold
+  const endSpanTag = opt._lineEndSpanTag
+  // A markup fallback can have a different line count from the API source.
+  const apiRanges = mode === 'api' ? context.apiEmphasisRanges : undefined
+  const hasEmphasis = apiRanges ? apiRanges.length > 0 : !!context.emphasisValue
+  const marker = mode === 'markup' && context.commentMarkValue
+  const hasCommentCandidate = marker && token.content.includes(marker)
+  if (!needLineNumber && !endSpanTag && !lineNotes && !hasEmphasis && !hasCommentCandidate) return null
+
+  const splitStartedAt = timings ? getNowMs() : 0
+  // markdown-it normalizes source to LF, but highlighters can return mixed endings.
+  const breaks = content.includes('\r') ? content.match(lineBreakReg) : null
+  const lines = content.split(breaks ? lineBreakReg : '\n')
+  const last = lines.length - 1
+  const hasLastLine = lines[last].length > 0
+  let lineCount = hasLastLine ? lines.length : last
+  // Escaping preserves newlines. Only a highlighter can change the line mapping.
+  const advanced = needLineNumber && (lineNumberSkipValue !== undefined || lineNumberSetValue !== undefined)
+  const checkCommentInline = !highlighted && hasCommentCandidate && content === token.content
+  let sourceLines = lineCount
+  let commentLines = null
+  if (hasCommentCandidate && !checkCommentInline) {
+    // Count source lines and locate comments in the same pass, before trusting the mapping.
+    commentLines = []
+    sourceLines = scanLogicalLines(token.content, (start, end, index) => {
+      if (lineStartsWithAfterIndent(token.content, start, end, marker)) commentLines[index] = true
+    })
+  } else if (highlighted && (advanced || lineNotes || (hasLastLine && (needLineNumber || hasEmphasis)))) {
+    sourceLines = scanLogicalLines(token.content)
+  }
+  // Shiki classic emits an empty line span after a final newline. Keep its HTML
+  // but exclude it from the mapping only when the source confirms the boundary.
+  if (sourceLines === last && lines[last] === '<span class="line"></span>' && token.content.endsWith('\n')) {
+    lineCount = last
+  }
+  const mapped = sourceLines === lineCount
+  if (!mapped || !commentLines?.length) commentLines = null
+  const wrapCount = mapped ? lineCount : last
+  let lineNotePlan = null
+  if (mapped && lineNotes) {
+    // A simple offset cannot describe displayed numbers after a reset or skip.
+    const offset = needLineNumber ? startNumber - 1 : 0
+    lineNotePlan = createLineNotePlan(lineNotes, lineCount, getLineNoteIdPrefix(token, context.idx), advanced ? null : offset)
+  }
+  let noteIndex = 0
+  let nextNote = lineNotePlan?.items[0]
+  const skipRanges = mapped && advanced && lineNumberSkipValue ? normalizeLineRanges(lineNumberSkipValue, lineCount) : null
+  const sets = mapped && advanced && lineNumberSetValue ? getLineNumberSets(lineNumberSetValue, lineCount) : null
+  const needLineWrap = needLineNumber || !!lineNotePlan
+  const groups = lineNotePlan?.groups
+  // Ordinary numbering starts at 1 in CSS. For custom sequences, explicit
+  // labels also work in browsers with only string-valued attr().
+  const useLabels = needLineNumber && opt.omitInlineStyles && (startNumber !== 1 || !!sets?.length)
+  let nextLabel = startNumber
+  let skipIndex = 0
+  let skip = skipRanges?.[0]
+
+  const ranges = hasEmphasis ? apiRanges ?? normalizeLineRanges(context.emphasisValue, lineCount) : null
+  // Without line numbers a wrapper can still cut through a multiline token.
+  // Split syntax spans only at boundaries that need a new outer wrapper.
+  const lastEmphasis = highlighted && ranges?.length ? ranges[ranges.length - 1][1] : 0
+  const lastBoundary = needLineWrap ? last : Math.max(commentLines?.length ?? 0, lastEmphasis)
+  const tagStack = highlighted && lastBoundary ? [] : null
+  const pendingLines = needLineWrap || endSpanTag || checkCommentInline ? lines.length : lastBoundary
+  let rangeIndex = 0
+  for (let n = 0; n < pendingLines; n++) {
     let line = lines[n]
-    const hasNextLine = n < max - 1
-    const isLogicalLine = n < logicalLineMax
-    const doComment = commentLines && commentLines[n]
-    const hidden = !!(lineNumberHidden && lineNumberHidden[n])
-    const setNumber = lineNumberSets ? lineNumberSets[n] : undefined
-    const lineNote = hasLineNotes ? lineNoteAnchors[n] : null
-    let hasLt = false
-    let hasLtChecked = false
-
-    if (needEndSpan && threshold > 0) {
-      if (!hasLtChecked) {
-        hasLt = line.indexOf('<') !== -1
-        hasLtChecked = true
-      }
-      let lineLen = 0
-      if (!hasLt) {
-        lineLen = line.length
-      } else {
-        lineLen = getLineVisualLengthIgnoringTags(line, threshold)
-      }
-      if (lineLen >= threshold) {
-        if (line.endsWith(closeTag)) {
-          line = line.slice(0, -closeTagLen) + endSpanTag + closeTag
-        } else {
-          line = line + endSpanTag
-        }
+    const hasTags = highlighted && line.includes('<')
+    if (endSpanTag) {
+      const length = hasTags ? getLineVisualLengthIgnoringTags(line, threshold) : line.length
+      if (length >= threshold) {
+        line = line.endsWith(closeTag)
+          ? line.slice(0, -closeTagLen) + endSpanTag + closeTag
+          : line + endSpanTag
       }
     }
-
-    if (needLineWrap && isLogicalLine && hasNextLine) {
-      if (!hasLtChecked) {
-        hasLt = line.indexOf('<') !== -1
-        hasLtChecked = true
+    if (tagStack && n < last && n < lastBoundary && (hasTags || tagStack.length)) {
+      let split = needLineWrap || commentLines?.[n] || commentLines?.[n + 1]
+      if (!split && ranges) {
+        while (rangeIndex < ranges.length && ranges[rangeIndex][1] < n + 1) rangeIndex++
+        const range = ranges[rangeIndex]
+        split = range && range[0] <= wrapCount && (range[0] === n + 2 || range[1] === n + 1)
       }
-      if (hasLt && line.indexOf('>') !== -1) {
-        const tagStack = []
-        tagReg.lastIndex = 0
-        let match
-        while ((match = tagReg.exec(line)) !== null) {
-          const fullMatch = match[0]
-          const tagNameLower = match[1].toLowerCase()
-          if (fullMatch.startsWith('</')) {
-            if (tagStack[tagStack.length - 1] === tagNameLower) tagStack.pop()
-          } else if (!fullMatch.endsWith('/>') && !voidTags.has(tagNameLower)) {
-            tagStack.push(tagNameLower)
-          }
-        }
-        for (let i = tagStack.length - 1; i >= 0; i--) {
-          const tagName = tagStack[i]
-          line += `</${tagName}>`
-          lines[n + 1] = `<${tagName}>` + lines[n + 1]
-        }
+      line = balanceLineTags(lines, n, line, tagStack, split)
+    }
+    if (checkCommentInline ? lineStartsWithAfterIndent(lines[n], 0, lines[n].length, marker) : commentLines?.[n]) {
+      line = `<span class="${commentLineClass}">` + line + closeTag
+    }
+    if (needLineWrap && n < wrapCount) {
+      if (skip && n >= skip[1]) skip = skipRanges[++skipIndex]
+      const hidden = skip && n + 1 >= skip[0]
+      let number = hidden ? undefined : sets?.[n]
+      if (useLabels && !hidden) {
+        number ??= nextLabel
+        nextLabel = number + 1
       }
+      let note = null
+      if (nextNote && nextNote.from === n + 1) {
+        // Multi-line notes wrap the group, unless overlaps require the list layout.
+        if (!groups || nextNote.from === nextNote.to) note = nextNote
+        nextNote = lineNotePlan.items[++noteIndex]
+      }
+      line = openPreLine(hidden, number, note, useLabels) + line
+      if (note) line += closeNote(note)
+      // Grid whitespace between rows can collapse to spaces in selections.
+      // Inside the line it preserves the original break, including blank rows.
+      if (lineNotePlan && n < last) line += breaks ? breaks[n] : '\n'
+      line += closeTag
     }
-
-    if (doComment) {
-      line = `<span class="${commentClass}">` + line + closeTag
-    }
-
-    if (needLineWrap && isLogicalLine) {
-      const lineTags = buildPreLineTags(hidden, setNumber, lineNote)
-      line = lineTags.open + line + lineTags.close
-    }
-
-    const opensEmphasis = needEmphasis && emIdx < emphasizeLines.length && emStart === n + 1
-    const closesEmphasis = needEmphasis && emIdx < emphasizeLines.length && emEnd === n
-    if (opensEmphasis) {
-      line = emphOpenTag + line
-    }
-    if (closesEmphasis) {
-      line = closeTag + line
-      emIdx++
-      const nextEmphasis = emphasizeLines[emIdx] || []
-      emStart = nextEmphasis[0]
-      emEnd = nextEmphasis[1]
-    }
-    if (opensEmphasis) emphasisOpen = true
-    else if (closesEmphasis) emphasisOpen = false
-
     lines[n] = line
   }
-  if (emphasisOpen && logicalLineMax > 0) {
-    lines[logicalLineMax - 1] += closeTag
+
+  if (ranges && !groups) {
+    for (const [start, end] of ranges) {
+      // A trailing fragment without a matching source line cannot start a wrapper.
+      if (start > wrapCount) break
+      const open = lineNotePlan?.rowCount ? emphasisTag(end - start + 1) : emphOpenTag
+      lines[start - 1] = open + lines[start - 1]
+      if (lineNotePlan) lines[end - 1] += closeTag
+      else if (end < lines.length) lines[end] = closeTag + lines[end]
+      else lines[wrapCount - 1] += closeTag
+    }
   }
-  return lines.join(br)
+  if (breaks && !lineNotePlan) {
+    for (let i = 0; i < last; i++) lines[i] += breaks[i]
+  }
+  if (groups) wrapLineNoteGroups(lines, groups, ranges ?? [])
+  const result = lines.join(breaks || lineNotePlan ? '' : '\n')
+  if (timings) addTimingMs(timings, 'lineSplitMs', getNowMs() - splitStartedAt)
+  return { content: result, lineNotePlan }
 }
 
-const renderLineNotesLayer = (lineNotePlan) => {
-  const items = lineNotePlan && lineNotePlan.items
-  if (!items || !items.length) return ''
-  let html = `<div class="${lineNoteLayerClass}">`
+const renderLineNotesLayer = ({ items, rowCount }) => {
+  let html = `<ol class="${lineNoteLayerClass}" role="list">`
   for (let i = 0; i < items.length; i++) {
-    const item = items[i]
-    let style = `position-anchor:${item.anchorName};`
-    if (item.width) style += ` --line-note-width:${item.width};`
-    html += `<div id="${item.id}" class="${lineNoteClass}" role="note" data-pre-line-note-from="${item.from}" data-pre-line-note-to="${item.to}" data-pre-line-note-label="${item.label}" style="${style}">${item.html}</div>`
+    const { from, to, row, id, index, label, width, html: text } = items[i]
+    const range = items[i].rangeLabel
+    const position = rowCount ? ` data-pre-row="${row}"` : ''
+    const size = width ? ` data-pre-note-width="${escapeHtmlAttr(width)}"` : ''
+    html += `<li class="${lineNoteClass}" data-pre-line-note-from="${from}" data-pre-line-note-to="${to}" data-pre-line-note-label="${label}"${position}>`
+    html += `<span id="${id}" role="note" tabindex="-1"${size}${range ? ` data-pre-note-lines="${range}"` : ''}>${text}</span><a class="pre-line-note-back" href="#${id}-ref" aria-label="↩ ${index}">${index}</a></li>`
   }
-  html += '</div>'
-  return html
+  return html + '</ol>'
 }
 
-const wrapFencePreWithLineNotes = (preHtml, lineNotePlan) => {
-  const items = lineNotePlan && lineNotePlan.items
-  if (!items || !items.length) return preHtml + '\n'
-  let attrs = ` class="${preWithLineNotesClass}"`
-  if (lineNotePlan.canAnchor) attrs += ' data-pre-line-notes-layout="anchor"'
-  if (lineNotePlan.overflowLines > 0) attrs += ` style="--pre-line-note-overflow-lines:${lineNotePlan.overflowLines};"`
-  return `<div${attrs}>${preHtml}${renderLineNotesLayer(lineNotePlan)}</div>\n`
+const renderFencePre = (token, tag, content, lines, preAttrs, opt, slf) => {
+  let preAttrsText = ''
+  if (preAttrs.length) {
+    const preToken = { attrs: preAttrs }
+    orderTokenAttrs(preToken, opt)
+    preAttrsText = slf.renderAttrs(preToken)
+  }
+  const preHtml = `<pre${preAttrsText}><${tag}${slf.renderAttrs(token)}>${lines ? lines.content : content}</${tag}></pre>`
+  const lineNotePlan = lines?.lineNotePlan
+  if (!lineNotePlan) return preHtml + '\n'
+  const layout = lineNotePlan.rowCount
+    ? `data-pre-line-notes-layout="grid" data-pre-row-count="${lineNotePlan.rowCount}"`
+    : 'data-pre-line-notes-layout="list"'
+  return `<div class="${preWithLineNotesClass}" ${layout}>${preHtml}${renderLineNotesLayer(lineNotePlan)}</div>\n`
 }
 
 const orderTokenAttrs = (token, opt) => {
-  const attrs = token.attrs
-  if (!attrs || attrs.length < 2) return
-  const rankCache = opt._attrOrderRankCache || new Map()
-  const getRank = (name) => {
-    let rank = rankCache.get(name)
-    if (rank === undefined) {
-      rank = opt._attrOrderIndex(name)
-      if (rankCache.size >= attrOrderRankCacheMaxSize) rankCache.clear()
-      rankCache.set(name, rank)
-    }
-    return rank
-  }
-  attrs.sort((a, b) => getRank(a[0]) - getRank(b[0]))
+  if (token.attrs?.length > 1) token.attrs.sort(opt._compareAttrs)
 }
 
-const prepareFenceRenderContext = (tokens, idx, opt) => {
-  const token = tokens[idx]
-  const info = token.info.trim()
-  const match = info.match(infoReg)
-  let lang = match ? match[1] : ''
-  const langAttrs = match && info.length > lang.length ? info.slice(lang.length).trim() : ''
-  const timingEnabled = !!(opt.onFenceDecisionTiming && typeof opt.onFenceDecision === 'function')
+const buildPreAttrs = ({ preWrapValue, wrapEnabled, wrapIndent }, opt, lines, attrs = []) => {
+  const hasAttrs = attrs.length > 0
+  if (preWrapValue !== undefined) {
+    const wrap = hasAttrs && attrs.find(attr => attr[0] === 'data-pre-wrap')
+    if (wrap) wrap[1] = preWrapValue
+    else attrs.push(['data-pre-wrap', preWrapValue])
+  }
+  // The note column can wrap code even without an explicit wrap attribute.
+  const indentEnabled = wrapIndent != null && (wrapEnabled || !!lines?.lineNotePlan)
+  if (indentEnabled) {
+    const attr = hasAttrs && attrs.find(pair => pair[0] === 'data-pre-wrap-indent')
+    if (attr) attr[1] = String(wrapIndent)
+    else attrs.push(['data-pre-wrap-indent', String(wrapIndent)])
+  }
+  if ((wrapEnabled || indentEnabled) && opt.setPreWrapStyle !== false) {
+    let value = wrapEnabled ? preWrapStyle : ''
+    if (indentEnabled) {
+      // each-line keeps explicit newlines at their original source indentation.
+      value = appendStyleValue(value, `text-indent: min(${wrapIndent}ch, 25%) hanging each-line;`)
+    }
+    const style = hasAttrs && attrs.find(attr => attr[0] === 'style')
+    if (style) style[1] = appendStyleValue(style[1], value)
+    else attrs.push(['style', value])
+  }
+  return attrs
+}
+
+// Keep the parsed fence and its source map intact for editors and retry paths.
+const copyAttrs = attrs => attrs.map(pair => pair.slice())
+const copyFence = (token, content = token.content) => Object.assign(
+  Object.create(Object.getPrototypeOf(token)), token,
+  { content, attrs: token.attrs ? copyAttrs(token.attrs) : null },
+)
+
+// Resolve the language and comment syntax during parsing without building any
+// renderer attributes. Later plugins may still change the fence before render.
+const readFenceInfo = (token, opt, unescapeAll, readOnly) => {
+  const rawInfo = token.info.trim()
+  // Only literal braces introduce plugin attributes. Other info follows markdown-it.
+  const match = rawInfo.endsWith('}') ? infoAttrsReg.exec(rawInfo) : null
+  const info = rawInfo ? unescapeAll(rawInfo).trim() : ''
+  const langEnd = info.search(match ? infoAttrBoundaryReg : infoSpaceReg)
+  let lang = langEnd < 0 ? info : info.slice(0, langEnd)
+  const langAttrs = langEnd < 0 ? '' : info.slice(langEnd).trimStart()
+
+  if (match?.[2]) {
+    if (readOnly) token = copyFence(token)
+    for (const [name, value] of getInfoAttr(match[2])) token.attrJoin(name, value)
+  }
+  const addLangClass = lang && lang !== 'samp'
+  let commentMarkValue
+  let tagOverride = ''
+  if (token.attrs) {
+    for (const [name, value] of token.attrs) {
+      if (name === 'class' && !addLangClass) lang = getLangFromClassAttr(value, opt.langPrefix) || lang
+      else if (name === 'samp' || name === 'code') tagOverride = isTruthyAttrValue(value) ? name : ''
+      else if (name === 'comment-mark' || name === 'data-pre-comment-mark') commentMarkValue = value
+    }
+  }
+  if (!readOnly && addLangClass) {
+    const langClass = opt.langPrefix + lang
+    const existingClass = token.attrs && token.attrGet('class')
+    token.attrSet('class', existingClass ? langClass + ' ' + existingClass : langClass)
+  }
+  const isSamp = tagOverride ? tagOverride === 'samp' : opt._sampLangSet.has(lang)
+  return { lang, langAttrs, isSamp, commentMarkValue }
+}
+
+const installFenceRenderer = (md, opt, render) => {
+  const { lineNoteComments, customHighlight: ch } = opt
+  // The API init rule stays installed if this instance switches back to markup.
+  if (ch || Object.hasOwn(md, fenceTransportKey)) md[fenceTransportKey] = ch?.transport
+  const enabled = (lineNoteComments === true || (lineNoteComments && typeof lineNoteComments === 'object')) &&
+    ch?.lineFeatureStrategy !== 'disable'
+  const reader = enabled && ((token, definitions) => {
+    const info = readFenceInfo(token, opt, md.utils.unescapeAll, true)
+    if (info.isSamp) return null
+    if (!ch && opt.useHighlightPre && opt.setHighlight && md.options.highlight && info.lang) return null
+    const highlighter = lineNoteComments.highlighter || (ch?.provider === 'shiki' ? ch.highlighter : null)
+    return resolveCommentNotes(token.content, info, highlighter, definitions)
+  })
+  installLineNotesCoreRule(md, reader)
+
+  md.renderer.rules.fence = (tokens, idx, options, env, slf) => {
+    // A preview can render the same parsed tokens more than once. Preserve
+    // their attrs even on passthrough or when a highlighter throws.
+    const token = tokens[idx]
+    const attrs = token.attrs
+    try {
+      const context = prepareFenceRenderContext(token, idx, opt, md.utils.unescapeAll)
+      return render(context, md, opt, slf, env)
+    } finally {
+      token.attrs = attrs
+    }
+  }
+}
+
+const prepareFenceRenderContext = (source, idx, opt, unescapeAll, original = false) => {
+  const commentNotes = !original && source.meta?.__rendererFenceCommentNotes
+  const token = commentNotes || original ? copyFence(source, commentNotes?.content) : source
+  if (original) token.meta = null
+  if (token === source && token.attrs) token.attrs = copyAttrs(token.attrs)
+  const timingEnabled = opt.onFenceDecisionTiming
   const fenceStartedAt = timingEnabled ? getNowMs() : 0
   const timings = timingEnabled ? {} : null
 
-  if (match && match[2]) {
-    const infoAttrs = getInfoAttr(match[2])
-    for (let i = 0; i < infoAttrs.length; i++) {
-      const attr = infoAttrs[i]
-      token.attrJoin(attr[0], attr[1])
-    }
-  }
-  if (lang && lang !== 'samp') {
-    const langClass = opt.langPrefix + lang
-    const existingClass = token.attrGet('class')
-    token.attrSet('class', existingClass ? langClass + ' ' + existingClass : langClass)
-  }
-
+  const { lang, langAttrs, isSamp, commentMarkValue } = readFenceInfo(token, opt, unescapeAll, false)
   let startNumber = -1
-  let emphasizeLines = []
+  let emphasisValue
   let lineNumberSkipValue
   let lineNumberSetValue
   let wrapEnabled = false
   let preWrapValue
-  let commentMarkValue
-  let tagOverride = ''
+  let wrapIndent = opt.wrapIndent
   const lineNotes = getTokenLineNotes(token)
-  const lineNoteIdPrefix = lineNotes && lineNotes.length ? getLineNoteIdPrefix(token, idx) : ''
   const attrNormalizeStartedAt = timingEnabled ? getNowMs() : 0
 
-  const classOnlyAttr = !!(
-    token.attrs &&
-    token.attrs.length === 1 &&
-    token.attrs[0][0] === 'class'
-  )
-  if (classOnlyAttr) {
-    const classLang = getLangFromClassAttr(token.attrs[0][1], opt.langPrefix)
-    if (classLang) lang = classLang
-  }
-
-  if (token.attrs && !classOnlyAttr) {
+  if (token.attrs && !(token.attrs.length === 1 && token.attrs[0][0] === 'class')) {
     const newAttrs = []
-    let dataPreStartIndex = -1
-    let dataPreEmphasisIndex = -1
-    let styleIndex = -1
-    let dataPreCommentIndex = -1
-    let dataPreLineNumberSkipIndex = -1
-    let dataPreLineNumberSetIndex = -1
+    let aliases
     let startValue
-    let emphasisValue
-    let styleValue
-    let sawCommentMark = false
-    let sawStartAttr = false
-    let sawEmphasisAttr = false
-    let sawLineNumberSkipAttr = false
-    let sawLineNumberSetAttr = false
-    let appendOrder = null
+    let style
 
     for (const attr of token.attrs) {
       const name = attr[0]
       const val = attr[1]
-
-      switch (name) {
-        case 'class': {
-          const classLang = getLangFromClassAttr(val, opt.langPrefix)
-          if (classLang) lang = classLang
-          newAttrs.push(attr)
-          break
-        }
+      const canonical = fenceAttrAliases[name] || name
+      switch (canonical) {
         case 'style':
-          styleIndex = newAttrs.length
-          styleValue = val
-          newAttrs.push(attr)
+          style = attr
           break
         case 'data-pre-start':
-          if (opt.setLineNumber) startNumber = parseStartNumber(val) ?? -1
           startValue = val
-          dataPreStartIndex = newAttrs.length
-          newAttrs.push(attr)
-          break
-        case 'line-number-start':
-        case 'start':
-        case 'pre-start':
-          if (opt.setLineNumber) startNumber = parseStartNumber(val) ?? -1
-          startValue = val
-          if (!sawStartAttr) {
-            if (!appendOrder) appendOrder = []
-            appendOrder.push('start')
-            sawStartAttr = true
-          }
           break
         case 'data-pre-emphasis':
-          if (opt.setEmphasizeLines) emphasizeLines = getEmphasizeLines(val)
-          dataPreEmphasisIndex = newAttrs.length
-          newAttrs.push(attr)
-          break
-        case 'data-pre-comment-mark':
-          dataPreCommentIndex = newAttrs.length
-          commentMarkValue = val
-          newAttrs.push(attr)
+          emphasisValue = val
           break
         case 'data-pre-line-number-skip':
-          dataPreLineNumberSkipIndex = newAttrs.length
           lineNumberSkipValue = val
-          newAttrs.push(attr)
           break
         case 'data-pre-line-number-set':
-          dataPreLineNumberSetIndex = newAttrs.length
           lineNumberSetValue = val
-          newAttrs.push(attr)
-          break
-        case 'data-pre-line-number-reset':
-          break
-        case 'em-lines':
-        case 'emphasize-lines':
-          if (opt.setEmphasizeLines) emphasizeLines = getEmphasizeLines(val)
-          emphasisValue = val
-          if (!sawEmphasisAttr) {
-            if (!appendOrder) appendOrder = []
-            appendOrder.push('emphasis')
-            sawEmphasisAttr = true
-          }
-          break
-        case 'comment-mark':
-          commentMarkValue = val
-          if (!sawCommentMark) {
-            if (!appendOrder) appendOrder = []
-            appendOrder.push('comment')
-            sawCommentMark = true
-          }
           break
         case 'samp':
-          tagOverride = isTruthyAttrValue(val) ? 'samp' : ''
-          break
         case 'code':
-          tagOverride = isTruthyAttrValue(val) ? 'code' : ''
-          break
-        case 'line-number-skip':
-        case 'pre-line-number-skip':
-          lineNumberSkipValue = val
-          if (!sawLineNumberSkipAttr) {
-            if (!appendOrder) appendOrder = []
-            appendOrder.push('line-number-skip')
-            sawLineNumberSkipAttr = true
-          }
-          break
-        case 'line-number-set':
-        case 'pre-line-number-set':
-          lineNumberSetValue = val
-          if (!sawLineNumberSetAttr) {
-            if (!appendOrder) appendOrder = []
-            appendOrder.push('line-number-set')
-            sawLineNumberSetAttr = true
-          }
-          break
         case 'line-number-reset':
         case 'pre-line-number-reset':
-          break
+        case 'data-pre-line-number-reset':
+          continue
+        case 'wrap-indent':
+        case 'data-pre-wrap-indent':
+          wrapIndent = parseNonNegativeInteger(val) ?? opt.wrapIndent
+          continue
         case 'data-pre-wrap':
-          preWrapValue = val
-          if (val === '' || val === 'true') wrapEnabled = true
-          break
         case 'wrap':
         case 'pre-wrap':
+          if (name === 'data-pre-wrap') preWrapValue = val
           if (val === '' || val === 'true') wrapEnabled = true
-          break
-        default:
-          newAttrs.push(attr)
+          continue
+      }
+
+      // Keep canonical attributes in place and append aliases in their first-seen order.
+      // The last value wins, including when both spellings are present.
+      if (canonical === name) {
+        if (aliases) aliases.delete(name)
+        newAttrs.push(attr)
+      } else {
+        if (!aliases) aliases = new Map()
+        aliases.set(canonical, val)
       }
     }
-
-    if (startValue !== undefined && dataPreStartIndex >= 0) newAttrs[dataPreStartIndex][1] = startValue
-    if (emphasisValue !== undefined && dataPreEmphasisIndex >= 0) newAttrs[dataPreEmphasisIndex][1] = emphasisValue
-    if (commentMarkValue !== undefined && dataPreCommentIndex >= 0) newAttrs[dataPreCommentIndex][1] = commentMarkValue
-    if (lineNumberSkipValue !== undefined && dataPreLineNumberSkipIndex >= 0) newAttrs[dataPreLineNumberSkipIndex][1] = lineNumberSkipValue
-    if (lineNumberSetValue !== undefined && dataPreLineNumberSetIndex >= 0) newAttrs[dataPreLineNumberSetIndex][1] = lineNumberSetValue
-
-    if (appendOrder) {
-      for (const kind of appendOrder) {
-        if (kind === 'start' && dataPreStartIndex === -1 && startValue !== undefined) {
-          newAttrs.push(['data-pre-start', startValue])
-        } else if (kind === 'emphasis' && dataPreEmphasisIndex === -1 && emphasisValue !== undefined) {
-          newAttrs.push(['data-pre-emphasis', emphasisValue])
-        } else if (kind === 'comment' && dataPreCommentIndex === -1 && commentMarkValue !== undefined) {
-          newAttrs.push(['data-pre-comment-mark', commentMarkValue])
-        } else if (kind === 'line-number-skip' && dataPreLineNumberSkipIndex === -1 && lineNumberSkipValue !== undefined) {
-          newAttrs.push(['data-pre-line-number-skip', lineNumberSkipValue])
-        } else if (kind === 'line-number-set' && dataPreLineNumberSetIndex === -1 && lineNumberSetValue !== undefined) {
-          newAttrs.push(['data-pre-line-number-set', lineNumberSetValue])
-        }
-      }
-    }
-
-    if (startNumber !== -1 && opt.setLineNumber) {
-      styleValue = appendStyleValue(styleValue, 'counter-set:pre-line-number ' + startNumber + ';')
-    }
-    if (styleIndex >= 0) {
-      if (styleValue !== undefined) newAttrs[styleIndex][1] = styleValue
-    } else if (styleValue) {
-      newAttrs.push(['style', styleValue])
-    }
-
-    if (wrapEnabled) preWrapValue = 'true'
     token.attrs = newAttrs
+    if (aliases) {
+      for (const [name, value] of aliases) token.attrSet(name, value)
+    }
+    if (opt.setLineNumber && startValue !== undefined) {
+      startNumber = parseNonNegativeInteger(startValue) ?? -1
+      if (startNumber >= 0 && !opt.omitInlineStyles) {
+        const counter = 'counter-set:pre-line-number ' + startNumber + ';'
+        if (style) style[1] = appendStyleValue(style[1], counter)
+        else newAttrs.push(['style', counter])
+      }
+    }
+    if (lineNotes && startValue !== undefined && startNumber < 0) {
+      // Notes still need line wrappers, even with an inactive start attribute.
+      token.attrSet('data-pre-line-numbers', 'false')
+    }
+    if (wrapEnabled) preWrapValue = 'true'
   }
 
   if (timingEnabled) addTimingMs(timings, 'attrNormalizeMs', getNowMs() - attrNormalizeStartedAt)
-  if (lineNotes && lineNotes.length) token.attrSet('data-pre-line-notes', 'true')
-  const isSamp = tagOverride ? tagOverride === 'samp' : opt._sampLangSet.has(lang)
+  if (lineNotes) token.attrSet('data-pre-line-notes', 'true')
 
   return {
     token,
@@ -821,15 +801,16 @@ const prepareFenceRenderContext = (tokens, idx, opt) => {
     langAttrs,
     isSamp,
     startNumber,
-    emphasizeLines,
+    emphasisValue: opt.setEmphasizeLines ? emphasisValue : undefined,
     lineNumberSkipValue,
     lineNumberSetValue,
     wrapEnabled,
+    wrapIndent,
     preWrapValue,
     commentMarkValue,
     lineNotes,
-    lineNoteIdPrefix,
-    timingEnabled,
+    noteSource: commentNotes ? source : null,
+    idx,
     timings,
     fenceStartedAt,
   }
@@ -837,23 +818,18 @@ const prepareFenceRenderContext = (tokens, idx, opt) => {
 
 export {
   addTimingMs,
-  applyLineEndAlias,
+  buildPreAttrs,
   commentLineClass,
-  createCommonFenceOptionDefaults,
+  createCommonFenceOptions,
   emitFenceDecision,
-  finalizeCommonFenceOption,
-  finalizeFenceTimings,
-  getCommentLineFlags,
-  getCommentLineRanges,
-  getLogicalLineCount,
+  fenceTransportKey,
   getNowMs,
-  getEmphasizeLines,
-  normalizeEmphasisRanges,
+  installFenceRenderer,
+  lineStartsWithAfterIndent,
+  normalizeLineRanges,
   orderTokenAttrs,
-  preWrapStyle,
   prepareFenceRenderContext,
-  resolveAdvancedLineNumberPlan,
-  resolveLineNotesPlan,
+  renderFencePre,
+  scanLogicalLines,
   splitFenceBlockToLines,
-  wrapFencePreWithLineNotes,
 }

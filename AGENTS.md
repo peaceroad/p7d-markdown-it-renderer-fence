@@ -1,302 +1,148 @@
 # AGENTS.md
 
-This file summarizes the current renderer-fence workflow and known concerns.
+For renderer-fence changes, use the [option review](#reviewing-option-flows), [provider checks](#provider-checks), [line notes](#code-block-line-notes) and [tests](#tests) as needed. See [entry points](README.md#entry-points) and the [design guide](docs/code-highlighting-design.md) for the public contract.
 
-## Current workflow (entry split)
-Architecture:
-- `index.js` is a compatibility dispatcher (`highlightRenderer` -> markup/custom-highlight entry).
-  - compat entry imports both paths; use subpath import when strict load isolation is needed.
-- `src/entry/markup-highlight.js` is markup-only entry (does not import custom-highlight runtime/provider code).
-- `src/entry/custom-highlight.js` is custom-highlight mode entry (re-exports runtime/payload helpers).
-- `src/fence/render-shared.js` contains shared fence normalization/line-splitting/timing helpers.
-- `src/fence/line-notes.js` contains immediate sidecar `line-notes` / `notes` fence folding helpers.
-- `src/fence/render-markup.js` contains markup rendering path.
-- `src/fence/render-api.js` is API-mode plugin entry/orchestrator.
-- `src/fence/render-api-provider.js` contains provider normalization + payload generation helpers.
-- `src/fence/render-api-runtime.js` contains runtime apply/observe/clear helpers.
-- `src/fence/render-api-renderer.js` contains API renderer branch + payload transport wiring.
+## Current workflow
 
-Plugin flow:
-1. Parse fence info string and attrs (`{...}`) and merge into token attrs.
-1.5. Fold an immediate following `line-notes` fence (`notes` alias) into the previous code/samp fence token meta.
-2. Normalize attrs:
-   - Add language class (`langPrefix + lang`) unless `samp`.
-   - Normalize `start`/`pre-start`/`line-number-start` -> `data-pre-start` and append counter-set style.
-   - Normalize `line-number-skip` -> `data-pre-line-number-skip`.
-   - Normalize `line-number-set` -> `data-pre-line-number-set`.
-   - Forward sidecar line notes from token meta and mark note-enabled blocks with `data-pre-line-notes="true"`.
-   - Normalize `em-lines`/`emphasize-lines` -> `data-pre-emphasis`.
-   - Normalize `wrap`/`pre-wrap` -> `data-pre-wrap` + optional inline `preWrapStyle`.
-   - Normalize `comment-mark` -> `data-pre-comment-mark` for comment markers.
-3. Render mode branch:
-   - `highlightRenderer: 'api'`:
-     - Build payload ranges via `customHighlight.provider` (`shiki` via `highlighter.codeToTokens`, or `custom` via `getRanges`).
-     - Sanitize scope names for `CSS.highlights` and emit payload via `transport` (`env` / `inline-script`).
-     - Render escaped code HTML (token spans are not emitted).
-     - On provider errors, fallback by `customHighlight.fallback` (`plain` / `markup`).
-   - `highlightRenderer: 'markup'` (default):
-     - If `setHighlight` and `md.options.highlight` are enabled, call highlight.
-     - Pass `(content, lang, langAttrs)` using markdown-it's fence highlighter callback shape.
-     - A falsy highlight result falls back to escaped source, matching markdown-it's fence renderer contract.
-     - Otherwise escape HTML.
-4. Markup mode `<pre><code>` wrapper handling:
-   - If highlight output contains `<pre><code>`, parse and merge code attrs into token attrs and pre attrs into `preAttrs`.
-   - If `useHighlightPre` is true and parsing fails but `<pre>` exists, passthrough the highlight output as-is.
-5. Apply line features:
-   - In markup mode: only when not in highlight-pre passthrough.
-   - In api mode: `customHighlight.lineFeatureStrategy: 'hybrid'` keeps structural line features (`line-number-*`, `line-notes`, line-end spans) plus payload-backed `em-lines` / `comment-mark`; `'disable'` skips both groups.
-   - `setLineNumber`, `line-number-skip`, `line-number-set`, `setEmphasizeLines`, `lineEndSpanThreshold`, `comment-mark`, `line-notes`.
-   - Uses `splitFenceBlockToLines` to wrap lines and preserve tag balance (line split path is LF/CRLF-oriented; markdown-it fence content is LF-normalized).
-   - `comment-mark` pre-scan is intentionally deferred until after `useHighlightPre` decision.
-   - If highlighted output line count does not match source logical line count, `comment-mark`, `line-number-skip`, `line-number-set`, and `line-notes` are skipped to avoid wrong mapping.
-6. Render final `<pre><code|samp>` with ordered attrs.
+- `index.js` dispatches to `src/entry/markup-highlight.js` or `src/entry/custom-highlight.js`. The dispatcher imports both. Use a direct entry for load isolation. The latter exports runtime and payload helpers. Keep `custom-highlight-runtime` usable in browsers without the renderer.
+- In `src/fence/`, `line-notes.js` runs after block parsing. It calls `comment-notes.js` with a Shiki grammar or `comment-scanner.js` and folds valid adjacent note fences. During core processing use `readFenceInfo` in read-only mode. See [line notes](#code-block-line-notes) for recovery and layout.
+- `installFenceRenderer` in `render-shared.js` installs both the note rule and the active renderer. It prepares the token, merges attributes, resolves language and highlighter arguments, and handles counters, line splitting and timing. Preserve ordered attributes and language classes (`langPrefix + lang`, except `samp`). Normalize `start`, `pre-start` and `line-number-start` to `data-pre-start`, `em-lines` and `emphasize-lines` to `data-pre-emphasis`, `wrap` and `pre-wrap` to `data-pre-wrap`. Forward `line-number-skip`, `line-number-set` and `comment-mark` under `data-pre-*`. Mark annotated blocks with `data-pre-line-notes="true"`.
+- `render-markup.js` calls `md.options.highlight(content, lang, langAttrs)` when enabled for a nonempty language other than `samp`. Use a truthy result as HTML. Escape the source on a falsy result or when skipping the callback. For parsed `<pre><code>` wrappers merge code and pre attributes separately. With `useHighlightPre`, an unparsed pre passes through unchanged.
+- `render-api.js` sets up API mode. `render-api-provider.js` normalizes options and builds ranges. `render-api-renderer.js` owns fallback, payload IDs and transport. Emit escaped code without syntax spans. Only provider success receives an ID. `render-api-runtime.js` applies, observes and clears browser ranges.
+- `customHighlight.lineFeatureStrategy: 'hybrid'` retains structural features and adds emphasis and comment ranges. `'disable'` skips both. In markup, defer comment decoration until after the passthrough decision. On line-count mismatch skip source-mapped comments, advanced numbering and notes. Preserve LF, CRLF and CR. When reopening spans keep only safe quoted `class` and `style` attributes and never repeat IDs.
+
+## Reviewing option flows
+
+For a whole-plugin review, reconcile the dispatcher, both direct entries, `createCommonFenceOptions`, the custom provider defaults and validator, runtime helpers and theme factories. The README lists the main options. Include aliases, injected hooks and helper-only keys.
+
+- Trace markup with and without highlighting, parsed and unparsed `useHighlightPre`, API success, and provider failure with plain, markup or excluded fallback. Check which paths still consume token attributes, sidecar metadata and callback context.
+- Parse once and render the same tokens twice with fresh output environments. Keep the original attribute array and its pairs intact even on passthrough, fallback and exceptions. Provider callbacks see the ordered, normalized attributes during rendering. Direct renderer calls bypass core initialization.
+- Distinguish attribute forwarding, counter styles, structural wrappers and payload ranges. A disabled feature can share a scan with an enabled one. For example, notes may still require wrappers with `setLineNumber: false`.
+- Check provider calls and arguments alongside HTML, token attrs/maps, `env`, inline JSON and diagnostics. Exercise both transports with reused `env`. Verify inactive options with call counts or getters, including CSS-managed styles and single versus paired themes.
+- For browser changes, check actual range targets, version acceptance, variant changes, reapplication and cleanup. Record which paths were inspected, exercised or timed. State any combinations left untested.
 
 ## Options and compatibility notes
-- markdown-it 15 compatibility does not require a runtime shim: production code uses only public APIs on the active `md` instance (`md.utils`, rulers, and renderer rules), with no `markdown-it/lib/*` imports or plugin-side `Token` construction.
-- Package exports now provide explicit entrypoints:
-  - `@peaceroad/markdown-it-renderer-fence` (compat dispatcher)
-  - `@peaceroad/markdown-it-renderer-fence/markup-highlight` (markup-only load path)
-  - `@peaceroad/markdown-it-renderer-fence/custom-highlight` (custom-highlight mode load path)
-  - `@peaceroad/markdown-it-renderer-fence/custom-highlight-runtime` (runtime-only load path for browser apply/observe/clear)
-  - `@peaceroad/markdown-it-renderer-fence/theme/rf-basic` (optional color preset JS: Shiki theme + provider option helpers; does not replace browser runtime apply)
-  - `@peaceroad/markdown-it-renderer-fence/theme/rf-basic.css` (optional complete color preset CSS; not auto-loaded)
-  - `@peaceroad/markdown-it-renderer-fence/theme/line-number.css` / `theme/line-notes.css` (theme-neutral structural line-feature CSS; imported by both preset bases)
-  - `@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome` (optional one-color Shiki markup theme helper)
-  - `@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome.css` (optional complete one-color markup preset CSS; not auto-loaded)
-  - Split preset CSS exports are also available under `theme/rf-basic/{base.css,api/shiki.css,api/highlightjs.css,markup/highlightjs.css}` and `theme/rf-monochrome/{base.css,markup/highlightjs.css,markup/shiki.css}`.
-- `lineEndSpanThreshold` is the main option; `setLineEndSpan` is an alias.
-- `highlightRenderer` supports `'markup'` (default), `'api'`, and alias `'custom-highlight-api'`.
-- `customHighlight.provider`:
-  - `shiki`: requires `customHighlight.highlighter.codeToTokens`, and it must be synchronous. Shiki-owned color payloads still require a theme; CSS-managed output such as `shikiScopeMode: 'role'` with `includeScopeStyles: false` moves visible colors to consumer CSS.
-  - `hljs`: uses `customHighlight.hljsHighlight` (or `customHighlight.highlight`, or `md.options.highlight`) and supports highlight.js result object (`_emitter`) or HTML string result. Treat this as a compatibility bridge from highlight.js output to API payload ranges; prefer markup mode if normal highlight.js HTML is enough.
-  - `custom`: requires synchronous `customHighlight.getRanges` (escape hatch for precomputed/custom ranges).
-- `customHighlight.transport`:
-  - `env`: payloads are stored in `env.rendererFenceCustomHighlights[id]`.
-  - `inline-script`: payload is appended as `<script type="application/json" data-pre-highlight="...">`.
-  - In `env` mode, payload map/sequence are reset at render start to avoid stale payload carry-over when the same `env` object is reused.
-- `customHighlight.fallback` controls server-side fallback on API/provider errors: `plain` or `markup`.
-- `customHighlight.scopePrefix` is used when sanitizing scope names to CSS-safe highlight names.
-- Runtime helpers are exported: `applyCustomHighlights`, `observeCustomHighlights`, `clearCustomHighlights`, `shouldRuntimeFallback`.
-- Payload helpers are exported: `getCustomHighlightPayloadMap`, `renderCustomHighlightPayloadScript`, `renderCustomHighlightScopeStyleTag`.
-- Payload version helpers are exported: `customHighlightPayloadSchemaVersion`, `customHighlightPayloadSupportedVersions`.
-- Demo/runtime helper `test/custom-highlight/pre-highlight.js`:
-  - re-apply時の `::highlight(...)` style rule registry を保持し、同名でも CSS が変わった場合は更新ルールを追加できる。
-  - payload `scopeStyles` は `::highlight()` で有効なプロパティのみ出力（`color` / `background-color` / `text-decoration` / `text-shadow`）。
-- `onFenceDecision` option can be used as a debug hook to inspect per-fence branch decisions (renderer path, fallback, disabled features).
-- `onFenceDecisionTiming: true` adds `timings` to `onFenceDecision` payload (`totalMs`, plus branch counters such as `highlightMs` / `providerMs` / `lineSplitMs` / `attrNormalizeMs` when available).
-- API payload `scopeStyles` is emitted only when at least one scope has style data.
-- `customHighlight.includeScopeStyles: false` forces payload without `scopeStyles` even when styles are available (CSS-managed mode).
-- `customHighlight.theme` supports both:
-  - string (single-theme payload)
-  - object `{ light, dark, default? }` (dual-theme payload with additive `v:1` `variants`)
-- Optional `theme` exports:
-  - `rfBasicThemeName` / `rfBasicShikiTheme` / `rfBasicShikiThemeName`: CSS-variable Shiki theme for consumers that want a ready color theme object.
-  - `createRfBasicShikiCustomHighlightOptions()` / `createRfBasicHighlightjsCustomHighlightOptions()`: generic provider option helpers; callers still provide the actual Shiki highlighter or highlight.js module/function.
-  - `createRfBasicShikiRoleCustomHighlightOptions()`: recommended CSS-managed Shiki role profile (`role`, `includeScopeStyles: false`).
-  - `rfMonochromeThemeName` / `rfMonochromeShikiTheme` / `rfMonochromeShikiThemeName`: one-color Shiki markup theme from `theme/rf-monochrome`; not useful for API mode because `::highlight(...)` cannot apply `font-weight` / `font-style`.
-  - The complete color CSS preset is exported separately as `theme/rf-basic.css`; provider-specific split CSS is under `theme/rf-basic/`; `example/theme.css` is only a local wrapper for repository examples.
-  - Monochrome Shiki normal-scope overrides must stay narrow: a broad `meta.method.declaration ... storage.type` override also neutralizes `const` / `let` / `var` inside method bodies. Constructor-like tokens may remain bold rather than weakening common declarations.
-  - Monochrome typography defaults keep structural tokens bold, comments italic, metadata normal, and terminal `samp` tokens regular. highlight.js exposes numeric strong/normal weight variables; Shiki exposes `structuralFontStyle` / `commentFontStyle` because TextMate theme font styles are semantic rather than numeric.
-  - Monochrome preset CSS uses inherited `:lang(ja)` / `:lang(zh)` / `:lang(ko)` to keep CJK comments upright. The Shiki rule narrowly targets the preset's inline italic spans and needs `!important`; explicit `commentFontStyle: ''` remains the language-independent option.
-  - preset base CSS imports the package-owned theme-neutral line-number/line-notes layouts; example CSS files are wrappers/reference entrypoints, not a second implementation source.
-  - shared base CSS applies `color-scheme` to `pre` code/samp surfaces through `--rf-code-color-scheme` / `--rf-samp-color-scheme`, not to `:root`, so importing a component theme does not alter document-wide UA colors.
-- `customHighlight.shikiScopeMode` is the canonical Shiki naming option:
-  - `auto`, `color`, `semantic`, `role`.
-  - 旧 alias 名（`json` / `bucket` / `keyword-only` など）は未リリース整理で削除済み。
-  - `semantic` / `role` では `includeExplanation` を内部的に有効化して semantic scope 解決を使う。
-- `customHighlight.shikiRoleClassifier` can override role bucket mapping in `shikiScopeMode: 'role'`.
-- `customHighlight.shikiRoleLangResolver(lang, scopeCandidates, token)` can override language resolution used by role-mode token bucketing.
-- `customHighlight.shikiRoleLangAliases` can extend/override built-in alias mapping for role-mode language resolution.
-  - when `customHighlight.highlighter` exists, Shiki internal loaded-language aliases are used first.
-  - no hardcoded fallback aliases are applied by default.
-- `customHighlight` options now go through strict validation + normalization helper (`src/custom-highlight/option-validator.js`).
-  - invalid known enum-like values and unknown keys are normalized as before and emit warn-once diagnostics in `NODE_ENV=development`.
-- role-mode の既定分類は `src/custom-highlight/shiki-role.js` を公開入口に統一。
-  - `buildShikiRoleContext()` を共有し、base 判定と rule 判定で scope/token の再計算をしない。
-  - `classifyShikiScopeRoleBaseFromContext()` で base bucket を算出し、`src/custom-highlight/shiki-role-rules.js` の rule で後処理（legacy + v4）を適用。
-  - 空白トークンは context 構築前に早期 return (`text`) して role-mode の hot path を軽量化。
-  - scope 判定キャッシュ (`shikiScopeRoleCache`) は主要 bucket を含む全 base 判定結果を保持し、上限超過時に clear して無制限成長を防止。
-- package preset Shiki themeのscope groupは `src/custom-highlight/shiki-theme-role.js` に集約し、`theme/rf-basic/index.js` と role-mode が同じ定義を参照する。
-  - role-modeでは theme role bucket は低優先度のbaselineとして使い、既存の具体的なscope/token分類が勝つ。これにより theme scope group と分類器の乖離を抑えつつ、`title-class` / `variable-parameter` などの互換bucketを維持する。
-  - theme role resolver は、具体的なscope分類が `text` のまま残った場合だけ呼ぶ。scope文字列ごとの結果も上限付きMapでキャッシュし、role hot pathの余分な走査を避ける。
-- `shikiScopeMode: 'role'` の既定分類は、leaf scope だけでなく explanation の scope候補 + token content + language keyword set を使う。
-  - 言語解決は fence lang だけに依存せず、`source.*` / `text.*` scope候補も使って canonical language を推定する。
-  - 未知言語や未対応aliasは安全に scopeヒューリスティックへフォールバックする。
-  - 例: SQL の `true` を `literal` として扱う、HTML の `attribute-name` を `attribute` 優先で扱う。
-  - package preset themeとの整合では、genericな `meta` は装飾対象ではなくコンテナ扱いに近いため `text` 色に寄せる。`meta-shebang` など明確なものは個別バケットで扱う。
-  - ancestor `meta.*` scope名に `control` / `operator` などが含まれてもlexical roleへ昇格させず、具体的なleaf `variable.*` / `punctuation.*` を優先する。上流grammarのscope細分化でcontainer名が実トークン分類を上書きしないようにする。
-  - `keyword.operator` 全体を一括で `punctuation` 扱いしない。記号演算子として安全な下位scope + punctuation tokenだけを落とす。
-  - JSON property-nameの引用符、HTML本文、CSSのproperty value / color、SQL table/database名のように、Shiki explanationの広い候補で過剰分類されやすいものは、roleとして自然な局所ルールで補正する。
-  - token text fallbackは未分類/弱分類の補助として使い、`string` / `string-unquoted` のような強いscope分類は上書きしない。
-  - `punctuation.definition.*` / `punctuation.section.*` は、token自体がpunctuationである場合だけ汎用的にpunctuationへ寄せる。C/C++ directive、CSS selector marker、YAML anchor/alias marker、template interpolation delimiterなどの局所補正を兼ねる。
-  - curated matrixでは各言語のnon-whitespace role parityをおおむね98%以上に保つ。ただしholdout gateは過剰例外を避けるため、平均/floorベースの実用回帰検出として扱う。
-- `applyCustomHighlights` targets both `pre > code` and `pre > samp` in API mode.
-- Runtime highlight names are scope-based (shared across blocks), and `applyCustomHighlights` rebuilds/sets them per apply pass for the target root.
-  - Because `CSS.highlights` is document-global, use one canonical root (normally `document`) per document. Applying disjoint roots independently can replace same-named highlight ranges from another root.
-- `applyCustomHighlights(..., { colorScheme })` supports `'auto' | 'light' | 'dark'` for variant selection when payload has `variants`.
-- `applyCustomHighlights(..., { incremental: true })` skips re-apply only when payload, target block references, DOM text snapshots, and boundary references are unchanged.
-  - Payload digest/state build、DOM text snapshot、boundary reference取得はincremental modeでのみ実行（non-incremental pathはこのoverheadを避ける）。
-  - Payload objects mutated in place are detected from the current serialized payload rather than trusted by object identity.
-  - When incremental apply is needed, unchanged blocks reuse cached Range computation to reduce repeated TreeWalker work.
-- `applyCustomHighlights` は1回のapply pass内で、variant + scopeごとのruntime highlight名を再利用し、blockごとの再sanitizeを避ける。
-- `applyCustomHighlights` queries target code blocks before payload-script parsing and returns early when no targets are present (no-op fast path).
-- `applyCustomHighlights(..., { onRuntimeDiagnostic })` can emit runtime diagnostics for skipped blocks and invalid ranges (`block-skip`, `range-skip`, `runtime-skip`).
-- `observeCustomHighlights(root, options)` is an optional lazy wrapper around `IntersectionObserver`:
-  - default selector: `pre[data-pre-highlight]`
-  - on first intersecting entry (`once: true` default), it triggers `applyCustomHighlights`.
-  - `watchColorScheme: true` with `applyOptions.colorScheme: 'auto'` keeps runtime highlights in sync after `prefers-color-scheme` changes.
-- API provider hooks are normalized once at plugin init (`_customGetRanges`, `_hljsHighlightFn`, `_shikiTokenOptionBase`) to reduce per-fence branching overhead.
-- Repeated API-mode `.use()` on the same markdown-it instance keeps a single env-init core rule and updates the rule to use the latest normalized `customHighlight` option, avoiding duplicate env reset rules.
-- Runtime version policy options:
-  - `{ strictVersion: true }` accepts only `v: 1`
-  - `{ supportedVersion }` / `{ supportedVersions }` allows custom accepted payload versions.
-  - when `strictVersion` is `true`, it takes precedence and custom accepted versions are ignored.
-  - Payload `v` is transport schema version (independent from npm package version); package metadata mirrors this in `package.json > customHighlightPayload`.
-  - `v` is shared across providers by design (`engine` is provenance; runtime consumes one normalized payload shape).
+
+- Use public markdown-it 15 APIs on the active `md` instance. Production code needs no `markdown-it/lib/*` imports or plugin-side token constructor.
+- Check entry and theme exports in `package.json`, including complete and split CSS. The markup entry excludes provider and runtime imports.
+- `highlightRenderer` accepts `markup` (default), `api` and `custom-highlight-api`. Normalize hooks and error policy at setup. Check `src/custom-highlight/option-validator.js` for normalized enums and warn-once diagnostics for invalid values or unknown keys in development.
+- `customHighlight.transport` defaults to `env`. Reset `env.rendererFenceCustomHighlights` and its sequence at the start of each render. Retain only the current transport for the one init rule. With a reused instance and environment, test switching from API to markup, inline JSON and back to `env`. Clear the API keys when returning to markup. The `inline-script` transport emits JSON with `data-pre-highlight`. Escape script data and IDs in both individual and aggregate helpers.
+- Payload `v` identifies the shared transport schema. Check `customHighlightPayloadSchemaVersion` and `customHighlightPayloadSupportedVersions` against `package.json`. The `engine` identifies the provider. Sanitize names with `scopePrefix` and reserve generated suffixes against collisions. Emit `scopeStyles` only when enabled and populated. Reuse the first index for an identical name and normalized style. Check repeated alternate styles, including an unstyled occurrence, before merging contiguous ranges.
+- `provider-error` controls the server's `plain` or `markup` fallback through `fallbackOn`. `shouldRuntimeFallback` checks only runtime reasons (`api-unsupported`, `range-invalid`, `apply-error`) and the policy, without initializing a provider.
+- `onFenceDecision` reports renderer, fallback and disabled features once per fence. `onFenceDecisionTiming: true` adds `totalMs` and available stage timings such as `highlightMs`, `providerMs`, `lineSplitMs` and `attrNormalizeMs`.
+
+## Provider checks
+
+With `markdown-it-plugin-dev`, use `references/syntax-highlighting-and-themes.md` for common rendering, browser and CSS contracts. Add `references/shiki.md` or `references/highlightjs.md` for the provider under review. The repository tests and installed dependencies determine current behavior.
+
+- Trace `src/fence/render-api-provider.js` with the exact display source. The custom provider requires synchronous `getRanges`. Check UTF-16 slices, scope names and rendered CSS separately. In-bounds offsets can select the wrong text. Two different roles can share a color.
+- Compare old and new outputs for each supported input shape. Also compare different shapes for the same highlighted source. A passing before/after check can preserve an existing discrepancy between paths.
+
+### Shiki
+
+- `customHighlight.highlighter.codeToTokens` must be synchronous. Check the language passed, the `text` retry after an exception and the actual tokenizer options. `shikiScopeMode` accepts `auto`, `color`, `semantic` and `role`. Only the latter two request `includeExplanation: 'scopeName'`. Removed names such as `json`, `bucket` and `keyword-only` are not aliases.
+- A single theme name or `{ light, dark, default? }` controls tokenization. With styles, keep both variant keys and tokenize once per distinct theme. With `includeScopeStyles: false` tokenize only the default theme and omit variants. A custom `shikiRoleClassifier` still receives token style.
+- In `src/custom-highlight/shiki-role.js`, consider a `shikiRoleLangResolver` candidate, the fence language and scope-derived candidates. For each key, recognize a canonical keyword language first. For alias lookup, `shikiRoleLangAliases` takes precedence over the highlighter's loaded aliases. Test a conflicting alias and a canonical name. With no usable fence language, check `source.*`, `text.*` and `meta.embedded.block.*` and allow scope-based fallback.
+- Keep `classifyShikiScopeRole` as the classification entry. Share `buildShikiRoleContext` between base classification and the legacy and v4 rules in `shiki-role-rules.js`. Reuse `shiki-theme-role.js` scope groups in the preset and for unresolved roles. Let specific lexical evidence win. Keep whitespace handling early and scope caches bounded.
+- Prefer meaningful classification to a perfect color score. Protect concrete leaves from `meta.*` ancestors, strong strings from keyword guesses and embedded code from Markdown list scopes. Check operator punctuation, JSON property quotes, SQL identifiers, HTML attributes and text, CSS values, directive markers, YAML anchors and interpolation with nearby negative examples.
+- Limit per-fence reuse to the same trimmed token and ordered candidates. Bypass it for classifier and resolver hooks. `shikiRoleSkipWhitespace` is opt-in for CSS-managed roles with the built-in classifier. Skip only verified standalone ASCII spaces and tabs. Advance offsets even when positions are implicit.
+
+### highlight.js
+
+- Ordinary markup uses the HTML string. For API output `createRfBasicHighlightjsCustomHighlightOptions({ hljs })` retains the full result. At setup, `customHighlight.hljsHighlight` wins over `customHighlight.highlight` and then `md.options.highlight`. The API callback gets a context object as its third argument. A synchronous throw with a nonempty language other than `plaintext` triggers one retry with `plaintext` before the fallback policy applies.
+- Test direct and indexed ranges, `_emitter.rootNode`, a string and `{ value }` separately. Ranges take precedence over an emitter, which takes precedence over HTML. Verify `includeScopeStyles` on the shared custom and hljs range normalizer, including unused getters when disabled. In `src/custom-highlight/hljs.js`, discard a malformed or mismatched tree before retrying `value`. Allow one omitted final newline. If neither representation matches, use the existing `provider-error` policy. Keep a valid plaintext result unstyled.
+- Compare `function greet() {}` and `class Tree extends Node {}`. Both result forms must preserve `title-function` and `title-class-inherited`. Consume only adjacent compound classes with the expected underscore depth. Check the exact `::highlight(...)` names in `theme/rf-basic/api/highlightjs.css`. The markup rule `.hljs-title` also matches modified classes. The API preset needs an exact selector for each name. Check `Node` explicitly in both palettes.
+- The HTML bridge shares quote-aware tag boundaries with the wrapper parser. Exercise tabs, `data-class`, quoted `>`, exact tag names, nested spans, `<br>` and decoded UTF-16 offsets. Preserve leading spaces and newlines.
+
+### Presets
+
+- Use `theme/rf-basic` for `rfBasicShikiTheme` and the Shiki and highlight.js option factories. `createRfBasicShikiRoleCustomHighlightOptions()` selects CSS-managed role scopes. Import the public CSS separately. `theme/rf-monochrome` relies on markup for weight and italics. Neither JS helper applies browser ranges.
+- Preserve structural bold, italic comments, regular metadata and terminal `samp` text in monochrome. highlight.js uses weight variables and Shiki uses `structuralFontStyle` and `commentFontStyle`. Keep Shiki selectors narrow. Broad method overrides can neutralize declarations in the body. Keep CJK comments upright via inherited `:lang()` selectors and narrowly scoped `!important` for owned italic styles. An empty `commentFontStyle` disables italics across languages.
+- Both bases import the public `theme/line-number.css` and `theme/line-notes.css`. Examples are wrappers. Scope `color-scheme` to code and terminal surfaces via `--rf-code-color-scheme` and `--rf-samp-color-scheme`. Leave `:root` alone.
+
+### Browser runtime
+
+- Apply to both `pre > code` and `pre > samp`. Use one canonical root per document because `CSS.highlights` is document-global. Separate roots can replace registrations with the same name. Update dynamic styles for changed rules. Support color, background color, text decoration and text shadow in payloads. Preset styling is separate.
+- `strictVersion: true` accepts only v1 and takes precedence over `supportedVersion` and `supportedVersions`. Check `onRuntimeDiagnostic` for `block-skip`, `range-skip` and `runtime-skip`.
+- Incremental apply validates versions, current serialized payloads, block identity and the selected variant before reusing ranges. In browsers a `MutationObserver` tracks code/samp content. Drain queued edits before synchronous reuse and check for collapsed ranges after a block move. Without an observer, compare text and boundary nodes.
+- In incremental mode, reuse parsed script data only for the same element with unchanged text. Recheck IDs, document order and version policy. Recompute the digest for caller-owned `payloadMap` entries, including after switching from an equivalent script payload.
+- Content observers invalidate cached blocks. Call `applyCustomHighlights` explicitly after DOM changes. Reuse unaffected ranges and scope registrations. Normal apply avoids payload serialization and content monitoring.
+- Query targets before reading payload scripts. If the last block disappears, reapply or call `clearCustomHighlights` to release owned registrations and observers.
+- `observeCustomHighlights` uses `IntersectionObserver` on `pre[data-pre-highlight]` by default and stops after the first intersection with `once: true`. Check manual `applyNow()` when observation is unavailable. Resolve `colorScheme` (`auto`, `light` or `dark`) only for variants. With `watchColorScheme: true` and `auto` the watcher and apply method share the same media query source. `applyOptions.matchMedia` takes priority.
+
+## Line features
+
+- `lineEndSpanThreshold` takes precedence over `setLineEndSpan`, including an explicit zero. Format and escape the spacer only for a positive threshold.
 - `useHighlightPre` keeps highlight-provided `<pre><code>` and disables line-splitting features; parsed wrappers also remain `<code>`, so `<samp>` conversion is not possible in this mode.
 - `line-number-start` is a long-form alias of `start`; rendered output still uses `data-pre-start`.
 - `line-number-skip` adds `pre-line-no-number` on targeted line wrappers (line-number mode only); consumer CSS should suppress increment on `span.pre-line.pre-line-no-number::after`.
-- `line-number-set` adds per-line `counter-set:pre-line-number ...;` style on targeted line wrappers (line-number mode only, matching the project CSS contract where `span.pre-line::after` increments the counter after the label is shown).
+- `line-number-set` by default adds per-line `counter-set:pre-line-number ...;` style on targeted line wrappers (line-number mode only, matching the project CSS contract where `span.pre-line::after` increments the counter after the label is shown).
 - `line-number-reset` was removed; conflicting old attrs are dropped during normalization rather than treated as aliases.
-- `setPreWrapStyle` controls inline style output for pre-wrap; data-pre-wrap is still added.
-- `comment-mark` applies to code blocks and relies on line splitting.
-- Sidecar line notes use a separate immediate fence:
-  - canonical: `line-notes`
-  - alias: `notes`
-  - immediate folding is fail-closed; if any non-empty line is malformed, a note entry is incomplete, or the same note start line appears twice, the fence remains a normal literal code block
-  - syntax: `N: text`, `N-M: text`, `N：text`, `N-M：text`
-  - per-note attrs can be appended in markdown-it-attrs style on the header line for single-line notes, e.g. `5: cache lookup key {width="8rem"}`
-  - multiline notes may instead use an attrs-only continuation line, e.g. `  {width="11rem"}`, so note text stays separate from metadata
-  - indented continuation lines append multiline note text to the previous note
-  - note text stays outside `<code>/<samp>` to keep copy semantics cleaner than in-code note spans
-  - rendered HTML keeps note text outside `<code>/<samp>` in a sibling `pre-line-note-layer`; anchor lines carry `pre-line-has-end-note` and `data-pre-line-note-from/to`, while the inline `pre-line-content` span carries `anchor-name` plus `aria-describedby`, and note items render with stable `id` + `role="note"`
-  - supported per-note attrs are intentionally narrow for now: `width` only, validated as a simple CSS length (`px` / `em` / `rem` / `ch` / `vw` / `%` ...)
-  - note items render as sibling `.pre-line-note` blocks with `position-anchor`; safe non-overlapping layouts are marked with `data-pre-line-notes-layout="anchor"` for CSS anchor positioning, otherwise CSS may fall back to a below-block list
+- `wrapIndent` defaults to no additional indentation. A non-negative integer `wrap-indent` overrides it, including zero. Apply only for explicit wrapping or an actual line-note plan. `setPreWrapStyle: false` suppresses the inline rules and preserves `data-pre-wrap` and `data-pre-wrap-indent` when applicable. Keep hard breaks and copied text intact.
+- `omitInlineStyles: true` suppresses renderer-owned wrapping, indentation and counter styles. Preserve author and highlighter styles. Ordinary numbering starts at 1 in CSS. Non-default starts and resets use `data-pre-line-label` on visible rows. When notes require wrappers with a disabled or invalid start, keep `data-pre-start` and set `data-pre-line-numbers="false"`. The removed `setInlineStyle` option throws at setup.
+- Test a multiline highlight.js comment with `em-lines` and `comment-mark` separately, with and without numbering. Verify exactly which text each wrapper contains. Only skip balancing for complete, nested spans on a line with no pending outer tags. Check mixed tags and multiline continuations on the general path.
 - `setEmphasizeLines: false` now skips `em-lines` parsing on the hot path.
 - `line-number-skip` / `line-number-set` values are forwarded during attr normalization and parsed lazily only when line-number rendering needs them.
-- `line-notes` are folded in a core rule after block parse; output HTML is merged into the previous fence wrapper rather than emitted as a second standalone block, and the previous fence token `map` is extended to cover the absorbed sidecar fence lines.
-  - The core rule has a cheap source sentinel (`notes`) before scanning token pairs, and uses a small info-name scanner instead of regex/set lookup for the sidecar fence hot path.
-  - Valid sidecars are removed with one in-place read/write compaction pass, preserving `state.tokens` identity without repeated `splice()` tail shifts; copying starts only after the first fold, so sentinel false positives stay write-free.
-- `line-notes` render structurally in markup mode and in API mode when `customHighlight.lineFeatureStrategy !== 'disable'`; API payload-backed `em-lines` / `comment-mark` follow the same strategy gate.
-- `em-lines` parser accepts open-ended ranges (`3-`, `-2`), normalizes reversed ranges (`5-3` -> `3-5`), sorts ranges, and coalesces overlapping/adjacent ranges before markup wrapping or API payload generation.
-- `comment-mark` scanning is skipped when `useHighlightPre` passthrough is active.
-- `comment-mark` line detection uses a single-pass logical-line scanner in markup mode and API line-feature payload generation to avoid `split()` / `trimStart()` allocations on long blocks.
-- `line-notes` are skipped when `useHighlightPre` passthrough is active.
-- `start` / `line-number-start` line numbering is activated only for non-negative safe integers (`0` is allowed); invalid/empty values keep `data-pre-start` but do not enable counter style or line-number wrapping. When active, emitted `counter-set` uses the displayed start value and relies on the CSS contract that increments in `span.pre-line::after`.
-- Logical line counting for mismatch guards accepts CRLF/LF/CR, is shared for source and highlighted content, and is computed lazily only when advanced line-number controls, emphasis normalization, comment-mark guards, or a highlighter output without a trailing newline needs it.
-- When a highlighter removes only the trailing newline while preserving the source logical line count, the final logical line still receives line wrappers and a balanced emphasis close tag. Mismatched highlighter output keeps the legacy trailing-fragment guard.
-- `setLineNumber: false` forwards normalized `data-pre-*` attrs but skips start-number parsing, counter style injection, advanced range parsing, and line splitting.
+- Markup and hybrid API output use one `.pre-lines-emphasis` wrapper per merged run unless the run crosses a range-note boundary that requires a split. Preserve the final newline inside the wrapper and outside the API range. Blank lines can have a wrapper without a nonempty range. Plain fallback retains the structural features when enabled. Markup fallback checks its own rendered line count.
+- `em-lines` and `line-number-skip` accept open ends (`3-`, `-2`) and explicit reversed ranges (`5-3`). Keep an omitted end unbounded until after reversal, so `5-` selects nothing in a three-line fence. Sort and coalesce adjacent or overlapping ranges.
+- In markup, count source lines and locate comment starts in one scan when both are needed. In API mode, collect comment ranges and emphasis offsets together. Skip line decoration in highlighter-owned markup.
+- `start` / `line-number-start` line numbering is activated only for non-negative safe integers (`0` is allowed); invalid/empty values keep `data-pre-start` but do not enable counter style or line-number wrapping. When emitted, `counter-set` uses the displayed start value and relies on the CSS contract that increments in `span.pre-line::after`.
+- `scanLogicalLines` uses LF searches for normalized source and `scanMixedLines` for CR or CRLF. Compare LF and mixed endings separately when changing these loops. Check mapping only when needed by line features or a trailing highlighted fragment.
+- When a highlighter removes only the trailing newline while preserving the source logical line count, the final logical line still receives line wrappers and a balanced emphasis close tag. Shiki classic can append an empty `<span class="line"></span>` after the final newline. Preserve that HTML and exclude the placeholder from line mapping only if the source line count confirms it. Mismatched highlighter output keeps the trailing-fragment guard.
+- `setLineNumber: false` forwards normalized `data-pre-*` attrs and skips start-number parsing, counter injection and advanced numbering controls. Other active features can still split lines.
 - Option-derived HTML attribute content such as `lineEndSpanClass` and inline payload IDs is escaped before interpolation.
-- `shouldRuntimeFallback()` recognizes all runtime-side default reasons: `api-unsupported`, `range-invalid`, and `apply-error`; `provider-error` remains a server-render fallback reason.
-- markdown-it fence `token.content` is effectively LF-normalized; mismatch guard mainly protects against highlighter-side newline transformation.
-- language class からの再抽出は class token split ベースで実装（`#` / `+` を含む言語名、例: `c#`, `c++` を保持）。
+- Recover language classes by splitting class tokens so `c#` and `c++` keep their punctuation. Match whole `pre` and `code` tag names case-insensitively. Check `<PrE>`, `<pre-view>`, HTML comments and quoted tag text before deciding passthrough. The wrapper scanner handles highlighter fragments only.
 
-## Known concerns / trade-offs
-- HTML attr parsing uses regex; unusual attribute values with `>` could break parsing.
-- `<pre>` detection is a simple substring check; it handles `<pre>`/`<PRE>` but does not parse full HTML.
-- Passthrough mode (`useHighlightPre`) skips line-based features by design to avoid HTML breakage.
-- `splitFenceBlockToLines` is the heaviest path and runs only when line features are enabled.
-- In api mode, highlight scope names must be sanitized and de-collisioned before `CSS.highlights.set(name, ...)`.
-- Runtime CSS generation for per-scope styles is appended dynamically; style property support depends on browser custom highlight support.
-- SPA/incremental rendering requires explicit runtime trigger (`applyCustomHighlights`) unless consumer provides its own auto-run hook.
+## Code block line notes
+
+For authoring examples of line notes (行注・引き出し線), see [Line notes](README.md#line-notes). For the DOM contract see [Line features and copy semantics](docs/code-highlighting-design.md#8-line-features-and-copy-semantics). When using `markdown-it-plugin-dev`, read its `references/code-block-line-notes.md` for the worked example, grammar boundaries, layout and regression checks. The feature also works without highlighting.
+
+### Extraction and recovery
+
+- `renderer_fence_line_notes` runs after `block`. Match the next fence token by the complete name `line-notes` or `notes`. A numeric sidecar takes priority and targets original lines from 1, even in `samp`. Keep malformed sidecars, incomplete entries and duplicate starts literal. Accept `:` and `：`, two-space or tab continuations and validated `width` on the header or its own indented line. Preserve blank continuations and invalid width text.
+- `lineNoteComments` defaults to off. Enable it with `true` or `{ highlighter }`. Use a supplied Shiki grammar or reuse the Shiki API provider's highlighter. Plain and highlight.js paths can use the built-in scanner. Keep lexical state per fence and preserve uncertain input. An unlabelled fence can use an explicit `comment-mark` for standalone single-line notes only. Skip unknown languages, `samp`, disabled API line features and highlighter-owned markup.
+- A trailing `{note}` targets its own line. Consecutive standalone text notes form one explanation for the next code line. A `{note-start}` range ends on code with a trailing `{note-end}`. Resolve `[^name]` once per matching definition in the adjacent fence. Reject ambiguous targets, incomplete ranges and duplicate, missing or unused definitions as a unit. Use the footnote grammar helpers without installing document footnotes.
+- During extraction, change only note metadata and the map extension for a folded sidecar. Store notes in `__rendererFenceLineNotes` and cleaned code plus any named sidecar in `__rendererFenceCommentNotes`. Render from a copy with independent attribute pairs. Later core rules can still change attributes. On a markup mapping failure restore the original code and folded named definitions. A folded numeric sidecar has no extraction retry.
+- Retain source and token guards, in-place compaction after the first fold and the scan limit at the last candidate plus any required target. Avoid invoking highlight callbacks for discovery. Walk sorted notes with a cursor. Check both provider calls and HTML when optimizing.
+
+### Layout and copy
+
+- Keep logical code lines, displayed counters, note indices, CSS rows and UTF-16 offsets independent. Use the same cleaned code for highlighting, `em-lines`, numbering controls, copying and API ranges. A soft wrap never adds source characters or another logical line.
+- Render one `ol.pre-line-note-layer` after `pre`. Sort by logical start. Link `.pre-line-content` to the note body through `aria-describedby` and keep `.pre-line-note-ref` empty. Retain both fragment links. Keep each annotated block’s line breaks inside `.pre-line`, after any single-line reference. Verify native selection across blank rows separately from exact `textContent`.
+- `theme/line-notes.css` keeps a numbered list below the block on narrow containers, unsupported layouts and overlapping numeric ranges. At `46rem` or wider with container queries, subgrid and typed `attr()`, align notes on the right. Keep single-line leaders after the final wrapped glyph. Each disjoint `.pre-line-range` sizes its own bracket and occupies one outer row. Changing one range must leave other brackets and the common note column in place.
+- Keep geometry in `data-pre-row-count`, `data-pre-row`, `data-pre-row-span` and `data-pre-note-width`. No inline layout styles are needed. Count complete ranges as one row when setting emphasis spans. Split wrappers if an emphasis boundary cuts through a range. Preserve the merged logical ranges in the API payload.
 
 ## Tests
-- highlight.js, shiki inline, shiki classic, shiki classic passthrough, comment lines.
-- custom-highlight fixtures under `test/custom-highlight/`:
-  - `api-env-basic` (HTML + payload JSON)
-  - `api-fallback-plain`
-  - `api-fallback-markup`
-  - `api-fallback-markup-decision` (`onFenceDecision` reports the API provider error + markup fallback once, instead of emitting a plain markup decision)
-  - `api-inline-script`
-- runtime mock-DOM tests in `test/test.js`:
-  - `custom-highlight-runtime-reapply` (SPA-style re-render + external re-apply trigger)
-  - `custom-highlight-runtime-inline-script` (inline payload script parsing path)
-  - `custom-highlight-runtime-payload-script-id` (non-CSS-safe aggregate script IDs are matched without dynamic selector interpolation)
-  - `custom-highlight-runtime-invalid-root` (apply/clear fail closed for roots without a queryable document)
-  - `custom-highlight-runtime-incremental-skip` (incremental no-op path for unchanged DOM/payload)
-  - `custom-highlight-runtime-incremental-in-place-mutation` (same-reference payload/text mutation invalidates the correct cache path)
-  - `custom-highlight-runtime-fallback-reason-contract` (runtime/server fallback reason boundary)
-  - `custom-highlight-runtime-version-policy` (strict/custom payload version acceptance, including strict precedence over `supportedVersion(s)`)
-  - `custom-highlight-runtime-incremental-partial-reuse` (incremental partial path: unchanged block range reuse)
-  - `custom-highlight-runtime-incremental-scope-diff-update` (incremental scope diff: changed scope set / removed scope delete only)
-  - `custom-highlight-runtime-diagnostics-hook` (runtime skip/invalid diagnostics callback)
-  - `custom-highlight-runtime-lazy-observer` (`observeCustomHighlights` lazy apply path)
-- adapter/helper tests in `test/test.js`:
-  - `api-hljs-provider` (highlight.js -> payload conversion path)
-  - `api-hljs-html-string-provider` (highlight.js HTML-string bridge, exact tag matching, wrapper parsing, class selection, and entity offsets)
-  - `api-shiki-provider-missing-highlighter` (`provider: shiki` misconfiguration falls back to plain without payload by default)
-  - `api-shiki-provider-scope-mode-semantic` (canonical scope mode option)
-  - `api-shiki-provider-scope-mode-role` (canonical `role` mode behavior)
-  - `api-shiki-provider-role-classifier` (custom role bucket mapping)
-  - `api-shiki-provider-role-lang-resolver` (scope-derived language fallback in role mode)
-  - `api-shiki-provider-role-lang-resolver-hook` (custom language resolver hook path)
-  - `custom-highlight-payload-helper` (env payload script rendering path)
-  - `custom-highlight-payload-schema-version` (payload `v` follows exported schema constant contract)
-  - `custom-highlight-env-reuse-reset` (same env reused across renders does not accumulate stale payload IDs)
-  - `custom-highlight-option-validation-warn-once` (invalid known values and unknown customHighlight option diagnostics are warn-once)
-- provider coverage suite (separate file):
-  - fixture: `test/custom-highlight/provider-role-fixtures.json`
-  - runner: `test/custom-highlight/provider-role-coverage.test.js`
-  - holdout fixture (more complex samples): `test/custom-highlight/provider-role-holdout-fixtures.json`
-  - holdout runner (role parity vs shiki color): `test/custom-highlight/provider-role-holdout-parity.test.js`
-  - Shiki test prewarm helper: `test/custom-highlight/shiki-prewarm.js`
-    - retries only the known transient Shiki `startIndex` TypeError a few times; deterministic failures still throw.
-  - verifies payload basics (`v`, `textLength`, range bounds, scope index bounds) plus shiki role buckets and hljs-mapped buckets.
-  - shiki provider checks in this suite use `shikiScopeMode: 'role'`.
-  - fixture language matrix: `javascript`, `typescript`, `python`, `bash`, `json`, `html`, `css`, `yaml`, `sql`, `go`, `rust`, `java`, `ruby`, `csharp`, `php`, `cpp`, `c`, `hcl`.
-  - fixtureごとに `providers` を持てる（例: `hcl` は `["shiki"]` のみ）。
-  - validates practical bucket parity, not full 1:1 scope taxonomy identity between providers.
-  - demo generator: `test/custom-highlight/build-provider-role-demos.js` (`npm run build:demo:provider:role`)
-  - unified comparison example generator: `example/build-custom-highlight-compare.js` (`npm run build:example:custom-highlight`)
-  - role mismatch analyzer: `test/custom-highlight/provider-role-mismatch-report.js`
-    - run: `node test/custom-highlight/provider-role-mismatch-report.js`
-    - optional detail: `node test/custom-highlight/provider-role-mismatch-report.js example/custom-highlight-provider-matrix.html java --detail`
-    - compares `Shiki/color` vs `Shiki/role` and reports semantic-scope/token-level residuals.
-    - grouped CSS selectors containing multiple `::highlight(...)` names are parsed, so missing style mappings are not mistaken for role mismatches.
-  - holdout parity is a practical role-parity regression gate for the package preset theme, not a requirement to clone Shiki's full scope taxonomy. Current gate checks average non-whitespace parity plus a minimum-language floor.
-  - matrix exampleの Shiki theme / provider option は public package entrypoint の `theme` helper を使い、CSS-managed `::highlight(...)` / highlight.js markup styles は `theme/rf-basic/index.css` の optional preset theme を展開して使う（third-party theme CSS からの自動抽出はしない）。
-  - `example/custom-highlight-provider-matrix.html` には一致率の可視化（全体サマリ / 言語別テーブル / 言語セクション内メトリクス）を出力。
-- markup robustness test:
-  - fixture: `test/example-markup-pre-attrs.txt` (quoted `>`, mixed quoted/unquoted attrs, boolean attrs + style merge in `useHighlightPre` wrapper path)
-  - `fence-decision-hook` (`onFenceDecision` receives markup branch decisions with disabled feature list)
-  - `fence-decision-hook-timing` (`onFenceDecisionTiming` includes timing counters)
-- provider contract test (separate file):
-  - runner: `test/custom-highlight/provider-contract.test.js`
-  - verifies strict payload invariants across providers/modes:
-    - payload version contract
-    - scope naming format
-    - range boundary invariants
-- passthrough test includes wrap + em-lines to verify attribute merging and disabled line-splitting.
-- start-invalid fixture verifies `start=""`, non-numeric, and decimal inputs do not activate line-number processing.
-- advanced line-number fixture (`example-line-number-advanced.txt`) verifies `line-number-start`, `line-number-skip`, `line-number-set`, open-ended skip ranges, overlap invalidation, and canonical `data-pre-*` paths.
-- line-note fixture (`example-line-notes.txt`) verifies immediate sidecar folding, per-note width attrs, `notes` alias, full-width colon parsing, multiline notes, and range-note anchors.
-- comment-mark mismatch fixture (`example-comment-line-mismatch.txt`) verifies comment marking is skipped when highlighted logical line count diverges from source.
-- mixed-newline inline test verifies CRLF/LF mixed markdown still maps line features correctly.
-- mixed-newline case is kept inline in `test/test.js` (not file fixture) to avoid Git line-ending normalization masking the scenario.
-- `test/test.js` includes targeted advanced line-number edge tests for line-count mismatch fallback, `useHighlightPre` disablement, API hybrid output, tag-bearing highlight HTML, highlighter output without a trailing newline, and `setLineNumber: false` hot-path disablement.
-- `test/test.js` verifies option-derived class/ID escaping and the parsed `useHighlightPre` `<code>`/`<samp>` contract.
-- `test/test.js` includes an overlapping/out-of-order emphasis regression test that checks balanced markup and one coalesced API range.
-- `test/test.js` also includes targeted line-note edge tests for non-adjacent sidecar fences, malformed-sidecar fail-closed behavior, duplicate-start fail-closed behavior, source-map merge, line-count mismatch fallback, `useHighlightPre` disablement, and API hybrid output.
-- Theme contrast checker:
-  - runner: `test/theme/contrast-check.js`
-  - run: `npm run test:theme:contrast`
-  - validates light/dark OKLCH token contrast for code, samp, muted text, and syntax roles.
-- `npm test` prints `Passed all test.` only once at the end when all suites succeed.
+
+Run `npm test` for the Node suites. The two live browser checks below are separate. For a focused review, start with the relevant checks.
+
+### Renderers, options and providers
+
+- `test/test.js` exercises the entries, highlighters, hook timing, option validation and env reuse. Check the `test/custom-highlight/api-*` fixtures for both transports, plain and markup fallback and the single fallback decision. Include parsed wrappers, passthrough, missing highlighters, custom classifier/resolver hooks, payload helpers and escaping.
+- For line features use `test/example-markup-pre-attrs.txt`, `test/example-line-number-advanced.txt` and `test/example-comment-line-mismatch.txt`. Keep CRLF and mixed endings inline to avoid Git normalization. Cover invalid starts, open and reversed ranges, emphasis runs, removed final newlines, disabled numbering and mapping failures.
+- `npm run test:provider:contract` runs `test/custom-highlight/provider-contract.test.js` and `test/custom-highlight/highlightjs.test.js`. Compare full objects and HTML strings for identical names and offsets, then compare foregrounds against markup. Verify schema, prefixes, offsets, dual themes, both transports, blank lines, non-BMP text, hljs HTML and style-bearing ranges. In `test/test.js` also check `api-hljs-provider` and `api-hljs-html-string-provider`.
+- `test/line-note-comments.test.js` covers multilingual recognition, recovery, plugin order, source preservation, style omission and rows. `test/example-line-notes.txt` and `test/test.js` cover numeric sidecars, continuation widths, duplicates, malformed and non-adjacent fences, map extension and highlighter mismatches.
+
+### Classification and themes
+
+- Use `npm run test:provider:role` for curated fixtures and `npm run test:provider:role:holdout` for independent samples in `test/custom-highlight/`. Respect the per-fixture provider list. Check representative roles at source offsets. For Shiki roles, the curated matrix requires at least 98% foreground agreement on non-whitespace per supported sample. Independent holdouts check a 95% mean and an 85% floor. Keep role meaning separate from color scores. Include real modules and embedded languages. Wrap Markdown containing backtick fences in tilde fences. The Shiki prewarm helper retries only the known transient `startIndex` error.
+- On a Shiki upgrade, run `npm run check:shiki` locally. Review role changes and edited inputs separately. Use `npm run check:shiki -- --update` only to accept a reviewed baseline. Keep snapshot writes out of the automatic tests.
+- Use `npm run build:demo:provider:role` for role demos and `npm run build:example:custom-highlight` for the unified comparison. Rebuild `example/custom-highlight-provider-matrix.html` before `npm run test:provider:matrix` or `npm run test:provider:role:mismatch`. For detail, run `node test/custom-highlight/provider-role-mismatch-report.js example/custom-highlight-provider-matrix.html java --detail`. The matrix audit in `npm test` checks the committed table and inspector against tokens, CSS and payloads. Its highlight.js comparison uses markup colors as the reference. Check the full result and `.value` separately for compound scopes.
+- Use public theme factories and the expanded preset CSS. Account for grouped selectors and multiple `::highlight(...)` rules. Keep Shiki defaults in displayed examples and `mergeWhitespaces: false` for separate diagnostics. Distinguish raw TextMate scopes from merged payload names and exclude unsupported languages from averages.
+- `npm run test:theme:contrast` checks gamut before contrast. Check both screen palettes for code, terminal text, counters, notes and roles. Keep `em-lines` and `comment-mark` backgrounds transparent even when overlapping. Draw emphasis once with the leading border on `.pre-lines-emphasis`. Preserve custom payload styles while keeping preset highlight rules free of text shadows.
+- For shared CSS changes rebuild the color and monochrome comparisons with `npm run build:example:custom-highlight` and `npm run build:example:monochrome-highlight`. In a browser check gutters, wrapped and unnumbered runs, selection, `innerText` and applied ranges. Check inverted `samp` surfaces, CJK comments and terminal text in print preview.
+
+### Browser and runtime
+
+- In `test/test.js` exercise initial apply, reapply, removal and partial reuse. Check aggregate script IDs with selector syntax, inline edits and removal, invalid JSON, script order, direct map mutation, version policy, diagnostics, lazy observers and color changes. Check the live target text as well as registration counts.
+- Serve the repository over HTTP. Open `test/custom-highlight/runtime-browser.test.html` in a browser with the Custom Highlight API and check for `Passed`. Verify emphasis before and after apply, same-text replacements, an interior-line edit, observer delivery, block reattachment, changed and removed scripts, and last-block removal.
+- After note output or layout changes, run `npm run build:example:line-notes` and serve the repository over HTTP. Open `test/line-notes-browser.test.html` and check for `Passed`. This separate page exercises `example/line-notes-sample.html` with plain, highlight.js and Shiki markup. Check both directions of navigation, adjacent tall notes, a 300-character token, independent brackets, blank-line selection and the wide–narrow–wide transition. Check Chromium and Firefox for selection changes.
+- For annotated API changes, also apply the runtime to an actual hybrid block, resize it, and inspect the registered text and offsets. The markup sample alone cannot verify API behavior.
 
 ## Performance workflow
-- Benchmark script: `test/performance/benchmark.js`
-- Run: `npm run test:performance`
-- Highlighter comparison: `test/performance/highlighter-benchmark.js`
-- Run: `npm run test:performance:highlighter`
-- Provider mode comparison (`markup/api` x `shiki/highlight.js`): `test/performance/provider-mode-benchmark.js`
-- Run: `npm run test:performance:provider-modes` (alias: `npm run test:performance:role`)
-- Runtime apply micro-benchmark: `test/performance/runtime-apply-benchmark.js`
-- Run: `npm run test:performance:runtime`
-- Optional knobs: `--samples`, `--iterations`, `--warmup`
-- The benchmark batches short inputs and reports median/p95 ms-per-render to reduce timer noise.
-- For optimization validation, compare `HEAD` and current branch with the same corpus and alternate run order (A/B then B/A) to reduce order bias.
 
-## Highlighter note (current local benchmark)
-- In this repository's Node benchmark corpus, `highlight.js` is significantly faster than `shiki` for render throughput.
-- `shiki` also has one-time highlighter initialization cost.
-- Keep this as an environment-dependent observation; rerun local benchmark before making final defaults.
+- `npm run test:performance` covers short inputs, `comment-notes` and `range-notes`. Compare unannotated and advanced-line controls, including one late marker. Measure full `md.render()` for extraction costs. `onFenceDecisionTiming` starts after core processing.
+- Compare `npm run test:performance:highlighter` with `npm run test:performance:provider-modes` (alias `test:performance:role`). Measure initialization separately. Local results favor highlight.js for throughput. Recheck before changing defaults. Use `-- --large --iterations 1` on the provider comparison to validate retained scopes, text lengths and JSON and gzip sizes.
+- `npm run test:performance:runtime` measures initial apply, unchanged direct maps, unchanged aggregate JSON and partial updates in a mock DOM. Tune `--samples`, `--iterations` and `--warmup`. Report real browser measurements separately.
+- Compare against the implementation at the start of the review. If the working tree already contains changes, preserve that baseline separately from HEAD. Alternate A/B and B/A on identical inputs. Use A/A to assess timing noise.
+- Confirm equivalent output and work before interpreting timings. Separate initial, unchanged, payload-only and DOM updates. A stale browser registration can look faster while selecting the wrong text. Report medians and p95 with workload sizes.

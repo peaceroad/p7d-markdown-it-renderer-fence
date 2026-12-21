@@ -4,21 +4,15 @@ import {
 } from '../custom-highlight/payload-utils.js'
 import {
   addTimingMs,
-  commentLineClass,
+  buildPreAttrs,
   emitFenceDecision,
-  finalizeFenceTimings,
-  getLogicalLineCount,
   getNowMs,
   orderTokenAttrs,
-  preWrapStyle,
-  resolveAdvancedLineNumberPlan,
-  resolveLineNotesPlan,
+  renderFencePre,
   splitFenceBlockToLines,
-  wrapFencePreWithLineNotes,
 } from './render-shared.js'
 import {
   createApiPayloadForFence,
-  shouldApplyApiFallbackForReason,
 } from './render-api-provider.js'
 import {
   customHighlightDataEnvKey,
@@ -43,62 +37,17 @@ const nextCustomHighlightId = (env, prefix) => {
   return `${prefix}${fallbackCustomHighlightSeq}`
 }
 
-const buildApiPreAttrs = (preWrapValue, wrapEnabled, opt) => {
-  const preAttrs = []
-  if (preWrapValue !== undefined) preAttrs.push(['data-pre-wrap', preWrapValue])
-  if (wrapEnabled && opt.setPreWrapStyle !== false) preAttrs.push(['style', preWrapStyle])
-  return preAttrs
-}
-
-const renderFenceApiOrPlain = (context, md, opt, slf, env, includePayload) => {
-  const {
-    token,
-    lang,
-    isSamp,
-    startNumber,
-    emphasizeLines,
-    lineNumberSkipValue,
-    lineNumberSetValue,
-    wrapEnabled,
-    preWrapValue,
-    commentMarkValue,
-    lineNotes,
-    lineNoteIdPrefix,
-    timings,
-  } = context
+const renderApiFence = (context, md, opt, slf, env, payload) => {
+  const { token, isSamp } = context
   const tag = isSamp ? 'samp' : 'code'
-  let content = md.utils.escapeHtml(token.content)
-  const lineFeaturesEnabled = opt.customHighlight.lineFeatureStrategy !== 'disable'
-  const needLineNumber = lineFeaturesEnabled && opt.setLineNumber && startNumber >= 0
-  const needEndSpan = lineFeaturesEnabled && opt.lineEndSpanThreshold > 0
-  const needAdvancedLineNumberPlan = needLineNumber && (lineNumberSkipValue !== undefined || lineNumberSetValue !== undefined)
-  const needLineNotes = lineFeaturesEnabled && !!(lineNotes && lineNotes.length)
-  const logicalLineCount = (needAdvancedLineNumberPlan || needLineNotes)
-    ? getLogicalLineCount(token.content)
-    : -1
-  let lineNumberPlan = null
-  if (needAdvancedLineNumberPlan) {
-    lineNumberPlan = resolveAdvancedLineNumberPlan(lineNumberSkipValue, lineNumberSetValue, logicalLineCount, logicalLineCount)
-  }
-  const lineNotePlan = needLineNotes
-    ? resolveLineNotesPlan(lineNotes, logicalLineCount, logicalLineCount, lineNoteIdPrefix)
-    : null
-  if (needLineNumber || needEndSpan || lineNotePlan) {
-    const splitStartedAt = timings ? getNowMs() : 0
-    const nlIndex = content.indexOf('\n')
-    const br = nlIndex > 0 && content[nlIndex - 1] === '\r' ? '\r\n' : '\n'
-    content = splitFenceBlockToLines(content, [], needLineNumber, false, needEndSpan, opt.lineEndSpanThreshold, opt.lineEndSpanClass, br, undefined, commentLineClass, lineNumberPlan, lineNotePlan)
-    if (timings) addTimingMs(timings, 'lineSplitMs', getNowMs() - splitStartedAt)
-  }
-
-  orderTokenAttrs(token, opt)
-  const preAttrs = buildApiPreAttrs(preWrapValue, wrapEnabled, opt)
+  const content = md.utils.escapeHtml(token.content)
+  const lines = opt.customHighlight.lineFeatureStrategy === 'disable'
+    ? null
+    : splitFenceBlockToLines(content, context, opt, 'api')
+  const preAttrs = buildPreAttrs(context, opt, lines)
   let inlinePayloadScript = ''
 
-  if (includePayload) {
-    const providerStartedAt = timings ? getNowMs() : 0
-    const payload = createApiPayloadForFence(token, lang, opt, md, env, emphasizeLines, commentMarkValue)
-    if (timings) addTimingMs(timings, 'providerMs', getNowMs() - providerStartedAt)
+  if (payload) {
     const id = nextCustomHighlightId(env, opt.customHighlight.idPrefix)
     preAttrs.push([customHighlightPreAttr, id])
 
@@ -107,74 +56,53 @@ const renderFenceApiOrPlain = (context, md, opt, slf, env, includePayload) => {
       env[customHighlightDataEnvKey][id] = payload
     } else {
       const payloadJson = escapeJsonForScript(payload)
-      const scriptId = escapeHtmlAttr(`pre-highlight-data-${id}`)
       const escapedId = escapeHtmlAttr(id)
-      inlinePayloadScript = `<script type="application/json" id="${scriptId}" ${customHighlightPreAttr}="${escapedId}">${payloadJson}</script>\n`
+      inlinePayloadScript = `<script type="application/json" id="pre-highlight-data-${escapedId}" ${customHighlightPreAttr}="${escapedId}">${payloadJson}</script>\n`
     }
   }
 
-  let preAttrsText = ''
-  if (preAttrs.length) {
-    const preToken = { attrs: preAttrs }
-    orderTokenAttrs(preToken, opt)
-    preAttrsText = slf.renderAttrs(preToken)
-  }
-  const preHtml = `<pre${preAttrsText}><${tag}${slf.renderAttrs(token)}>${content}</${tag}></pre>`
-  const html = wrapFencePreWithLineNotes(preHtml, lineNotePlan)
-  return inlinePayloadScript ? html + inlinePayloadScript : html
+  const html = renderFencePre(token, tag, content, lines, preAttrs, opt, slf)
+  return html + inlinePayloadScript
 }
 
 const getFenceHtml = (context, md, opt, slf, env) => {
-  const timingEnabled = context.timingEnabled
-  const timings = context.timings
-  const fenceStartedAt = context.fenceStartedAt
-
-  const apiDecisionBase = {
-    renderer: 'api',
-    includePayload: true,
-    fallbackUsed: false,
-    lineFeatureStrategy: opt.customHighlight.lineFeatureStrategy,
-    disabledFeatures: opt.customHighlight.lineFeatureStrategy === 'disable'
-      ? apiDisableLineFeatureList
-      : [],
-  }
+  const { timings } = context
+  const chOpt = opt.customHighlight
+  orderTokenAttrs(context.token, opt)
+  let payload
   try {
-    const html = renderFenceApiOrPlain(context, md, opt, slf, env, true)
-    if (timingEnabled) apiDecisionBase.timings = finalizeFenceTimings(timings, fenceStartedAt)
-    emitFenceDecision(opt, apiDecisionBase)
-    return html
+    const providerStartedAt = timings ? getNowMs() : 0
+    payload = createApiPayloadForFence(context, chOpt, md, env)
+    if (timings) addTimingMs(timings, 'providerMs', getNowMs() - providerStartedAt)
   } catch (err) {
-    if (!shouldApplyApiFallbackForReason(opt.customHighlight, 'provider-error')) throw err
-    if (opt.customHighlight.fallback === 'plain') {
-      const fallbackDecision = {
+    if (!chOpt._fallbackOnProviderError) throw err
+    const html = chOpt.fallback === 'plain'
+      ? renderApiFence(context, md, opt, slf, env, null)
+      : renderFenceMarkup(context, md, opt.onFenceDecision ? { ...opt, onFenceDecision: null } : opt, slf)
+    if (opt.onFenceDecision) {
+      emitFenceDecision(opt, context, {
         renderer: 'api',
         includePayload: false,
         fallbackUsed: true,
-        fallback: 'plain',
+        fallback: chOpt.fallback,
         reason: 'provider-error',
-        lineFeatureStrategy: opt.customHighlight.lineFeatureStrategy,
-      }
-      const html = renderFenceApiOrPlain(context, md, opt, slf, env, false)
-      if (timingEnabled) fallbackDecision.timings = finalizeFenceTimings(timings, fenceStartedAt)
-      emitFenceDecision(opt, fallbackDecision)
-      return html
+        lineFeatureStrategy: chOpt.lineFeatureStrategy,
+      })
     }
-    const fallbackDecision = {
-      renderer: 'api',
-      includePayload: false,
-      fallbackUsed: true,
-      fallback: 'markup',
-      reason: 'provider-error',
-      lineFeatureStrategy: opt.customHighlight.lineFeatureStrategy,
-    }
-    const markupOpt = typeof opt.onFenceDecision === 'function'
-      ? { ...opt, onFenceDecision: null }
-      : opt
-    const html = renderFenceMarkup(context, md, markupOpt, slf)
-    if (timingEnabled) fallbackDecision.timings = finalizeFenceTimings(timings, fenceStartedAt)
-    emitFenceDecision(opt, fallbackDecision)
     return html
   }
+
+  const html = renderApiFence(context, md, opt, slf, env, payload)
+  if (opt.onFenceDecision) {
+    emitFenceDecision(opt, context, {
+      renderer: 'api',
+      includePayload: true,
+      fallbackUsed: false,
+      lineFeatureStrategy: chOpt.lineFeatureStrategy,
+      disabledFeatures: chOpt.lineFeatureStrategy === 'disable' ? apiDisableLineFeatureList : [],
+    })
+  }
+  return html
 }
 
 export {

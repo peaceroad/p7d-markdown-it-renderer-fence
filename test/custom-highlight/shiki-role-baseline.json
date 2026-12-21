@@ -1,0 +1,275 @@
+{
+  "shiki": "4.6.1",
+  "samples": {
+    "javascript-holdout-advanced": {
+      "source": "4fe7176a19350a57",
+      "roles": "a74b33826d199ee4",
+      "total": 483,
+      "differences": 0
+    },
+    "typescript-holdout-generics": {
+      "source": "af1242d358005b56",
+      "roles": "0d2a95760104d5db",
+      "total": 512,
+      "differences": 5
+    },
+    "python-holdout-dataclass": {
+      "source": "c8980d6eeb5a87d3",
+      "roles": "6b86213afc1683ad",
+      "total": 331,
+      "differences": 2
+    },
+    "go-holdout-types": {
+      "source": "cf8d703f74090b9f",
+      "roles": "e02523948907ebb3",
+      "total": 246,
+      "differences": 5
+    },
+    "java-holdout-records": {
+      "source": "97cc6d8bde72ce36",
+      "roles": "dce37d6f3a4c4e84",
+      "total": 368,
+      "differences": 0
+    },
+    "ruby-holdout-blocks": {
+      "source": "170c51da5ce24960",
+      "roles": "722e48d11d680833",
+      "total": 255,
+      "differences": 0
+    },
+    "csharp-holdout-records": {
+      "source": "3daf38b56ccee2e4",
+      "roles": "66a6b42af17f80dc",
+      "total": 320,
+      "differences": 0
+    },
+    "php-holdout-enum": {
+      "source": "49a55ad2bf0ef9f9",
+      "roles": "93cfa2697c2191d0",
+      "total": 309,
+      "differences": 0
+    },
+    "cpp-holdout-templates": {
+      "source": "95df95fd19ef1bb3",
+      "roles": "288331067d06c03a",
+      "total": 261,
+      "differences": 0
+    },
+    "c-holdout-pointers": {
+      "source": "bb6414089fb8ef09",
+      "roles": "b109dc14cf7191d0",
+      "total": 304,
+      "differences": 0
+    },
+    "sql-holdout-window": {
+      "source": "9ddb941085215cda",
+      "roles": "03eeec2e5f727f74",
+      "total": 224,
+      "differences": 0
+    },
+    "css-holdout-advanced": {
+      "source": "d96388dc771856ba",
+      "roles": "d2e04d3aae9e7d54",
+      "total": 234,
+      "differences": 0
+    },
+    "jsx-list": {
+      "source": "0351b1254b795dcb",
+      "roles": "881aaf469c93a736",
+      "total": 210,
+      "differences": 0
+    },
+    "tsx-generics": {
+      "source": "3164cb40cdb0cf77",
+      "roles": "878e026d414f89a1",
+      "total": 197,
+      "differences": 0
+    },
+    "vue-component": {
+      "source": "f38aaacfb0c6d027",
+      "roles": "c9960cc8e5d6f529",
+      "total": 262,
+      "differences": 0
+    },
+    "svelte-component": {
+      "source": "906a0e2cc0e5c4b4",
+      "roles": "6f876187b021b40c",
+      "total": 264,
+      "differences": 1
+    },
+    "markdown-fences": {
+      "source": "463dca987933b880",
+      "roles": "2d070391d69c4fd2",
+      "total": 146,
+      "differences": 0
+    },
+    "javascript-regexp": {
+      "source": "4de9bb13238477ae",
+      "roles": "50585cd5b1e57598",
+      "total": 196,
+      "differences": 0
+    },
+    "javascript-nested-templates": {
+      "source": "9cb9f57f49ee07f3",
+      "roles": "bae083a17cdb5567",
+      "total": 156,
+      "differences": 0
+    },
+    "bash-expansion": {
+      "source": "93d5b10bba80d161",
+      "roles": "a5130609eeb26d61",
+      "total": 192,
+      "differences": 0
+    },
+    "html-embedded": {
+      "source": "6c8941aea9487e9a",
+      "roles": "07eb22c991ce3fc8",
+      "total": 282,
+      "differences": 0
+    },
+    "markdown-list-embedded": {
+      "source": "a2445263b14d9c1b",
+      "roles": "4aed61e59ba0c6dd",
+      "total": 150,
+      "differences": 2
+    },
+    "markdown-html-embedded": {
+      "source": "40642f2b89de8875",
+      "roles": "e6227e2157f4084f",
+      "total": 170,
+      "differences": 0
+    },
+    "vue-prose-expression": {
+      "source": "c8c49a9b7c79d64d",
+      "roles": "44a49350a8a793bb",
+      "total": 145,
+      "differences": 0
+    },
+    "svelte-prose-expression": {
+      "source": "023f1d0398e227f1",
+      "roles": "19bc147e8f993d02",
+      "total": 122,
+      "differences": 0
+    },
+    "tsx-prose-expression": {
+      "source": "623d22876363e064",
+      "roles": "3d01dbfe0a98f22f",
+      "total": 127,
+      "differences": 3
+    },
+    "renderer-fence-option-validator": {
+      "source": "e75e4be8bb4398cc",
+      "roles": "ece4270f56c14b58",
+      "total": 4885,
+      "differences": 117
+    },
+    "matrix-javascript": {
+      "source": "e06bc63fde3165ff",
+      "roles": "3af34b9055caea09",
+      "total": 413,
+      "differences": 0
+    },
+    "matrix-typescript": {
+      "source": "dea14c0c3fc04af5",
+      "roles": "555d3287b05dce5c",
+      "total": 520,
+      "differences": 6
+    },
+    "matrix-python": {
+      "source": "ca8e1e171420767f",
+      "roles": "91529f4a2dc53c6c",
+      "total": 316,
+      "differences": 2
+    },
+    "matrix-bash": {
+      "source": "906835fc3b2e470f",
+      "roles": "b63807e844c85ae6",
+      "total": 330,
+      "differences": 0
+    },
+    "matrix-json": {
+      "source": "6823ceb0b82e57b9",
+      "roles": "e58757090aae54e8",
+      "total": 212,
+      "differences": 0
+    },
+    "matrix-html": {
+      "source": "e4a82221240db5db",
+      "roles": "d03b09ec7c60c8f9",
+      "total": 334,
+      "differences": 0
+    },
+    "matrix-css": {
+      "source": "dbb11bc59da74b02",
+      "roles": "56a0f572baa09899",
+      "total": 340,
+      "differences": 0
+    },
+    "matrix-yaml": {
+      "source": "f1db0e0603e856c3",
+      "roles": "ad2913a1c55a61e5",
+      "total": 154,
+      "differences": 0
+    },
+    "matrix-sql": {
+      "source": "f2e5499d153df103",
+      "roles": "63d47efa0c2e2a53",
+      "total": 193,
+      "differences": 0
+    },
+    "matrix-go": {
+      "source": "1cb1bd2efb02a01e",
+      "roles": "ce22e6a91763dfbc",
+      "total": 242,
+      "differences": 0
+    },
+    "matrix-rust": {
+      "source": "70a8a846ec733575",
+      "roles": "83eb4bc8ff735062",
+      "total": 293,
+      "differences": 0
+    },
+    "matrix-java": {
+      "source": "b251050a59edbe74",
+      "roles": "0e9a5181bd75f2a2",
+      "total": 400,
+      "differences": 0
+    },
+    "matrix-csharp": {
+      "source": "ea3c1380c3e244cd",
+      "roles": "dd0fafae0d512613",
+      "total": 389,
+      "differences": 0
+    },
+    "matrix-php": {
+      "source": "cff07be125030056",
+      "roles": "d3485a196b82889e",
+      "total": 312,
+      "differences": 0
+    },
+    "matrix-cpp": {
+      "source": "2bb54143683f42a5",
+      "roles": "2c8c7917210958e1",
+      "total": 332,
+      "differences": 0
+    },
+    "matrix-c": {
+      "source": "b48b24d352c6552f",
+      "roles": "87f1283e751249bc",
+      "total": 242,
+      "differences": 0
+    },
+    "matrix-hcl": {
+      "source": "a0f9d5ac58644a56",
+      "roles": "dc73c998c1aa85ed",
+      "total": 195,
+      "differences": 1
+    },
+    "matrix-ruby": {
+      "source": "7b7cdda0aca8ce2e",
+      "roles": "1a11bd9a84e856eb",
+      "total": 214,
+      "differences": 0
+    }
+  }
+}

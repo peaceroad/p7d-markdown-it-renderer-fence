@@ -63,10 +63,32 @@ assert.ok(presetCss.includes('pre:has(> samp)'), 'preset CSS should include samp
 assert.ok(presetCss.includes('[data-pre-start] .pre-line'), 'preset CSS should include line-number layout')
 assert.ok(presetCss.includes('.pre-wrapper-line-notes .pre-line-note'), 'preset CSS should include line-notes layout')
 assert.ok(presetCss.includes('color-scheme: var(--rf-code-color-scheme)'), 'preset CSS should scope UA color scheme to code surfaces')
+for (const css of [presetCss, monochromeCss]) {
+  assert.ok(css.includes('@container rf-line-notes'))
+  assert.ok(css.includes('grid-template-rows: subgrid'))
+  assert.doesNotMatch(css, /position-anchor:|anchor\(right\)/)
+  for (const [scope, feature] of [['pre-lines-emphasis', 'emphasis'], ['pre-line-comment', 'comment']]) {
+    const variable = '--rf-line-' + feature + '-bg'
+    const defaults = [...css.matchAll(new RegExp(variable + ':\\s*([^;]+);', 'g'))].map(match => match[1])
+    assert.deepStrictEqual(defaults, ['transparent'], variable + ' should be opt-in on all surfaces')
+    assert.ok(css.split('.' + scope + ' {')[1]?.split('}')[0].includes('background-color: var(' + variable + ')'))
+  }
+  assert.match(css, /\.pre-lines-emphasis\s*\{[^}]*border-inline-start:/)
+  assert.match(css, /\[data-pre-start\] \.pre-lines-emphasis\s*\{\s*display: block;/)
+  assert.doesNotMatch(css, /text-shadow\s*:|::highlight\(hl-pre-lines-emphasis/, 'use only the shared wrapper for line emphasis')
+  for (const suffix of ['', '-v-light', '-v-dark']) {
+    const selector = `::highlight(hl-pre-line-comment${suffix})`
+    const declarations = css.split(selector)[1]?.split('}')[0]
+    assert.ok(declarations?.includes('background-color: var(--rf-line-comment-bg)'), selector)
+    assert.match(declarations, /\scolor: var\(--rf-syntax-comment\)/)
+  }
+}
+assert.ok(presetCss.includes('::highlight(hl-hljs-meta-prompt)'))
 for (const rootBlock of presetCss.matchAll(/:root\s*\{([\s\S]*?)\}/g)) {
   assert.ok(!/^\s*color-scheme\s*:/m.test(rootBlock[1]), 'preset CSS should not set document-wide color-scheme')
 }
 assert.ok(monochromeCss.includes('.hljs-keyword'), 'monochrome CSS should style highlight.js keyword classes')
+assert.match(monochromeCss, /@media print\s*\{[^}]*--rf-samp-fg: #000;/, 'print terminals should remain readable without backgrounds')
 assert.ok(monochromeCss.includes('.hljs-title.function_'), 'monochrome CSS should explicitly neutralize highlight.js function title classes')
 assert.ok(monochromeCss.includes('--rf-monochrome-strong-font-weight: 700'), 'monochrome CSS should expose structural font weight')
 assert.ok(monochromeCss.includes('font-weight: var(--rf-monochrome-strong-font-weight, 700)'), 'monochrome CSS should use the structural font-weight variable')
@@ -77,7 +99,7 @@ assert.ok(monochromeCss.includes('--rf-monochrome-meta-font-style: normal'), 'mo
 assert.ok(monochromeCss.includes('font-style: var(--rf-monochrome-comment-font-style, italic)'), 'monochrome CSS should allow CJK-heavy sites to disable italic comments')
 assert.ok(monochromeCss.includes('.hljs-comment:lang(ja)'), 'monochrome CSS should normalize highlight.js comments for inherited Japanese language')
 assert.ok(monochromeCss.includes('span[style*="font-style"][style*="italic"]:lang(ja)'), 'monochrome CSS should normalize Shiki comment italics for inherited Japanese language')
-assert.ok(!monochromeCss.includes('text-decoration'), 'monochrome CSS should avoid underline by default')
+assert.doesNotMatch(monochromeCss, /text-decoration[^;]*underline/, 'monochrome CSS should avoid underline by default')
 assert.strictEqual(createRfMonochromeShikiTheme({ name: 'mono-x' }).name, 'mono-x', 'monochrome Shiki theme factory should allow a custom name')
 assert.strictEqual(packageJson.exports['./theme'], undefined, 'package should not expose an ambiguous theme JS helper entry')
 assert.ok(packageJson.exports['./theme/rf-basic'], 'package should expose the rf-basic JS helper entry')
@@ -137,7 +159,7 @@ for (const [scopeName, colorVar] of Object.entries(rfBasicShikiRoleScopeColorVar
 }
 
 const shikiHighlighter = await createHighlighter({
-  themes: [rfBasicShikiTheme],
+  themes: [rfBasicShikiTheme, 'github-dark'],
   langs: ['javascript', 'typescript', 'python', 'json'],
 })
 prewarmShikiHighlighter(shikiHighlighter, [
@@ -149,8 +171,13 @@ prewarmShikiHighlighter(shikiHighlighter, [
 
 const monochromeHighlighter = await createHighlighter({
   themes: [rfMonochromeShikiTheme],
-  langs: ['javascript'],
+  langs: ['javascript', 'bash'],
 })
+for (const [lang, input] of [['javascript', '#!/usr/bin/env node\n// note'], ['bash', '#!/bin/bash\n# note']]) {
+  const [shebang, comment] = monochromeHighlighter.codeToHtml(input, { lang, theme: rfMonochromeShikiThemeName }).split('\n')
+  assert.doesNotMatch(shebang, /font-style:italic|font-weight:bold/, lang)
+  assert.match(comment, /font-style:italic/, lang)
+}
 const monochromeHtml = monochromeHighlighter.codeToHtml('const x = "hi" // note', {
   lang: 'javascript',
   theme: rfMonochromeShikiThemeName,
@@ -261,11 +288,11 @@ const renderPayload = (md, lang, code) => {
   const normalized = String(code || '').endsWith('\n') ? String(code || '') : String(code || '') + '\n'
   const markdown = `\`\`\`${lang}\n${normalized}\`\`\`\n`
   const env = {}
-  md.render(markdown, env)
+  const html = md.render(markdown, env)
   const map = env.rendererFenceCustomHighlights || {}
   const ids = Object.keys(map)
   assert.strictEqual(ids.length, 1, `expected one payload block for ${lang}`)
-  return { payload: map[ids[0]], text: normalized }
+  return { payload: map[ids[0]], text: normalized, html }
 }
 
 const validatePayloadContract = (label, payload, text) => {
@@ -345,6 +372,170 @@ for (const provider of providers) {
 }
 
 {
+  const md = createMd({ provider: 'custom', getRanges: () => [] })
+  const { payload, html } = renderPayload(md, 'js {em-lines="2-3" comment-mark="#"}', '😀\n # a\n\n# b')
+  assert.ok(html.includes('>😀\n<span class="pre-lines-emphasis"> # a\n\n</span># b\n</code>'))
+  assert.deepStrictEqual(payload.scopes, ['hl-pre-lines-emphasis', 'hl-pre-line-comment'])
+  assert.deepStrictEqual(payload.ranges, [[0, 3, 8], [1, 3, 7], [1, 9, 12]])
+
+  const samp = renderPayload(md, 'samp {em-lines="1,3"}', '<&😀\nplain\n\n')
+  assert.ok(samp.html.includes('><span class="pre-lines-emphasis">&lt;&amp;😀\n</span>plain\n<span class="pre-lines-emphasis">\n</span></samp>'))
+  assert.deepStrictEqual(samp.payload.ranges, [[0, 0, 4]], 'a blank line gets a wrapper without an empty range')
+}
+
+{
+  for (const scopes of [['a b', 'a.b', 'a-b-2'], ['a-b-2', 'a b', 'a.b']]) {
+    const md = createMd({
+      provider: 'custom',
+      getRanges: () => scopes.map((scope, i) => [scope, i, i + 1]),
+    })
+    const { payload, text } = renderPayload(md, 'js', 'abc')
+    validatePayloadContract('custom:scope-name-collisions', payload, text)
+  }
+}
+
+{
+  let classifierStyle
+  const md = createMd({
+    provider: 'shiki',
+    shikiScopeMode: 'role',
+    includeScopeStyles: false,
+    highlighter: {
+      codeToTokens: () => [[{ content: 'const', scope: 'source.javascript', color: '#abc', fontStyle: 4 }]],
+    },
+    shikiRoleClassifier(_scope, _token, { style }) {
+      classifierStyle = style
+    },
+    fallbackOn: [],
+  })
+  const { payload } = renderPayload(md, 'constructor', 'const')
+  assert.deepStrictEqual(classifierStyle, { color: '#abc', textDecoration: 'underline' })
+  assert.deepStrictEqual(payload.scopes, ['hl-shiki-role-keyword'])
+  assert.strictEqual(payload.scopeStyles, undefined)
+}
+
+for (const defaultVariant of [undefined, 'dark']) {
+  const calls = []
+  const md = createMd({
+    provider: 'shiki',
+    highlighter: {
+      codeToTokens(code, options) {
+        calls.push(options.theme)
+        return shikiHighlighter.codeToTokens(code, options)
+      },
+    },
+    theme: { light: rfBasicShikiThemeName, dark: 'github-dark', default: defaultVariant },
+    shikiScopeMode: 'role',
+    includeScopeStyles: false,
+    fallbackOn: [],
+  })
+  const { payload } = renderPayload(md, 'javascript', 'const n = 1')
+  assert.deepStrictEqual(calls, [defaultVariant === 'dark' ? 'github-dark' : rfBasicShikiThemeName])
+  assert.ok(payload.scopes.includes('hl-shiki-role-keyword'))
+  assert.strictEqual(payload.scopeStyles, undefined)
+  assert.strictEqual(payload.variants, undefined)
+}
+
+// The HTML bridge must honor attribute boundaries and decoded UTF-16 offsets.
+{
+  const md = createMd({
+    provider: 'hljs',
+    fallbackOn: [],
+    hljsHighlight: () => '<pre><code>&#X1F600;<span\tdata-class="wrong" title="a > b" CLASS="hljs-keyword">if</span><br/>'
+      + '<span title=" class=bogus" class="hljs-string">&#34;x&#x22;</span></code></pre>',
+  })
+  const { payload } = renderPayload(md, 'js', '😀if\n"x"')
+  assert.deepStrictEqual(payload.scopes, ['hl-hljs-keyword', 'hl-hljs-string'])
+  assert.deepStrictEqual(payload.ranges, [[0, 2, 4], [1, 5, 8]])
+}
+
+// Only the built-in providers use defaultLang. Preserve the author's
+// language (including its absence) in the HTML and payload.
+for (const provider of ['shiki', 'hljs', 'custom']) {
+  const calls = []
+  const md = createMd({
+    provider, defaultLang: 'js', fallbackOn: [],
+    highlighter: { codeToTokens(code, { lang }) { calls.push(lang); return [[{ content: code }]] } },
+    hljsHighlight(code, lang) { calls.push(lang); return code },
+    getRanges(code, lang) { calls.push(lang); return [] },
+  })
+  const unnamed = renderPayload(md, '', 'abc')
+  assert.doesNotMatch(unnamed.html, /language-js/)
+  assert.strictEqual(unnamed.payload.lang, '')
+  assert.strictEqual(renderPayload(md, 'ts', 'abc').payload.lang, 'ts')
+  assert.deepStrictEqual(calls, [provider === 'custom' ? '' : 'js', 'ts'])
+}
+
+// Sharing a name is enough only when all the normalized style fields agree.
+{
+  const styles = [
+    { color: '#123' }, { color: '#123', backgroundColor: '#fff' }, null,
+    { textDecoration: 'underline' }, { textShadow: '0 0 1px' },
+  ]
+  const order = [0, 1, 2, 3, 4, 2, 1, 0, 0]
+  const getRanges = () => order.map((idx, i) => ['--3.value--', i, i + 1, { ...styles[idx], unused: i }])
+  const md = createMd({ provider: 'custom', getRanges, scopePrefix: '!--test.--', fallbackOn: [] })
+  const { payload } = renderPayload(md, 'js', '123456789')
+  assert.deepStrictEqual(payload.scopeStyles, styles)
+  assert.deepStrictEqual(payload.scopes, styles.map((_, i) => 'test-x-3-value' + (i ? '-' + (i + 1) : '')))
+  assert.deepStrictEqual(payload.ranges, [
+    [0, 0, 1], [1, 1, 2], [2, 2, 3], [3, 3, 4], [4, 4, 5], [2, 5, 6], [1, 6, 7], [0, 7, 9],
+  ])
+}
+
+// Both custom ranges and the highlight.js range bridge honor the style policy.
+for (const provider of ['custom', 'hljs']) {
+  const render = (result, includeScopeStyles) => {
+    const md = createMd({
+      provider, includeScopeStyles, fallbackOn: [],
+      [provider === 'hljs' ? 'hljsHighlight' : 'getRanges']: () => result,
+    })
+    return renderPayload(md, 'js', 'ab').payload
+  }
+  const indexed = render({
+    scopes: ['token'],
+    scopeStyles: [{ color: '#abc' }],
+    ranges: [[0, 0, 1], { scope: 0, start: 1, end: 2, style: { textDecoration: 'underline' } }],
+  }, true)
+  assert.deepStrictEqual(indexed.scopeStyles, [{ color: '#abc' }, { textDecoration: 'underline' }], provider)
+  assert.deepStrictEqual(indexed.ranges, [[0, 0, 1], [1, 1, 2]], provider)
+  const direct = render([['token', 0, 1, { color: '#abc' }]], true)
+  assert.deepStrictEqual(direct.scopeStyles, [{ color: '#abc' }], provider)
+
+  const cssOnly = render({
+    get scopeStyles() { assert.fail('unused scope styles') },
+    ranges: [
+      { scope: 'token', start: 0, end: 1, get style() { assert.fail('unused inline style') } },
+      ['token', 1, 2, { color: '#123' }],
+    ],
+  }, false)
+  assert.deepStrictEqual(cssOnly.ranges, [[0, 0, 2]], provider)
+  assert.strictEqual(cssOnly.scopeStyles, undefined, provider)
+}
+
+{
+  const calls = []
+  const md = createMd({
+    provider: 'shiki',
+    theme: { light: 'same', dark: 'same', default: 'dark' },
+    shikiRoleLangAliases: { get js() { assert.fail('non-role mode must not resolve aliases') } },
+    highlighter: {
+      codeToTokens(code, options) {
+        calls.push(options.theme)
+        return [[{ content: 'x', color: '#123' }]]
+      },
+    },
+    fallbackOn: [],
+  })
+  const { payload, html } = renderPayload(md, 'js {em-lines=1}', 'x')
+  assert.ok(html.includes('><span class="pre-lines-emphasis">x\n</span></code>'))
+  assert.deepStrictEqual(calls, ['same'])
+  assert.strictEqual(payload.defaultVariant, 'dark')
+  assert.deepStrictEqual(payload.variants, { dark: {}, light: {} })
+  assert.deepStrictEqual(payload.ranges, [[0, 0, 1], [1, 0, 1]])
+}
+
+{
   const rendered = renderPayload(mdCustom, 'javascript', 'const x = 1')
   validatePayloadContract('custom:javascript', rendered.payload, rendered.text)
   assert.ok(rendered.payload.scopes.some((name) => name.includes('unsafe-scope-name')), 'custom scope should be sanitized')
@@ -359,6 +550,86 @@ for (const provider of providers) {
   const stringIdx = rendered.payload.scopes.indexOf('hl-string')
   assert.strictEqual(rendered.payload.scopeStyles[keywordIdx].color, '#111111', 'indexed custom provider should preserve array scopeStyles')
   assert.strictEqual(rendered.payload.scopeStyles[stringIdx].textDecoration, 'underline', 'indexed custom provider should preserve array textDecoration style')
+}
+
+// Test offsets without and with Shiki offsets, including a non-BMP code point,
+// a mixed token and whitespace the author may want to style explicitly.
+{
+  const code = 'x \t🌱\n  x \u00a0\n'
+  const lines = [
+    [{ content: 'x', scope: 'variable.other.js' }, { content: ' \t' }, { content: '🌱', scope: 'string.quoted.js' }],
+    [{ content: '  ' }, { content: 'x ', scope: 'variable.other.js' }, { content: '\u00a0' }],
+  ]
+  const options = createRfBasicShikiRoleCustomHighlightOptions({ highlighter: { codeToTokens: () => lines } })
+  const compact = { ...options, shikiRoleSkipWhitespace: true }
+  const get = opt => renderPayload(createMd(opt), 'javascript', code).payload
+  const full = get(options)
+  const smaller = get(compact)
+  const spans = p => p.ranges.map(([index, start, end]) => [p.scopes[index], start, end])
+  assert.deepEqual(spans(smaller), spans(full).filter(([, start, end]) => !/^[ \t]+$/.test(code.slice(start, end))))
+  assert.deepEqual(smaller.ranges.map(([, start, end]) => code.slice(start, end)), ['x', '🌱', 'x ', '\u00a0'])
+  validatePayloadContract('compact role', smaller, code)
+  for (const value of [false, 1, 'true']) assert.deepEqual(get({ ...options, shikiRoleSkipWhitespace: value }), full)
+  for (const override of [{ includeScopeStyles: true }, { shikiScopeMode: 'color' }, { shikiScopeMode: 'semantic' }]) {
+    assert.deepEqual(get({ ...compact, ...override }), get({ ...options, ...override }))
+  }
+  const calls = []
+  const custom = get({ ...compact, shikiRoleClassifier: (raw, token) => {
+    calls.push(token.content)
+    return token.content.trim() ? null : 'space'
+  } })
+  assert.deepEqual(calls, lines.flat().map(tok => tok.content))
+  assert.ok(custom.scopes.includes('hl-shiki-role-space'))
+
+  const invalid = createMd({ ...compact, fallbackOn: [], highlighter: {
+    codeToTokens: () => [[{ content: ' ', offset: 300 }]],
+  } })
+  assert.throws(() => invalid.render('~~~js\nx\n~~~'), /Invalid range/)
+}
+
+{
+  // A cache hit needs all scope candidates. Custom hooks can distinguish
+  // identical-looking tokens and must run on each occurrence.
+  const lines = [[
+    { content: 'x', scopes: ['string.quoted.example', 'source.example'] },
+    { content: 'x', scopes: ['comment.example', 'source.example'] },
+    { content: 'x', scopes: ['comment.example', 'source.example'] },
+    { content: 'x', scopes: ['string.quoted.example', 'source.example'] },
+  ]]
+  const options = createRfBasicShikiRoleCustomHighlightOptions({ highlighter: { codeToTokens: () => lines } })
+  const get = opt => renderPayload(createMd(opt), 'example', 'xxxx').payload
+  const result = get(options)
+  assert.deepEqual(result.scopes, ['hl-shiki-role-string', 'hl-shiki-role-comment'])
+  assert.deepEqual(result.ranges, [[0, 0, 1], [1, 1, 3], [0, 3, 4]])
+  let calls = 0
+  const resolved = get({ ...options, shikiRoleLangResolver: () => { calls++ } })
+  assert.equal(calls, 4)
+  assert.deepEqual(result, resolved)
+  const classified = get({ ...options, shikiRoleClassifier: () => 'custom-' + ++calls })
+  assert.equal(calls, 8)
+  assert.equal(classified.ranges.length, 4)
+}
+
+{
+  const code = 'const count = 12\n  console.log(count)\n'
+  const input = `~~~javascript {em-lines="2"}\n${code}~~~\n`
+  const opts = createRfBasicShikiRoleCustomHighlightOptions({ highlighter: shikiHighlighter, shikiRoleSkipWhitespace: true })
+  const md = createMd(opts)
+  const env = {}
+  const html = md.render(input, env)
+  const compact = env.rendererFenceCustomHighlights['hl-1']
+  const inline = createMd({ ...opts, transport: 'inline-script' }).render(input)
+  assert.ok(html.includes('>const count = 12\n<span class="pre-lines-emphasis">  console.log(count)\n</span></code>'))
+  assert.ok(inline.startsWith(html))
+  const json = inline.match(/<script\b[^>]*>([\s\S]*?)<\/script>/)[1]
+  assert.deepEqual(JSON.parse(json), compact)
+  const normalEnv = {}
+  assert.equal(mdShikiRole.render(input, normalEnv), html)
+  const normal = normalEnv.rendererFenceCustomHighlights['hl-1']
+  assert.ok(json.length < JSON.stringify(normal).length)
+  assert.ok(compact.scopes.includes('hl-pre-lines-emphasis'))
+  const mapped = p => p.ranges.map(([idx, start, end]) => [p.scopes[idx], start, end])
+  assert.deepEqual(mapped(compact), mapped(normal).filter(([, a, b]) => !/^[ \t]+$/.test(code.slice(a, b))))
 }
 
 console.log('Test: custom-highlight-provider-contract >>>')

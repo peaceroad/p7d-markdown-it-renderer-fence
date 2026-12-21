@@ -51,6 +51,10 @@ import { createRfBasicHighlightjsCustomHighlightOptions } from '@peaceroad/markd
 @import "@peaceroad/markdown-it-renderer-fence/theme/rf-basic/api/highlightjs.css";
 ```
 
+Both the full result and standard highlight.js HTML retain compound scope names in API mode. The preset colors class declarations, inherited classes and function names with `--rf-syntax-title`. It treats regular expressions and inline code as strings, groups attribute and ID selectors with class selectors, and keeps Markdown emphasis text and embedded-language containers neutral.
+
+See [highlight.js provider notes](../../docs/custom-highlight-styling-guide.md#8-highlightjs-provider-notes) if you maintain custom `::highlight()` rules.
+
 ## Complete preset
 
 For demos or pages that intentionally compare providers, the complete color preset is available:
@@ -83,19 +87,17 @@ The variables are inherited, so they can be set globally or on a container that 
 
 ## Color design
 
-The palette is neutral-first: code backgrounds stay close to monochrome, syntax roles keep high contrast, and `samp` blocks invert the code palette so terminal output remains visually distinct in both light and dark color schemes.
+Code uses a neutral background and a line height of 1.55. Keywords use red or coral, strings use blue, and numbers and literals share indigo. Types use violet and function names use magenta. Amber variables and attributes stand apart from green tags and blue string values. Comments use a muted blue-gray.
 
-Role directions:
+On screen, `samp` inverts the code palette. The terminal remaps `--rf-code-fg` and `--rf-code-bg` locally so plain text, Shiki inline styles and API ranges use the same surface. Set `--rf-samp-fg` and `--rf-samp-bg` when customizing that surface. Printing uses the light code palette for both elements.
 
-- keyword: red/coral
-- string: blue
-- number/literal: blue-violet
-- title/type: purple/magenta
-- variable: amber/brown
-- tag: green/teal
-- punctuation/meta: neutral
+By default, `em-lines` and `comment-mark` leave the block background visible. Markup and hybrid API output share a 2px rule in the leading margin. Set `--rf-line-emphasis-color` on the code or sample element to change its color.
 
-The theme favors practical readability and cross-provider consistency over exact parity with any one editor theme.
+The rule uses `.pre-lines-emphasis` and works with any `scopePrefix`. Earlier API HTML needs to be regenerated to include this wrapper. The `hl-pre-lines-emphasis` range remains available for custom styles. Marked comments use the comment color through `.pre-line-comment` in markup and `::highlight(hl-pre-line-comment)` in API mode. Adjust the latter selector for a custom `scopePrefix`.
+
+Set `--rf-line-emphasis-bg` or `--rf-line-comment-bg` on a container to opt into background colors. Both default to `transparent`.
+
+Run `npm run test:theme:contrast` in the repository to check the built-in OKLCH values against sRGB. Normal text and syntax colors target at least 7:1 on the base surface. A separate OKLab distance check guards against nearly identical colors for selected pairs. Check custom palettes on their actual backgrounds.
 
 ## File roles
 
@@ -110,7 +112,7 @@ The theme favors practical readability and cross-provider consistency over exact
 The private `theme/_shared/rf-core.css` file is an internal source file used to avoid
 duplicating block/layout CSS across themes. Import this theme's public `base.css` instead.
 The theme-neutral structural files are also public as `theme/line-number.css` and `theme/line-notes.css` for consumers that do not want a preset palette.
-The below-block line-note label can be localized without changing renderer HTML by overriding `--line-note-label-prefix` and `--line-note-label-suffix`.
+Line notes use the available block width. At `46rem` and above, the grid uses container queries, row subgrids and typed `attr()` to position notes from `data-*` attributes. Set `--line-note-column-width` to change the column, `--line-note-inline-gap` for the space beside the line and `--line-note-border-color` for its stroke. A per-note `width` caps the text in this column. Smaller blocks and browsers without the necessary CSS use numbered footnotes with return links. Set `--line-note-label-color` to change the marker color.
 
 ## License
 

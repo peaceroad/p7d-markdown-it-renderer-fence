@@ -91,6 +91,7 @@ const buildRanges = (textLength, rangeCount, scopeCount, seed = 0) => {
 
 const createRuntimeRoot = (blockCount) => {
   const blocks = []
+  const scripts = []
   const byId = new Map()
   const doc = {
     head: { appendChild: () => {} },
@@ -111,7 +112,7 @@ const createRuntimeRoot = (blockCount) => {
     ownerDocument: doc,
     querySelector: () => null,
     querySelectorAll: (selector) => {
-      if (selector.includes('script[type="application/json"][data-pre-highlight]')) return []
+      if (selector.includes('script[type="application/json"][data-pre-highlight]')) return scripts
       if (selector.includes('pre[data-pre-highlight] > code')) return blocks.map((pre) => pre.codeEl)
       if (selector === 'pre[data-pre-highlight-applied]') return blocks.filter((pre) => pre.getAttribute('data-pre-highlight-applied'))
       return []
@@ -165,6 +166,7 @@ const createRuntimeRoot = (blockCount) => {
     root,
     blocks,
     setBlockText,
+    scripts,
   }
 }
 
@@ -242,6 +244,17 @@ const main = () => {
       }
     })
 
+    const scriptUnchanged = runScenario('reapply-unchanged-json', cfg, () => {
+      const runtime = createRuntimeRoot(cfg.blocks)
+      runtime.scripts.push({
+        getAttribute: name => name === 'id' ? 'pre-highlight-data' : null,
+        textContent: JSON.stringify(buildPayloadMap(runtime, cfg.ranges)),
+      })
+      const apply = () => applyCustomHighlights(runtime.root, { incremental: true })
+      if (apply().appliedBlocks !== cfg.blocks || !apply().skipped) throw new Error('JSON benchmark setup failed')
+      return { iteration: apply }
+    })
+
     const partial = runScenario('partial-update-incremental', cfg, () => {
       const runtime = createRuntimeRoot(cfg.blocks)
       const payloadMap = buildPayloadMap(runtime, cfg.ranges)
@@ -269,7 +282,7 @@ const main = () => {
       }
     })
 
-    const rows = [initial, unchanged, partial]
+    const rows = [initial, unchanged, scriptUnchanged, partial]
     console.log('===========================================================')
     console.log('runtime-apply-benchmark')
     console.log(`blocks=${cfg.blocks} ranges/block=${cfg.ranges} samples=${cfg.samples} warmup=${cfg.warmup} iterations=${cfg.iterations}`)

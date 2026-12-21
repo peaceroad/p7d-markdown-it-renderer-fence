@@ -2,21 +2,35 @@ const styleValueSafeReg = /^[#(),.%\w\s-]+$/
 const inlinePayloadAttrName = 'data-pre-highlight'
 const jsonPayloadScriptSelector = `script[type="application/json"][id], script[type="application/json"][${inlinePayloadAttrName}]`
 
-const getPayloadMapFromScript = (root, scriptId = 'pre-highlight-data') => {
+const getPayloadMapFromScript = (root, scriptId = 'pre-highlight-data', cache) => {
   if (!root || typeof root.querySelectorAll !== 'function') return {}
-  const map = {}
+  const map = Object.create(null)
   const aggregateId = String(scriptId || 'pre-highlight-data')
   const scripts = root.querySelectorAll(jsonPayloadScriptSelector)
   for (const script of scripts) {
-    if (!script || typeof script.getAttribute !== 'function' || !script.textContent) continue
+    if (!script || typeof script.getAttribute !== 'function') continue
     const isAggregate = script.getAttribute('id') === aggregateId
     const inlineId = script.getAttribute(inlinePayloadAttrName)
     if (!isAggregate && !inlineId) continue
-    let parsed
-    try {
-      parsed = JSON.parse(script.textContent)
-    } catch (e) {
+    const text = script.textContent
+    if (!text) {
+      cache?.delete(script)
       continue
+    }
+    // Only incremental callers retain private JSON. Recheck IDs and document
+    // order on every pass, even for unchanged script contents.
+    const cached = cache?.get(script)
+    let parsed
+    if (cached?.text === text) {
+      parsed = cached.parsed
+    } else {
+      try {
+        parsed = JSON.parse(text)
+      } catch {
+        cache?.delete(script)
+        continue
+      }
+      cache?.set(script, { text, parsed })
     }
     if (isAggregate && parsed && typeof parsed === 'object') Object.assign(map, parsed)
     if (inlineId) map[inlineId] = parsed
@@ -33,7 +47,7 @@ const collectTextSegments = (node) => {
   let current = walker.nextNode()
   let cursor = 0
   while (current) {
-    const len = current.nodeValue ? current.nodeValue.length : 0
+    const len = current.nodeValue?.length ?? 0
     segments.push({ node: current, start: cursor, end: cursor + len })
     cursor += len
     current = walker.nextNode()
@@ -57,9 +71,6 @@ const findTextPosition = (segments, offset) => {
     }
     return { node: seg.node, offset: offset - seg.start }
   }
-  if (segments.length === 0) return null
-  const last = segments[segments.length - 1]
-  if (offset === last.end) return { node: last.node, offset: last.end - last.start }
   return null
 }
 

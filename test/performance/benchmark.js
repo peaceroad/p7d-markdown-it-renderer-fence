@@ -42,6 +42,12 @@ const repeatLines = (count, prefix = 'line') => {
 
 const longCode = repeatLines(220, 'const value')
 const commentCode = repeatLines(160, '# comment')
+const advancedLines = [
+  '~~~js {start=1 line-number-skip="2-380" line-number-set="1:1,400:6" em-lines="5-12,23-40" comment-mark="#"}',
+  repeatLines(400, '# line: '),
+  '~~~',
+  '',
+].join('\n')
 
 const cases = [
   {
@@ -71,6 +77,47 @@ const cases = [
     opt: {},
     batch: 80,
     source: `\`\`\`samp {em-lines="30-120" comment-mark="#"}\n${commentCode}\n\`\`\`\n`,
+  },
+  {
+    name: 'advanced-lines',
+    mode: 'plain',
+    opt: {},
+    batch: 10,
+    source: advancedLines,
+  },
+  {
+    name: 'api-advanced-lines',
+    mode: 'plain',
+    opt: {
+      highlightRenderer: 'api',
+      customHighlight: { provider: 'custom', getRanges: () => [], fallbackOn: [] },
+    },
+    batch: 10,
+    source: advancedLines,
+  },
+  {
+    name: 'comment-notes',
+    mode: 'plain',
+    opt: { lineNoteComments: true },
+    batch: 10,
+    source: [
+      '~~~js',
+      ...Array.from({ length: 240 }, (_, i) =>
+        `const value${i} = fetchData(data[${i}])${i % 6 === 5 ? ' // check result {note}' : ''}`),
+      '~~~', '',
+    ].join('\n'),
+  },
+  {
+    name: 'range-notes',
+    mode: 'plain',
+    opt: { omitInlineStyles: true },
+    batch: 10,
+    source: [
+      '~~~js {start=21 em-lines="3-10,56-78"}', longCode, '~~~',
+      '~~~line-notes',
+      ...Array.from({ length: 36 }, (_, i) => `${i * 6 + 1}-${i * 6 + 4}: range ${i}`),
+      '~~~', '',
+    ].join('\n'),
   },
   {
     name: 'highlight-pre-pass',

@@ -33,15 +33,17 @@
     ]
   },
   "scripts": {
-    "test": "node test/test.js && node test/custom-highlight/provider-contract.test.js && node test/theme/contrast-check.js && node test/custom-highlight/provider-role-coverage.test.js && node test/custom-highlight/provider-role-holdout-parity.test.js && node -e \"console.log('Passed all test.')\"",
-    "test:provider:contract": "node test/custom-highlight/provider-contract.test.js",
+    "test": "node test/test.js && node test/line-note-comments.test.js && node test/custom-highlight/provider-contract.test.js && node test/custom-highlight/highlightjs.test.js && node test/theme/contrast-check.js && node test/custom-highlight/provider-role-coverage.test.js && node test/custom-highlight/provider-role-holdout-parity.test.js && node test/custom-highlight/provider-matrix-audit.js && node -e \"console.log('Passed all test.')\"",
+    "test:provider:contract": "node test/custom-highlight/provider-contract.test.js && node test/custom-highlight/highlightjs.test.js",
     "test:provider:role": "node test/custom-highlight/provider-role-coverage.test.js",
     "test:provider:role:holdout": "node test/custom-highlight/provider-role-holdout-parity.test.js",
+    "check:shiki": "node test/custom-highlight/provider-role-holdout-parity.test.js --compare",
     "test:provider:role:mismatch": "node test/custom-highlight/provider-role-mismatch-report.js",
     "test:provider:matrix": "node test/custom-highlight/provider-matrix-audit.js",
     "build:demo:provider:role": "node test/custom-highlight/build-provider-role-demos.js",
     "build:example:custom-highlight": "node example/build-custom-highlight-compare.js",
     "build:example:monochrome-highlight": "node example/build-monochrome-highlight-compare.js",
+    "build:example:line-notes": "node example/build-line-notes-sample.js",
     "test:performance": "node test/performance/benchmark.js",
     "test:performance:highlighter": "node test/performance/highlighter-benchmark.js",
     "test:performance:provider-modes": "node test/performance/provider-mode-benchmark.js",
@@ -52,11 +54,14 @@
   "author": "peaceroad <peaceroad@gmail.com>",
   "repository": "https://github.com/peaceroad/p7d-markdown-it-renderer-fence",
   "license": "MIT",
+  "dependencies": {
+    "@peaceroad/markdown-it-footnote-here": "^0.8.1"
+  },
   "devDependencies": {
-    "@peaceroad/markdown-it-figure-with-p-caption": "^0.20.0",
-    "highlight.js": "^11.12.0",
-    "markdown-it": "^15.0.1",
+    "@peaceroad/markdown-it-figure-with-p-caption": "^0.24.0",
+    "highlight.js": "^11.13.0",
+    "markdown-it": "^15.1.0",
     "markdown-it-attrs": "^5.0.1",
-    "shiki": "^4.4.3"
+    "shiki": "^4.6.1"
   }
 }

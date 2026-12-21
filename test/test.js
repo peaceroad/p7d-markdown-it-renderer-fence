@@ -45,7 +45,6 @@ const mdHighlightJs = mdit({
     return md.utils.escapeHtml(str)
   }
 }).use(mditRendererFence, opt).use(mditAttrs)
-const mdLinesEmphasis = mdit({ html: true }).use(mditRendererFence).use(mditAttrs)
 const mdLIneEndSpan = mdit({ html: true }).use(mditRendererFence, { lineEndSpanThreshold: 8 }).use(mditAttrs)
 const mdVoidTags = mdit({
   html: true,
@@ -242,26 +241,6 @@ const mdApiShikiProviderNoStyles = mdit({ html: true, langPrefix: 'language-' })
     includeScopeStyles: false,
   },
 }).use(mditAttrs)
-const mdApiShikiProviderExplanation = mdit({ html: true, langPrefix: 'language-' }).use(mditRendererFence, {
-  highlightRenderer: 'api',
-  customHighlight: {
-    provider: 'shiki',
-    highlighter: shikiHighlighter,
-    theme: 'github-light',
-    includeScopeStyles: false,
-    shikiScopeMode: 'semantic',
-  },
-}).use(mditAttrs)
-const mdApiShikiProviderHighlighterExplanation = mdit({ html: true, langPrefix: 'language-' }).use(mditRendererFence, {
-  highlightRenderer: 'api',
-  customHighlight: {
-    provider: 'shiki',
-    highlighter: shikiHighlighter,
-    theme: 'github-light',
-    includeScopeStyles: false,
-    shikiScopeMode: 'semantic',
-  },
-}).use(mditAttrs)
 const mdApiShikiProviderRole = mdit({ html: true, langPrefix: 'language-' }).use(mditRendererFence, {
   highlightRenderer: 'api',
   customHighlight: {
@@ -326,16 +305,6 @@ const mdApiShikiProviderRoleLangResolverHook = mdit({ html: true, langPrefix: 'l
       if (lang === 'x-unknown') return 'javascript'
       return null
     },
-  },
-}).use(mditAttrs)
-const mdApiShikiProviderRoleAliasCoverage = mdit({ html: true, langPrefix: 'language-' }).use(mditRendererFence, {
-  highlightRenderer: 'api',
-  customHighlight: {
-    provider: 'shiki',
-    highlighter: shikiHighlighter,
-    theme: 'github-light',
-    includeScopeStyles: false,
-    shikiScopeMode: 'role',
   },
 }).use(mditAttrs)
 const mdApiShikiProviderScopeModeSemantic = mdit({ html: true, langPrefix: 'language-' }).use(mditRendererFence, {
@@ -572,8 +541,14 @@ const createMockRuntimeRoot = () => {
     getElementById: (id) => byId.get(id) || null,
     createElement: (tag) => ({ tagName: String(tag || '').toUpperCase(), id: '', textContent: '' }),
     createRange: () => ({
-      setStart: () => {},
-      setEnd: () => {},
+      setStart(node, offset) {
+        this.startContainer = node
+        this.startOffset = offset
+      },
+      setEnd(node, offset) {
+        this.endContainer = node
+        this.endOffset = offset
+      },
     }),
     createTreeWalker: (node) => {
       walkerCallCount++
@@ -667,6 +642,7 @@ const createMockRuntimeRoot = () => {
     setBlocks,
     setPayloadMap,
     setInlinePayload,
+    inlineScripts,
     blocks,
     getStyleText,
     headNodes,
@@ -786,6 +762,22 @@ const runRuntimeInvalidRootTest = () => {
         clearCustomHighlights({}),
         { cleared: 0, reason: 'no-document' },
       )
+      for (const [handle, reason] of [
+        [observeCustomHighlights(null), 'no-document'],
+        [observeCustomHighlights({}, { IntersectionObserver: class {} }), 'invalid-root'],
+      ]) {
+        assert.strictEqual(handle.reason, reason)
+        assert.strictEqual(handle.supported, false)
+        assert.strictEqual(handle.observe(), 0)
+        assert.deepStrictEqual(handle.applyNow(), { appliedBlocks: 0, appliedRanges: 0, reason })
+        handle.disconnect()
+      }
+      const runtime = createMockRuntimeRoot()
+      runtime.setBlocks([{ id: 'hl-1', text: 'x' }])
+      const payloadMap = { 'hl-1': { v: 1, scopes: ['keyword'], ranges: [[0, 0, 1]] } }
+      const manual = observeCustomHighlights(runtime.root, { applyOptions: { payloadMap } })
+      assert.strictEqual(manual.reason, 'observer-unsupported')
+      assert.deepStrictEqual(manual.applyNow(), { appliedBlocks: 1, appliedRanges: 1 })
     })
     console.log('Test: custom-highlight-runtime-invalid-root >>>')
     return true
@@ -856,6 +848,9 @@ const runRuntimeIncrementalSkipTest = () => {
       assert.deepStrictEqual(first, { appliedBlocks: 1, appliedRanges: 1 })
       const second = applyCustomHighlights(runtime.root, { incremental: true })
       assert.deepStrictEqual(second, { appliedBlocks: 0, appliedRanges: 0, skipped: true, reason: 'unchanged' })
+      const revised = { incremental: true, payloadDigest: 'revision-2' }
+      assert.deepStrictEqual(applyCustomHighlights(runtime.root, revised), first)
+      assert.deepStrictEqual(applyCustomHighlights(runtime.root, revised), second)
       runtime.setPayloadMap({
         'hl-1': {
           v: 1,
@@ -878,6 +873,104 @@ const runRuntimeIncrementalSkipTest = () => {
     console.log(e)
     return false
   }
+}
+
+const runRuntimeScriptUpdateTest = () => {
+  withMockHighlightApi(({ store }) => {
+    const runtime = createMockRuntimeRoot()
+    runtime.setBlocks([{ id: 'a', text: 'abc' }])
+    const first = { v: 1, scopes: ['hl-a'], ranges: [[0, 0, 1]] }
+    const last = { ...first, ranges: [[0, 2, 3]] }
+    const apply = (opts = {}) => applyCustomHighlights(runtime.root, { incremental: true, ...opts })
+    const start = () => store.get('hl-a').ranges[0].startOffset
+
+    runtime.setPayloadMap({ a: first })
+    runtime.setInlinePayload({ a: last })
+    assert.strictEqual(apply().appliedRanges, 1)
+    assert.strictEqual(start(), 2, 'later inline script wins')
+    runtime.resetWalkerCallCount()
+    assert.strictEqual(apply().skipped, true)
+    assert.strictEqual(runtime.getWalkerCallCount(), 0)
+
+    const inline = runtime.inlineScripts[0]
+    inline.textContent = '{'
+    apply()
+    assert.strictEqual(start(), 0, 'ignore a malformed replacement')
+    inline.textContent = JSON.stringify(last)
+    apply()
+    assert.strictEqual(start(), 2)
+    inline.textContent = ''
+    runtime.setPayloadMap({ a: last }, 'other')
+    apply()
+    assert.ok(!store.has('hl-a'))
+    assert.strictEqual(apply({ dataScriptId: 'other' }).appliedRanges, 1)
+
+    // An equivalent caller-owned map may subsequently change in place.
+    const payloadMap = { a: last }
+    assert.strictEqual(apply({ payloadMap }).skipped, true)
+    last.ranges[0][1] = 1
+    apply({ payloadMap })
+    assert.strictEqual(start(), 1)
+    apply({ dataScriptId: 'other' })
+    assert.strictEqual(start(), 2, 'script data stays independent of caller mutations')
+    clearCustomHighlights(runtime.root)
+    assert.strictEqual(apply({ dataScriptId: 'other' }).appliedRanges, 1)
+  })
+}
+
+const runRuntimeDomReplacementTest = () => {
+  withMockHighlightApi(({ store, getSetCount, resetCounts }) => {
+    const runtime = createMockRuntimeRoot()
+    const blocks = [{ id: 'hl-1', text: 'a b' }]
+    const payload = { v: 1, scopes: ['hl-a', 'hl-b'], ranges: [[0, 0, 1], [1, 2, 3]] }
+    let mediaCalls = 0
+    const options = {
+      payloadMap: { 'hl-1': payload },
+      incremental: true,
+      matchMedia() { mediaCalls++ },
+    }
+    const apply = () => applyCustomHighlights(runtime.root, options)
+    runtime.setBlocks(blocks)
+    apply()
+
+    // The same id, text and offsets now refer to different DOM nodes.
+    runtime.setBlocks(blocks)
+    resetCounts()
+    apply()
+    assert.strictEqual(getSetCount(), 2)
+    const code = runtime.blocks[0].codeEl
+    assert.strictEqual(store.get('hl-a').ranges[0].startContainer, code.firstChild)
+
+    code.__textNodes = [{ ownerDocument: runtime.doc, nodeValue: 'a b' }]
+    apply()
+    assert.strictEqual(store.get('hl-b').ranges[0].endContainer, code.lastChild)
+
+    resetCounts()
+    payload.ranges[0][2] = 2
+    apply()
+    assert.strictEqual(getSetCount(), 1)
+    assert.strictEqual(store.get('hl-a').ranges[0].endOffset, 2)
+    assert.strictEqual(apply().skipped, true)
+    assert.strictEqual(mediaCalls, 0, 'single-theme blocks do not need the browser color scheme')
+  })
+}
+
+const runRuntimeRemovedBlocksTest = () => {
+  withMockHighlightApi(({ store }) => {
+    for (const incremental of [true, false]) {
+      const runtime = createMockRuntimeRoot()
+      const payloadMap = { a: { v: 1, scopes: ['hl-a'], ranges: [[0, 0, 1]] } }
+      for (const clear of [true, false]) {
+        runtime.setBlocks([{ id: 'a', text: 'a' }])
+        applyCustomHighlights(runtime.root, { payloadMap, incremental })
+        assert.ok(store.has('hl-a'))
+        runtime.setBlocks([])
+        if (clear) assert.deepStrictEqual(clearCustomHighlights(runtime.root), { cleared: 1 })
+        else assert.deepStrictEqual(applyCustomHighlights(runtime.root), { appliedBlocks: 0, appliedRanges: 0 })
+        assert.strictEqual(store.size, 0)
+      }
+    }
+  })
 }
 
 const runRuntimeIncrementalPartialReuseTest = () => {
@@ -1178,15 +1271,22 @@ const runRuntimeVersionPolicyTest = () => {
       })
       const strict = applyCustomHighlights(runtime.root, { strictVersion: true })
       assert.deepStrictEqual(strict, { appliedBlocks: 0, appliedRanges: 0 })
+      assert.deepStrictEqual(applyCustomHighlights(runtime.root, { supportedVersion: futureVersion }),
+        { appliedBlocks: 1, appliedRanges: 1 })
       const strictWithCustomAccepted = applyCustomHighlights(runtime.root, {
         strictVersion: true,
+        supportedVersion: futureVersion,
         supportedVersions: [futureVersion],
       })
       assert.deepStrictEqual(strictWithCustomAccepted, { appliedBlocks: 0, appliedRanges: 0 })
       const customAccepted = applyCustomHighlights(runtime.root, {
+        incremental: true,
         supportedVersions: [futureVersion],
       })
       assert.deepStrictEqual(customAccepted, { appliedBlocks: 1, appliedRanges: 1 })
+      const rejected = applyCustomHighlights(runtime.root, { incremental: true, strictVersion: true })
+      assert.deepStrictEqual(rejected, { appliedBlocks: 0, appliedRanges: 0 })
+      assert.strictEqual(runtime.blocks[0].getAttribute('data-pre-highlight-applied'), null)
     })
     console.log('Test: custom-highlight-runtime-version-policy >>>')
     return true
@@ -1323,9 +1423,11 @@ const runRuntimeLazyObserverTest = () => {
         autoStart: true,
         once: true,
         rootMargin: '120px',
+        threshold: [0, 0.5],
       })
       assert.strictEqual(lazy.supported, true)
-      assert.ok(observerInstance)
+      assert.strictEqual(observerInstance.options.rootMargin, '120px')
+      assert.deepStrictEqual(observerInstance.options.threshold, [0, 0.5])
       assert.strictEqual(observerInstance.targets.length, 1)
       observerInstance.trigger([{ target: runtime.blocks[0], isIntersecting: false, intersectionRatio: 0 }])
       assert.strictEqual(runtime.blocks[0].getAttribute('data-pre-highlight-applied'), null)
@@ -1438,6 +1540,19 @@ const runRuntimeLazyObserverColorSchemeWatchTest = () => {
       assert.ok(!store.has(lightApplied))
 
       lazy.disconnect()
+      assert.strictEqual(listeners.size, 0)
+
+      const nested = observeCustomHighlights(runtime.root, {
+        watchColorScheme: true,
+        autoStart: false,
+        applyOptions: { matchMedia: () => mql },
+      })
+      nested.applyNow()
+      assert.strictEqual(listeners.size, 1)
+      mql.matches = false
+      mql.trigger()
+      assert.ok(store.has(lightApplied))
+      nested.disconnect()
       assert.strictEqual(listeners.size, 0)
     })
     console.log('Test: custom-highlight-runtime-lazy-observer-color-scheme-watch >>>')
@@ -1552,7 +1667,11 @@ const runMarkupHighlightLangAttrsTest = () => {
   console.log('===========================================================')
   console.log('markup-highlight-lang-attrs')
   try {
-    const markdown = '```js {title="example" start="2"}\nconst value = 1\n```\n'
+    const markdown = [
+      'js {title="example" start="2"}',
+      'js\ttitle="example"  extra',
+      'c&#43;&#43; extra &amp; more',
+    ].map(info => `~~~${info}\nconst value = 1\n~~~\n`).join('\n')
     const defaultCalls = []
     const pluginCalls = []
     mdit({
@@ -1567,7 +1686,7 @@ const runMarkupHighlightLangAttrsTest = () => {
         return ''
       },
     }).use(mditRendererFence).render(markdown)
-    assert.strictEqual(defaultCalls.length, 1)
+    assert.strictEqual(defaultCalls.length, 3)
     assert.deepStrictEqual(pluginCalls, defaultCalls)
     console.log('Test: markup-highlight-lang-attrs >>>')
     return true
@@ -1611,7 +1730,10 @@ const runApiLineFeatureDisableDecisionTest = () => {
         getRanges: () => ({ ranges: [] }),
       },
     }).use(mditAttrs)
-    mdApiDisableLineFeatures.render('```js {start="1" em-lines="1" comment-mark="//"}\n// comment\n```\n')
+    const env = {}
+    const html = mdApiDisableLineFeatures.render('```js {start="1" em-lines="1" comment-mark="//"}\n// comment\n```\n', env)
+    assert.doesNotMatch(html, /<span/)
+    assert.deepStrictEqual(env.rendererFenceCustomHighlights['hl-1'].ranges, [])
     assert.ok(calls.length > 0)
     const last = calls[calls.length - 1]
     assert.strictEqual(last.renderer, 'api')
@@ -1770,52 +1892,6 @@ const runApiFallbackOnProviderErrorExcludedTest = () => {
   }
 }
 
-const runApiShikiProviderExplanationTest = () => {
-  console.log('===========================================================')
-  console.log('api-shiki-provider-explanation')
-  try {
-    const env = {}
-    const markdown = '```javascript\nconst x = 1\n```\n'
-    mdApiShikiProviderExplanation.render(markdown, env)
-    assert.ok(env.rendererFenceCustomHighlights)
-    const payload = env.rendererFenceCustomHighlights['hl-1']
-    assert.ok(payload)
-    assert.strictEqual(payload.engine, 'shiki')
-    assert.ok(Array.isArray(payload.scopes) && payload.scopes.length > 0)
-    assert.ok(payload.scopes.some(name => name.includes('storage-type-js')))
-    assert.ok(payload.scopes.every(name => !name.includes('object-object')))
-    console.log('Test: api-shiki-provider-explanation >>>')
-    return true
-  } catch (e) {
-    console.log('incorrect:')
-    console.log(e)
-    return false
-  }
-}
-
-const runApiShikiProviderHighlighterExplanationTest = () => {
-  console.log('===========================================================')
-  console.log('api-shiki-provider-highlighter-explanation')
-  try {
-    const env = {}
-    const markdown = '```javascript\nconst x = 1\n```\n'
-    mdApiShikiProviderHighlighterExplanation.render(markdown, env)
-    assert.ok(env.rendererFenceCustomHighlights)
-    const payload = env.rendererFenceCustomHighlights['hl-1']
-    assert.ok(payload)
-    assert.strictEqual(payload.engine, 'shiki')
-    assert.ok(Array.isArray(payload.scopes) && payload.scopes.length > 0)
-    assert.ok(payload.scopes.some(name => name.includes('storage-type-js')))
-    assert.ok(payload.scopes.every(name => !name.includes('object-object')))
-    console.log('Test: api-shiki-provider-highlighter-explanation >>>')
-    return true
-  } catch (e) {
-    console.log('incorrect:')
-    console.log(e)
-    return false
-  }
-}
-
 const runApiShikiProviderRoleTest = () => {
   console.log('===========================================================')
   console.log('api-shiki-provider-role')
@@ -1871,18 +1947,8 @@ const runApiShikiProviderScopeModeRoleTest = () => {
   console.log('===========================================================')
   console.log('api-shiki-provider-scope-mode-role')
   try {
-    const mdRole = mdit({ html: true, langPrefix: 'language-' }).use(mditRendererFence, {
-      highlightRenderer: 'api',
-      customHighlight: {
-        provider: 'shiki',
-        highlighter: shikiHighlighter,
-        theme: 'github-light',
-        includeScopeStyles: false,
-        shikiScopeMode: 'role',
-      },
-    }).use(mditAttrs)
     const env = {}
-    mdRole.render('```php\n$list = [1, 2];\n$next = array_slice($list, 0, 1);\n```\n', env)
+    mdApiShikiProviderRole.render('```php\n$list = [1, 2];\n$next = array_slice($list, 0, 1);\n```\n', env)
     const payload = env.rendererFenceCustomHighlights['hl-1']
     assert.ok(payload)
     assert.ok(Array.isArray(payload.scopes) && payload.scopes.length > 0)
@@ -1983,7 +2049,7 @@ const runApiShikiProviderRoleAliasCoverageTest = () => {
     for (const item of cases) {
       const env = {}
       const markdown = `\`\`\`${item.lang}\n${item.code}\n\`\`\`\n`
-      mdApiShikiProviderRoleAliasCoverage.render(markdown, env)
+      mdApiShikiProviderRole.render(markdown, env)
       assert.ok(env.rendererFenceCustomHighlights, `missing payload map for ${item.lang}`)
       const payload = env.rendererFenceCustomHighlights['hl-1']
       assert.ok(payload, `missing payload block for ${item.lang}`)
@@ -2235,6 +2301,22 @@ const runDuplicateUseCustomHighlightEnvInitTest = () => {
     assert.ok(payload)
     assert.ok(payload.scopes.includes('hl-second'))
     assert.ok(!payload.scopes.includes('hl-first'))
+
+    const api = transport => ({
+      highlightRenderer: 'custom-highlight-api',
+      customHighlight: { provider: 'custom', getRanges: () => [], transport },
+    })
+    const input = '~~~js\nx\n~~~'
+    mdDuplicate.use(mditRendererFenceMarkup)
+    assert.doesNotMatch(mdDuplicate.render(input, env), /data-pre-highlight/)
+    assert.deepStrictEqual(env, {})
+    mdDuplicate.use(mditRendererFence, api('inline-script'))
+    assert.match(mdDuplicate.render(input, env), /<script [^>]*data-pre-highlight="hl-1"/)
+    assert.ok(!('rendererFenceCustomHighlights' in env))
+    mdDuplicate.use(mditRendererFence, api('env'))
+    mdDuplicate.render(input, env)
+    assert.deepStrictEqual(Object.keys(env.rendererFenceCustomHighlights), ['hl-1'])
+    assert.strictEqual(rules.filter(r => r.name === 'renderer_fence_custom_highlight_env_init').length, 1)
     console.log('Test: custom-highlight-duplicate-use-env-init >>>')
     return true
   } catch (e) {
@@ -2452,8 +2534,9 @@ const runLineNotesWidthAttrTest = () => {
   try {
     const markdown = '```txt\na\nb\n```\n```line-notes\n2: note {width="9em"}\n```\n'
     const html = md.render(markdown)
-    const expected = '<div class="pre-wrapper-line-notes" data-pre-line-notes-layout="anchor"><pre><code class="language-txt" data-pre-line-notes="true"><span class="pre-line">a</span>\n<span class="pre-line pre-line-has-end-note" data-pre-line-note-from="2" data-pre-line-note-to="2"><span class="pre-line-content" style="anchor-name:--pre-line-note-2;" aria-describedby="pre-line-note-1-1-2">b</span></span>\n</code></pre><div class="pre-line-note-layer"><div id="pre-line-note-1-1-2" class="pre-line-note" role="note" data-pre-line-note-from="2" data-pre-line-note-to="2" data-pre-line-note-label="2" style="position-anchor:--pre-line-note-2; --line-note-width:9em;">note</div></div></div>\n'
-    assert.strictEqual(html, expected)
+    assert.ok(html.includes('data-pre-row="2"'))
+    assert.ok(html.includes('role="note" tabindex="-1" data-pre-note-width="9em">note</span>'))
+    assert.ok(!html.includes(' style='))
     console.log('Test: line-notes-width-attr >>>')
     return true
   } catch (e) {
@@ -2469,8 +2552,9 @@ const runLineNotesMultilineAttrOnlyContinuationTest = () => {
   try {
     const markdown = '```txt\na\nb\nc\n```\n```line-notes\n2-3:\n  setup window\n  keep paired steps\n  {width="11rem"}\n```\n'
     const html = md.render(markdown)
-    const expected = '<div class="pre-wrapper-line-notes" data-pre-line-notes-layout="anchor"><pre><code class="language-txt" data-pre-line-notes="true"><span class="pre-line">a</span>\n<span class="pre-line pre-line-has-end-note" data-pre-line-note-from="2" data-pre-line-note-to="3"><span class="pre-line-content" style="anchor-name:--pre-line-note-2;" aria-describedby="pre-line-note-1-1-2">b</span></span>\n<span class="pre-line">c</span>\n</code></pre><div class="pre-line-note-layer"><div id="pre-line-note-1-1-2" class="pre-line-note" role="note" data-pre-line-note-from="2" data-pre-line-note-to="3" data-pre-line-note-label="2-3" style="position-anchor:--pre-line-note-2; --line-note-width:11rem;">setup window\nkeep paired steps</div></div></div>\n'
-    assert.strictEqual(html, expected)
+    assert.ok(html.includes('data-pre-line-note-label="2-3" data-pre-row="2"'))
+    assert.ok(html.includes('data-pre-note-width="11rem"'))
+    assert.ok(html.includes('>setup window\nkeep paired steps</span>'))
     console.log('Test: line-notes-multiline-attr-only-continuation >>>')
     return true
   } catch (e) {
@@ -2487,16 +2571,49 @@ const runApiLineNotesTest = () => {
     const env = {}
     const markdown = '```js {start="2"}\na\nb\nc\n```\n```line-notes\n1-2: setup\n3：result\n```\n'
     const html = mdApiCustom.render(markdown, env)
-    const expected = '<div class="pre-wrapper-line-notes" data-pre-line-notes-layout="anchor"><pre data-pre-highlight="hl-1"><code class="language-js" data-pre-start="2" data-pre-line-notes="true" style="counter-set:pre-line-number 2;"><span class="pre-line pre-line-has-end-note" data-pre-line-note-from="1" data-pre-line-note-to="2"><span class="pre-line-content" style="anchor-name:--pre-line-note-1;" aria-describedby="pre-line-note-1-1-1">a</span></span>\n<span class="pre-line">b</span>\n<span class="pre-line pre-line-has-end-note" data-pre-line-note-from="3" data-pre-line-note-to="3"><span class="pre-line-content" style="anchor-name:--pre-line-note-3;" aria-describedby="pre-line-note-1-1-3">c</span></span>\n</code></pre><div class="pre-line-note-layer"><div id="pre-line-note-1-1-1" class="pre-line-note" role="note" data-pre-line-note-from="1" data-pre-line-note-to="2" data-pre-line-note-label="1-2" style="position-anchor:--pre-line-note-1;">setup</div><div id="pre-line-note-1-1-3" class="pre-line-note" role="note" data-pre-line-note-from="3" data-pre-line-note-to="3" data-pre-line-note-label="3" style="position-anchor:--pre-line-note-3;">result</div></div></div>\n'
-    assert.strictEqual(html, expected)
-    assert.ok(env.rendererFenceCustomHighlights)
-    assert.ok(env.rendererFenceCustomHighlights['hl-1'])
+    assert.ok(html.includes('<pre data-pre-highlight="hl-1">'))
+    assert.ok(html.includes('data-pre-start="2"'))
+    assert.ok(html.includes('aria-describedby="pre-line-note-1-1-1"><span class="pre-line">a\n</span><span class="pre-line">b\n</span>'))
+    assert.ok(html.includes('href="#pre-line-note-1-1-3-ref"'))
+    assert.strictEqual(env.rendererFenceCustomHighlights['hl-1'].textLength, 'a\nb\nc\n'.length)
     console.log('Test: api-line-notes >>>')
     return true
   } catch (e) {
     console.log('incorrect:')
     console.log(e)
     return false
+  }
+}
+
+{
+  // Resolve links after sorting, clipping and filtering. Line labels can be reset or hidden.
+  const src = '~~~txt {start=41 line-number-skip=2 line-number-set="4:8" em-lines=2-3}\nfirst\n😀\n\nlast\n~~~\n'
+  const notes = '~~~notes\n4-6: end {value}\n8: missing\n2: <b>&</b>\n3：blank\n~~~\n'
+  for (const instance of [md, mdApiCustom, mdApiInlineScript]) {
+    const html = instance.render(src + notes + src + notes, {})
+    const ids = [...html.matchAll(/ id="([^"]+)"/g)].map(match => match[1])
+    assert.strictEqual(new Set(ids).size, ids.length)
+    const links = [...html.matchAll(/ href="#([^"]+)"/g)].map(match => match[1])
+    assert.strictEqual(links.length, 12)
+    for (const target of links) assert.ok(ids.includes(target))
+    assert.ok(!html.includes('missing'))
+    assert.ok(html.includes('>end {value}</span>'))
+    assert.ok(html.includes('>&lt;b&gt;&amp;&lt;/b&gt;</span>'))
+    assert.ok(!html.includes('<br '))
+    assert.ok(html.includes('class="pre-lines-emphasis" data-pre-row-span="2"'))
+    assert.ok(html.includes('data-pre-line-note-label="4" data-pre-row="4"'))
+    const blocks = [...html.matchAll(/<code\b[^>]*>([\s\S]*?)<\/code>/g)]
+    assert.strictEqual(blocks.length, 2)
+    for (const [, code] of blocks) {
+      assert.strictEqual(code.replace(/<[^>]+>/g, ''), 'first\n😀\n\nlast\n')
+      assert.deepStrictEqual([...code.matchAll(/aria-label="(\d+)"/g)].map(match => match[1]), ['1', '2', '3'])
+    }
+  }
+  const unsafeWidth = md.render(src + '~~~notes\n1: end {width="1rem;color:red"}\n~~~\n')
+  assert.ok(!unsafeWidth.includes('data-pre-note-width='))
+  assert.ok(unsafeWidth.includes('end {width="1rem;color:red"}'))
+  for (const invalid of ['1:\n   ', '9007199254740992: unsafe']) {
+    assert.ok(md.render(src + '~~~notes\n' + invalid + '\n~~~\n').includes('class="language-notes"'))
   }
 }
 
@@ -2671,7 +2788,7 @@ let pass = true
 pass = runTest(md, testData.noOption, pass)
 pass = runTest(md, testData.sampComment, pass)
 pass = runTest(mdHighlightJs, testData.highlightjs, pass)
-pass = runTest(mdLinesEmphasis, testData.linesEmphasis, pass)
+pass = runTest(md, testData.linesEmphasis, pass)
 pass = runTest(mdLIneEndSpan, testData.lineEndSpan, pass)
 pass = runTest(md, testData.startInvalid, pass)
 pass = runTest(md, testData.lineNumberAdvanced, pass)
@@ -2682,6 +2799,22 @@ pass = runTest(mdMarkupPreAttrs, testData.markupPreAttrs, pass)
 pass = runTest(mdShiki, testData.shiki, pass)
 pass = runTest(mdShikiClassic, testData.shikiClassic, pass)
 pass = runTest(mdShikiClassicPass, testData.shikiClassicPass, pass)
+
+console.log('shiki-classic-final-line')
+{
+  const source = '~~~javascript {start=1 line-number-skip=2 comment-mark="//" em-lines="2-"}\n// note\nconst x = 1\n~~~\n'
+  const html = mdShikiClassic.render(source + '~~~line-notes\n2: declaration\n~~~\n')
+  assert.match(html, /class="pre-line-comment"><span class="line">/)
+  assert.match(html, /class="pre-lines-emphasis"><span class="pre-line pre-line-no-number pre-line-has-end-note"/)
+  assert.match(html, /<\/span><span class="line"><\/span><\/code>/)
+  assert.match(html, /role="note"/)
+  assert.strictEqual((html.match(/class="pre-line(?: |")/g) || []).length, 2)
+  assert.doesNotMatch(mdShikiClassicPass.render(source), /class="pre-line/)
+
+  // An extra visible line still invalidates source-relative features.
+  const changed = mdit({ highlight: code => code + '<span class="line">extra</span>' }).use(mditRendererFence)
+  assert.doesNotMatch(changed.render(source), /pre-line-comment|pre-line-no-number/)
+}
 
 console.log('===========================================================')
 console.log('mixed-newline-inline')
@@ -2717,7 +2850,8 @@ try {
   assert.strictEqual(md.render(normalizedOverlappingEmphasisMarkdown), normalizedOverlappingEmphasisExpected)
 
   const env = {}
-  mdApiCustom.render(normalizedOverlappingEmphasisMarkdown, env)
+  const apiHtml = mdApiCustom.render(normalizedOverlappingEmphasisMarkdown, env)
+  assert.strictEqual(apiHtml, normalizedOverlappingEmphasisExpected.replace('<pre>', '<pre data-pre-highlight="hl-1">'))
   const payload = env.rendererFenceCustomHighlights['hl-1']
   const emphasisScopeIndex = payload.scopes.indexOf('hl-pre-lines-emphasis')
   assert.ok(emphasisScopeIndex >= 0)
@@ -2725,11 +2859,46 @@ try {
     payload.ranges.filter((range) => range[0] === emphasisScopeIndex),
     [[emphasisScopeIndex, 0, 7]],
   )
+  const beyond = '~~~txt {start=1 em-lines=5- line-number-skip=5-}\na\nb\nc\n~~~\n'
+  assert.doesNotMatch(md.render(beyond), /pre-lines-emphasis|pre-line-no-number/)
+  const beyondEnv = {}
+  assert.doesNotMatch(mdApiCustom.render(beyond, beyondEnv), /pre-lines-emphasis|pre-line-no-number/)
+  assert.ok(!beyondEnv.rendererFenceCustomHighlights['hl-1'].scopes.includes('hl-pre-lines-emphasis'))
   console.log('Test: normalized-overlapping-emphasis-inline >>>')
 } catch (e) {
   pass = false
   console.log('incorrect:')
   console.log(e)
+}
+
+console.log('===========================================================')
+console.log('api-emphasis-options-and-fallback')
+{
+  const source = '~~~txt {em-lines=2}\nfirst\n<&\n~~~\n'
+  const mdDisabled = mdit().use(mditRendererFence, {
+    highlightRenderer: 'api',
+    setEmphasizeLines: false,
+    customHighlight: { provider: 'custom', getRanges: () => [] },
+  })
+  const env = {}
+  assert.doesNotMatch(mdDisabled.render(source, env), /<span/)
+  assert.deepStrictEqual(env.rendererFenceCustomHighlights['hl-1'].ranges, [])
+  const expected = md.render(source)
+  assert.ok(expected.includes('<span class="pre-lines-emphasis">&lt;&amp;\n</span>'))
+  assert.strictEqual(mdApiFallbackPlain.render(source), expected)
+  assert.strictEqual(mdApiFallbackMarkup.render(source), expected)
+
+  // Bypass markdown-it's LF normalization to exercise renderer input from other plugins.
+  const rawEnv = {}
+  const tokens = mdApiCustom.parse('~~~txt {start=1 em-lines="2,4-" comment-mark="#"}\nx\n~~~\n', rawEnv)
+  tokens[0].content = '😀\r\n <&\rb\n\n# note'
+  const html = mdApiCustom.renderer.render(tokens, mdApiCustom.options, rawEnv)
+  assert.ok(html.includes('<span class="pre-lines-emphasis"><span class="pre-line"> &lt;&amp;</span>\r</span>'))
+  assert.ok(html.endsWith('<span class="pre-lines-emphasis"><span class="pre-line"></span>\n<span class="pre-line"># note</span></span></code></pre>\n'))
+  const { scopes, ranges } = rawEnv.rendererFenceCustomHighlights['hl-1']
+  const emphasis = scopes.indexOf('hl-pre-lines-emphasis')
+  assert.deepStrictEqual(ranges.filter(([idx]) => idx === emphasis), [[emphasis, 4, 7], [emphasis, 10, 17]])
+  assert.deepStrictEqual(ranges.at(-1), [scopes.indexOf('hl-pre-line-comment'), 11, 17])
 }
 
 console.log('===========================================================')
@@ -2807,6 +2976,29 @@ try {
   console.log(e)
 }
 
+{
+  const markdown = [
+    'Code. Logging example.', '',
+    '~~~js {start=2}', 'log(1)', '~~~',
+    '~~~line-notes', '1: message', '~~~', '',
+    'Terminal. Working directory.', '',
+    '~~~samp', '$ pwd', '~~~',
+  ].join('\n')
+  for (const plugins of [
+    [mditFigureWithPCaption, mditRendererFence, mditAttrs],
+    [mditAttrs, mditRendererFence, mditFigureWithPCaption],
+  ]) {
+    const parser = mdit()
+    for (const plugin of plugins) parser.use(plugin)
+    const html = parser.render(markdown)
+    assert.match(html, /<figure class="f-pre-code">\n<figcaption>.* Logging example\.<\/figcaption>\n<div class="pre-wrapper-line-notes"/)
+    assert.ok(html.includes('<code class="language-js" data-pre-start="2" data-pre-line-notes="true"'))
+    assert.match(html, /role="note"[^>]*>message<\/span><a class="pre-line-note-back"[^>]*>1<\/a><\/li><\/ol><\/div>\n<\/figure>/)
+    assert.match(html, /<figure class="f-pre-samp">\n<figcaption>.* Working directory\.<\/figcaption>\n<pre><samp>\$ pwd\n<\/samp><\/pre>\n<\/figure>/)
+  }
+  console.log('Test: figure-caption-fence-integration >>>')
+}
+
 const runDisabledLineNumberNoCounterStyleTest = () => {
   console.log('===========================================================')
   console.log('disabled-line-number-no-counter-style')
@@ -2830,6 +3022,80 @@ const runDisabledLineNumberNoCounterStyleTest = () => {
   }
 }
 
+{
+  // Re-render parsed tokens without accumulating metadata from the previous render.
+  const input = '~~~js {#id .user start=3 wrap style="color:red"}\na\n~~~\n'
+  for (const mode of ['markup', 'api', 'fallback', 'throw']) {
+    for (const withAttrs of [false, true]) {
+      const seen = []
+      const parser = mdit({ highlight: s => `<pre><code class="hl">${s}</code></pre>` }).use(mditRendererFence, {
+        highlightRenderer: mode === 'markup' ? 'markup' : 'api',
+        attrsOrder: ['id', 'class', 'style', 'data-*'],
+        customHighlight: {
+          provider: 'custom', fallback: 'markup', fallbackOn: mode === 'throw' ? [] : ['provider-error'],
+          getRanges(code, lang, { token }) {
+            seen.push([token.attrGet('class'), token.attrGet('data-pre-start')])
+            if (mode !== 'api') throw new Error('unavailable')
+            return []
+          },
+        },
+      })
+      if (withAttrs) parser.use(mditAttrs)
+      const tokens = parser.parse(input, {})
+      const initial = JSON.stringify(tokens)
+      const attrs = tokens[0].attrs
+      const render = () => parser.renderer.render(tokens, parser.options, {})
+      if (mode === 'throw') {
+        assert.throws(render, /unavailable/)
+      } else {
+        const first = render()
+        assert.strictEqual(render(), first)
+        assert.match(first, /<code id="id" class="language-js user(?: hl)?" style="[^"]+" data-pre-start="3">/)
+      }
+      assert.strictEqual(seen.length, mode === 'markup' ? 0 : mode === 'throw' ? 1 : 2)
+      for (const values of seen) assert.deepStrictEqual(values, ['language-js user', '3'])
+      assert.strictEqual(tokens[0].attrs, attrs)
+      assert.strictEqual(JSON.stringify(tokens), initial)
+    }
+  }
+  console.log('Test: reusable-fence-tokens >>>')
+}
+
+{
+  const input = '~~~js {start=1}\na\nb\n~~~\n'
+  for (const useHighlightPre of [false, true]) {
+    const parser = mdit({
+      highlight: () => '<PrE class="p"><CoDe class="h"><span title="</code>">a</span>\nb\n</CoDe></pRe>',
+    }).use(mditRendererFenceMarkup, { useHighlightPre })
+    const html = parser.render(input)
+    assert.ok(html.startsWith('<pre class="p"><code class="language-js h"'))
+    assert.strictEqual(html.includes('class="pre-line"'), !useHighlightPre)
+    for (const fragment of ['<pre-view>a</pre-view>', '<span title="<pre>">a</span>', '<!-- <pre> -->a']) {
+      parser.options.highlight = () => fragment + '\nb\n'
+      assert.ok(parser.render(input).includes(`<span class="pre-line">${fragment}</span>`))
+    }
+    if (useHighlightPre) {
+      parser.options.highlight = () => '<div><pRE>a\nb\n</pRE></div>'
+      assert.strictEqual(parser.render(input), parser.options.highlight() + '\n')
+    }
+  }
+  console.log('Test: highlight-pre-boundaries >>>')
+}
+
+{
+  const parser = mdit({ highlight: (s, language) => highlightjs.highlight(s, { language }).value }).use(mditRendererFence)
+  const render = info => parser.render(`~~~js {${info}}\n/* open\n * middle\n end */\n~~~\n`)
+  const comment = text => `<span class="hljs-comment">${text}</span>`
+  const first = comment('/* open')
+  const middle = comment(' * middle')
+  const last = comment(' end */')
+  assert.ok(render('em-lines=1').includes(`<span class="pre-lines-emphasis">${first}\n</span>${comment(' * middle\n end */')}`))
+  assert.ok(render('em-lines=2').includes(`${first}\n<span class="pre-lines-emphasis">${middle}\n</span>${last}`))
+  assert.ok(render('comment-mark=*').includes(`${first}\n<span class="pre-line-comment">${middle}</span>\n${last}`))
+  assert.ok(render('em-lines=3').includes(`${comment('/* open\n * middle')}\n<span class="pre-lines-emphasis">${last}\n</span>`))
+  console.log('Test: multiline-highlight-without-numbers >>>')
+}
+
 const runTrimmedHighlightLineFeatureTest = () => {
   console.log('===========================================================')
   console.log('trimmed-highlight-line-features')
@@ -2849,6 +3115,68 @@ const runTrimmedHighlightLineFeatureTest = () => {
     console.log(e)
     return false
   }
+}
+
+{
+  const parser = mdit({ highlight: str => `<span class="hljs">${str}</span>` }).use(mditRendererFence)
+  // A final closing tag on its own line is not another source line.
+  assert.strictEqual(
+    parser.render('~~~js {em-lines="2"}\na\n~~~\n'),
+    '<pre><code class="language-js" data-pre-emphasis="2"><span class="hljs">a\n</span></code></pre>\n',
+  )
+  assert.strictEqual(
+    parser.render('~~~js {em-lines="1"}\n~~~\n'),
+    '<pre><code class="language-js" data-pre-emphasis="1"><span class="hljs"></span></code></pre>\n',
+  )
+  console.log('Test: highlight-trailing-fragment >>>')
+}
+
+{
+  const parser = mdit({ highlight: (code, language) => highlightjs.highlight(code, { language }).value }).use(mditRendererFence)
+  const markdown = '~~~js {start=1}\n/* first\nsecond */\n~~~\n'
+  const html = parser.render(markdown)
+  assert.ok(html.includes('<span class="pre-line"><span class="hljs-comment">second */</span></span>'))
+  parser.options.highlight = () => '<span id="once"><span style="color:red">a\nb</span></span>\n'
+  const nested = parser.render(markdown)
+  assert.ok(nested.includes('<span class="pre-line"><span><span style="color:red">b</span></span></span>'))
+  assert.strictEqual(nested.match(/id="once"/g).length, 1)
+  console.log('Test: multiline-highlight-styles >>>')
+}
+
+{
+  const parser = mdit({ highlight: () => 'a\r\n# b\nc\rd' }).use(mditRendererFence)
+  const html = parser.render('~~~txt {start=1 line-number-skip=2,4 line-number-set=2:5,3:0 comment-mark="#" em-lines=2-3}\na\n# b\nc\nd\n~~~\n')
+  assert.ok(html.includes(
+    '<span class="pre-line">a</span>\r\n' +
+    '<span class="pre-lines-emphasis"><span class="pre-line pre-line-no-number"><span class="pre-line-comment"># b</span></span>\n' +
+    '<span class="pre-line" style="counter-set:pre-line-number 0;">c</span>\r' +
+    '</span><span class="pre-line pre-line-no-number">d</span>',
+  ))
+  console.log('Test: mixed-highlight-newlines >>>')
+}
+
+{
+  const parser = mdit().use(mditRendererFence)
+  for (const attrs of ['em-lines=1 data-pre-emphasis=2', 'data-pre-emphasis=1 emphasize-lines=2']) {
+    const html = parser.render(`~~~js {${attrs} start=3 data-pre-start=4 pre-start=5}\na\nb\n~~~\n`)
+    assert.ok(html.includes('data-pre-emphasis="2" data-pre-start="5" style="counter-set:pre-line-number 5;"'))
+    assert.ok(html.includes('<span class="pre-lines-emphasis"><span class="pre-line">b</span>'))
+    assert.strictEqual(html.match(/data-pre-emphasis=/g).length, 1)
+    assert.strictEqual(html.match(/data-pre-start=/g).length, 1)
+  }
+  console.log('Test: canonical-and-alias-precedence >>>')
+}
+
+{
+  const parser = mdit().use(mditRendererFence, {
+    get customHighlight() { assert.fail('markup must not read the API provider') },
+    lineEndSpanThreshold: 0,
+    setLineEndSpan: 1,
+    lineEndSpanClass: { toString() { assert.fail('disabled spacer must not format its class') } },
+  })
+  assert.doesNotMatch(parser.render('~~~txt {start=1}\nlong line\n~~~\n'), /pre-lineend-spacer/)
+  assert.match(mdit().use(mditRendererFenceMarkup, { setLineEndSpan: 1 }).render('~~~\nx\n~~~\n'), /pre-lineend-spacer/)
+  console.log('Test: inactive-markup-options >>>')
 }
 
 const runHighlightPreSampContractTest = () => {
@@ -2919,6 +3247,10 @@ const runRuntimeFallbackReasonContractTest = () => {
     assert.strictEqual(shouldRuntimeFallback('range-invalid', {
       fallbackOn: ['api-unsupported'],
       _fallbackOnSet: new Set(['range-invalid']),
+    }), false)
+    assert.strictEqual(shouldRuntimeFallback('apply-error', {
+      fallbackOn: [],
+      get highlighter() { assert.fail('runtime fallback must not initialize a provider') },
     }), false)
     console.log('Test: custom-highlight-runtime-fallback-reason-contract >>>')
     return true
@@ -3035,8 +3367,6 @@ pass = runApiShikiProviderMultiThemeTest() && pass
 pass = runApiShikiProviderMissingHighlighterTest() && pass
 pass = runApiFallbackMarkupDecisionTest() && pass
 pass = runApiFallbackOnProviderErrorExcludedTest() && pass
-pass = runApiShikiProviderExplanationTest() && pass
-pass = runApiShikiProviderHighlighterExplanationTest() && pass
 pass = runApiShikiProviderRoleTest() && pass
 pass = runApiShikiProviderScopeModeSemanticTest() && pass
 pass = runApiShikiProviderScopeModeRoleTest() && pass
@@ -3075,6 +3405,10 @@ pass = runRuntimeInlineScriptTest() && pass
 pass = runRuntimePayloadScriptIdTest() && pass
 pass = runRuntimeInvalidRootTest() && pass
 pass = runRuntimeIncrementalSkipTest() && pass
+runRuntimeScriptUpdateTest()
+runRuntimeDomReplacementTest()
+runRuntimeRemovedBlocksTest()
+console.log('Test: custom-highlight-runtime-dom-replacement-and-removal >>>')
 pass = runRuntimeFallbackReasonContractTest() && pass
 pass = runRuntimeIncrementalInPlaceMutationTest() && pass
 pass = runRuntimeIncrementalPartialReuseTest() && pass

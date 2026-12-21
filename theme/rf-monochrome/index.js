@@ -9,6 +9,10 @@ const createTokenFontStyle = (scope, foreground, fontStyle) => ({
 })
 
 const rfMonochromeNormalScopeOverrides = Object.freeze([
+  'comment.line.shebang',
+  'comment.line.shebang punctuation.definition.comment',
+  'meta.shebang',
+  'punctuation.definition.comment.shebang',
   'keyword.operator.or.regexp',
   'keyword.operator.quantifier.regexp',
 ])

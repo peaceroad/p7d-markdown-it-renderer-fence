@@ -115,7 +115,7 @@ const createRfBasicShikiCustomHighlightOptions = ({
   highlighter,
   theme = rfBasicShikiThemeName,
   shikiScopeMode = 'semantic',
-  includeScopeStyles = shikiScopeMode === 'role' ? false : true,
+  includeScopeStyles = shikiScopeMode !== 'role',
   ...overrides
 } = {}) => ({
   ...overrides,

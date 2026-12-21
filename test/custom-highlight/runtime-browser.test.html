@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Custom Highlight API runtime regression test</title>
+<link rel="stylesheet" href="../../theme/rf-basic/index.css">
+<main><pre data-pre-highlight="a"><code data-pre-emphasis="2">one
+<span class="pre-lines-emphasis">two
+</span>three</code></pre></main>
+<output>Running</output>
+<script type="module">
+  import { applyCustomHighlights, clearCustomHighlights } from '../../src/entry/custom-highlight-runtime.js'
+
+  const root = document.querySelector('main')
+  const output = document.querySelector('output')
+  const scope = 'hl-pre-lines-emphasis'
+  const payloadMap = { a: { v: 1, scopes: [scope], ranges: [[0, 4, 7]] } }
+  const apply = () => applyCustomHighlights(root, { payloadMap, incremental: true })
+  const check = (condition, label) => {
+    if (!condition) {
+      output.textContent = 'Failed ' + label
+      throw new Error(label)
+    }
+  }
+  const checkRange = label => {
+    apply()
+    const [range] = CSS.highlights.get(scope) || []
+    check(range && root.contains(range.startContainer) && range.toString() === 'two', label)
+  }
+
+  check(globalThis.CSS?.highlights, 'Custom Highlight API support')
+  const code = root.querySelector('code')
+  const emphasis = root.querySelector('.pre-lines-emphasis')
+  check(code.innerText === 'one\ntwo\nthree', 'no extra line breaks around emphasis')
+  check(getComputedStyle(emphasis).borderInlineStartWidth === '2px', 'margin rule before runtime apply')
+  checkRange('initial apply')
+  check(getComputedStyle(code, '::highlight(' + scope + ')').textShadow === 'none', 'no emphasis shadow')
+  check(apply().skipped, 'unchanged content')
+  root.innerHTML = root.innerHTML
+  checkRange('new block with the same ID')
+
+  // Neither the combined text nor the first and last child change.
+  const middle = root.querySelector('.pre-lines-emphasis')
+  middle.replaceWith(middle.cloneNode(true))
+  checkRange('synchronous middle line replacement')
+  const text = root.querySelector('.pre-lines-emphasis').firstChild
+  text.nodeValue = text.nodeValue
+  await Promise.resolve()
+  checkRange('text replacement after observer delivery')
+
+  const pre = root.querySelector('pre')
+  pre.remove()
+  root.append(pre)
+  checkRange('reattached block')
+
+  // Exercise the script transport with the same live code element.
+  const script = document.createElement('script')
+  script.type = 'application/json'
+  script.dataset.preHighlight = 'a'
+  script.textContent = JSON.stringify(payloadMap.a)
+  root.append(script)
+  const fromScript = () => applyCustomHighlights(root, { incremental: true })
+  check(fromScript().skipped && fromScript().skipped, 'equivalent script payload')
+  script.textContent = JSON.stringify({ ...payloadMap.a, ranges: [[0, 8, 13]] })
+  fromScript()
+  const [changed] = CSS.highlights.get(scope) || []
+  check(changed?.toString() === 'three', 'changed inline script')
+  script.remove()
+  fromScript()
+  check(!CSS.highlights.has(scope), 'script removed')
+  checkRange('back to supplied map')
+
+  root.replaceChildren()
+  apply()
+  check(!CSS.highlights.has(scope), 'last block removed')
+  clearCustomHighlights(root)
+  output.textContent = 'Passed'
+</script>
+</html>

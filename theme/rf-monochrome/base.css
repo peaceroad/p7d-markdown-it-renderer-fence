@@ -3,3 +3,28 @@
 @import "../_shared/rf-core.css";
 @import "../line-number.css";
 @import "../line-notes.css";
+
+pre,
+pre:has(> samp) {
+  --rf-syntax-comment: var(--rf-code-fg);
+  --rf-line-emphasis-color: var(--rf-code-fg);
+}
+
+.pre-wrapper-line-notes {
+  --line-note-label-color: currentColor;
+}
+
+/* A terminal must remain legible even when the printer omits backgrounds. */
+@media print {
+  :root {
+    --rf-code-color-scheme: light;
+    --rf-samp-color-scheme: light;
+    --rf-code-fg: #000;
+    --rf-samp-fg: #000;
+    --rf-code-bg: #fff;
+    --rf-samp-bg: #fff;
+    --rf-code-muted: #444;
+    --rf-samp-muted: #444;
+    --rf-line-note-bg: #fff;
+  }
+}

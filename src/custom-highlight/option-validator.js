@@ -7,7 +7,6 @@ const isWarnEnabled = () => {
 }
 
 const warnOptionIssueOnce = (code, message) => {
-  if (!isWarnEnabled()) return
   const key = `${code}:${message}`
   if (warnedOptionIssues.has(key)) return
   warnedOptionIssues.add(key)
@@ -32,6 +31,7 @@ const knownCustomHighlightKeys = new Set([
   'scopePrefix',
   'includeScopeStyles',
   'shikiScopeMode',
+  'shikiRoleSkipWhitespace',
   'shikiRoleClassifier',
   'shikiRoleLangResolver',
   'shikiRoleLangAliases',
@@ -52,7 +52,7 @@ const isNormalizedValidOptionValue = (value, validSet) => {
 }
 
 const validateCustomHighlightOptions = (rawOpt, normalizedOpt) => {
-  if (!rawOpt || typeof rawOpt !== 'object') return
+  if (!isWarnEnabled() || !rawOpt || typeof rawOpt !== 'object') return
 
   for (const key of Object.keys(rawOpt)) {
     if (!knownCustomHighlightKeys.has(key)) {
@@ -92,6 +92,9 @@ const validateCustomHighlightOptions = (rawOpt, normalizedOpt) => {
       'shiki-scope-mode',
       `Invalid customHighlight.shikiScopeMode "${String(rawOpt.shikiScopeMode)}". Using "${normalizedOpt.shikiScopeMode}".`,
     )
+  }
+  if (rawOpt.shikiRoleSkipWhitespace != null && typeof rawOpt.shikiRoleSkipWhitespace !== 'boolean') {
+    warnOptionIssueOnce('shiki-role-whitespace', 'customHighlight.shikiRoleSkipWhitespace must be a boolean. Using false.')
   }
   if (rawOpt.fallbackOn != null && !Array.isArray(rawOpt.fallbackOn)) {
     warnOptionIssueOnce(

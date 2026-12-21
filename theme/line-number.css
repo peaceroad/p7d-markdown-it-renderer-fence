@@ -11,6 +11,13 @@
 pre :is(code, samp)[data-pre-start] .pre-line {
   display: block;
   position: relative;
+}
+
+pre [data-pre-start]:not([data-pre-line-numbers="false"]) {
+  counter-set: pre-line-number 1;
+}
+
+pre [data-pre-start]:not([data-pre-line-numbers="false"]) .pre-line {
   padding-inline-start: calc(var(--line-number-width) + var(--line-number-rule-gap) + var(--line-number-gap));
   background-image: linear-gradient(var(--line-number-rule-color), var(--line-number-rule-color));
   background-repeat: no-repeat;
@@ -31,7 +38,7 @@ pre[data-pre-wrap] :is(code, samp)[data-pre-start] .pre-line {
   overflow-wrap: anywhere;
 }
 
-pre :is(code, samp)[data-pre-start] .pre-line::before {
+pre [data-pre-start]:not([data-pre-line-numbers="false"]) .pre-line::before {
   content: counter(pre-line-number);
   position: absolute;
   inset-inline-start: 0;
@@ -50,7 +57,7 @@ pre :is(code, samp)[data-pre-start] .pre-line[data-pre-line-label-bold]::before 
   font-weight: bold;
 }
 
-pre :is(code, samp)[data-pre-start] .pre-line::after {
+pre [data-pre-start]:not([data-pre-line-numbers="false"]) .pre-line::after {
   content: "";
   counter-increment: pre-line-number;
 }

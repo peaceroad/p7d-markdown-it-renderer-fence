@@ -1,147 +1,92 @@
-import {
-  getInfoAttr,
-} from '../utils/attr-utils.js'
+import { scanNoteDefinitionMarker } from '@peaceroad/markdown-it-footnote-here/note-grammar.js'
+import { getInfoAttr } from '../utils/attr-utils.js'
 
 const lineNotesRuleName = 'renderer_fence_line_notes'
 const lineNotesMetaKey = '__rendererFenceLineNotes'
 const lineNotesInstalledKey = '__rendererFenceLineNotesInstalled'
 const lineNoteHeaderReg = /^\s*([1-9]\d*)(?:\s*-\s*([1-9]\d*))?\s*[:：]\s*(.*)$/
-const lineNoteContinuationReg = /^(?: {2,}|\t)/
 const lineNoteAttrsReg = /^(.*?)(?:\s+\{([^{}]+)\})\s*$/
 const lineNoteAttrsOnlyReg = /^\{([^{}]+)\}\s*$/
 const lineNoteWidthReg = /^(?:\d+(?:\.\d+)?|\.\d+)(?:px|em|rem|ch|vw|svw|lvw|dvw|%)$/
-
-const canContainLineNotes = (state) => {
-  const src = state && state.src
-  return typeof src === 'string' && src.indexOf('notes') !== -1
-}
 
 const isInfoWhitespaceCode = (code) => {
   return code === 32 || code === 9 || code === 10 || code === 13 || code === 12
 }
 
-const isInfoNameEnd = (str, pos) => {
-  if (pos >= str.length) return true
-  const code = str.charCodeAt(pos)
-  return code === 123 || isInfoWhitespaceCode(code)
-}
-
-const infoNameStartsWith = (info, name) => {
+const isLineNoteFenceInfo = (info) => {
   const str = String(info ?? '')
   let pos = 0
   while (pos < str.length && isInfoWhitespaceCode(str.charCodeAt(pos))) pos++
-  return str.startsWith(name, pos) && isInfoNameEnd(str, pos + name.length)
-}
-
-const isLineNoteFenceInfo = (info) => {
-  return infoNameStartsWith(info, 'line-notes') || infoNameStartsWith(info, 'notes')
-}
-
-const stripContinuationIndent = (line) => {
-  if (!line) return ''
-  if (line[0] === '\t') return line.slice(1)
-  if (line.startsWith('  ')) return line.slice(2)
-  return line
+  if (str.startsWith('line-', pos)) pos += 'line-'.length
+  if (!str.startsWith('notes', pos)) return false
+  pos += 'notes'.length
+  return pos === str.length || str[pos] === '{' || isInfoWhitespaceCode(str.charCodeAt(pos))
 }
 
 const parseValidatedLineNoteWidth = (attrText) => {
-  if (!attrText || attrText.indexOf('width') === -1) return ''
-  const attrs = getInfoAttr(attrText)
-  if (!attrs.length) return ''
-  for (let i = 0; i < attrs.length; i++) {
-    const name = attrs[i][0]
-    const value = String(attrs[i][1] || '').trim()
+  for (const [name, value] of getInfoAttr(attrText)) {
     if (name !== 'width') continue
-    if (lineNoteWidthReg.test(value)) return value
+    const width = value.trim()
+    if (lineNoteWidthReg.test(width)) return width
   }
   return ''
 }
 
-const parseLineNoteHeaderText = (text) => {
-  const str = String(text ?? '')
-  if (str.indexOf('{') === -1 || str.indexOf('}') === -1) {
-    return { text: str, width: '' }
-  }
-  const match = str.match(lineNoteAttrsReg)
-  if (!match) return { text: str, width: '' }
-  return {
-    text: match[1].trimEnd(),
-    width: parseValidatedLineNoteWidth(match[2]),
-  }
-}
-
-const parseLineNoteAttrsOnlyText = (text) => {
-  const str = String(text ?? '').trim()
-  if (str[0] !== '{' || str[str.length - 1] !== '}') return null
-  const match = str.match(lineNoteAttrsOnlyReg)
-  if (!match) return null
-  const width = parseValidatedLineNoteWidth(match[1])
-  return width ? { width } : null
-}
-
-const parseLineNotesContent = (content) => {
+const parseLineNotesContent = (content, named = false) => {
   const raw = String(content ?? '')
   if (!raw || (raw.indexOf(':') === -1 && raw.indexOf('：') === -1)) return []
   const lines = raw.split('\n')
-  const notes = []
-  const seenStarts = new Set()
+  const notes = named ? new Map() : []
+  const seenStarts = named ? null : new Set()
   let current = null
 
   const pushCurrent = () => {
     if (!current) return true
-    if (!current.lines.length) return false
-    notes.push({
-      from: current.from,
-      to: current.to,
-      text: current.lines.join('\n'),
-      lineCount: current.lines.length,
-      width: current.width || '',
-    })
-    seenStarts.add(current.from)
+    const { width, label, from, to, text } = current
+    if (!text?.trim()) return false
+    if (named) notes.set(label, { text, width })
+    else {
+      notes.push({ from, to, text, width })
+      seenStarts.add(from)
+    }
     current = null
     return true
   }
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]
-    const header = line.match(lineNoteHeaderReg)
+    const header = named ? scanNoteDefinitionMarker(line, 0) : line.match(lineNoteHeaderReg)
     if (header) {
       if (!pushCurrent()) return null
-      let from = Number(header[1])
-      let to = header[2] ? Number(header[2]) : from
-      if (from > to) {
-        const swap = from
-        from = to
-        to = swap
+      const text = named ? line.slice(header.contentStart) : header[3]
+      const match = text.includes('width') && text.includes('{') && text.includes('}') && lineNoteAttrsReg.exec(text)
+      const width = match ? parseValidatedLineNoteWidth(match[2]) : ''
+      // null means no text yet. An empty continuation is an intentional blank line.
+      current = { text: (width ? match[1].trimEnd() : text) || null, width }
+      if (named) {
+        if (notes.has(header.label)) return null
+        current.label = header.label
+      } else {
+        const a = Number(header[1])
+        const b = header[2] ? Number(header[2]) : a
+        if (!Number.isSafeInteger(a) || !Number.isSafeInteger(b)) return null
+        current.from = Math.min(a, b)
+        current.to = Math.max(a, b)
+        if (seenStarts.has(current.from)) return null
       }
-      if (seenStarts.has(from)) return null
-      current = {
-        from,
-        to,
-        lines: [],
-        width: '',
-      }
-      const parsed = parseLineNoteHeaderText(header[3])
-      current.width = parsed.width
-      if (parsed.text) current.lines.push(parsed.text)
       continue
     }
 
-    if (current && lineNoteContinuationReg.test(line)) {
-      const stripped = stripContinuationIndent(line)
-      const attrsOnly = parseLineNoteAttrsOnlyText(stripped)
-      if (attrsOnly) {
-        if (attrsOnly.width) current.width = attrsOnly.width
-        continue
-      }
-      current.lines.push(stripped)
+    if (current && (line[0] === '\t' || line.startsWith('  '))) {
+      const stripped = line.slice(line[0] === '\t' ? 1 : 2)
+      const attrs = stripped.includes('width') && lineNoteAttrsOnlyReg.exec(stripped.trim())
+      const width = attrs && parseValidatedLineNoteWidth(attrs[1])
+      if (width) current.width = width
+      else current.text = current.text == null ? stripped : current.text + '\n' + stripped
       continue
     }
 
-    if (!line.trim()) {
-      continue
-    }
-
+    if (!line.trim()) continue
     return null
   }
 
@@ -170,13 +115,20 @@ const extendTokenMapWithImmediateFollower = (token, next) => {
   if (end > token.map[1]) token.map = [start, end]
 }
 
-const installLineNotesCoreRule = (md) => {
-  if (!md || md[lineNotesInstalledKey]) return
-  md[lineNotesInstalledKey] = true
+const installLineNotesCoreRule = (md, readComments) => {
+  const installed = md[lineNotesInstalledKey]
+  if (installed) {
+    installed.readComments = readComments
+    return
+  }
+  const config = { readComments }
+  md[lineNotesInstalledKey] = config
   md.core.ruler.after('block', lineNotesRuleName, (state) => {
-    if (!canContainLineNotes(state)) return
-    const tokens = state && state.tokens
-    if (!Array.isArray(tokens) || tokens.length < 2) return
+    const sidecars = typeof state?.src === 'string' && state.src.includes('notes')
+    const comments = config.readComments && (state.src.includes('{note') || (sidecars && state.src.includes('[^')))
+    if (!sidecars && !comments) return
+    const tokens = state.tokens
+    if (tokens.length < 2 && !comments) return
 
     let writeIndex = 0
     let changed = false
@@ -184,14 +136,31 @@ const installLineNotesCoreRule = (md) => {
       const token = tokens[readIndex]
       const next = tokens[readIndex + 1]
       let foldNext = false
-      if (token && token.type === 'fence' && next && next.type === 'fence' &&
-        isLineNoteFenceInfo(next.info) && !isLineNoteFenceInfo(token.info)) {
-        const notes = parseLineNotesContent(next.content)
-        if (notes && notes.length) {
-          setTokenLineNotes(token, notes)
-          extendTokenMapWithImmediateFollower(token, next)
-          foldNext = true
+      if (token.type === 'fence' && !isLineNoteFenceInfo(token.info)) {
+        const sidecar = sidecars && next?.type === 'fence' && isLineNoteFenceInfo(next.info)
+        const named = sidecar && comments && next.content.trimStart().startsWith('[^')
+        if (sidecar && !named) {
+          // A numeric sidecar always addresses the unmodified source, even with comment notes enabled.
+          const notes = parseLineNotesContent(next.content)
+          if (notes?.length) {
+            setTokenLineNotes(token, notes)
+            foldNext = true
+          }
+        } else if (comments && (token.content.includes('{note') || (named && token.content.includes('[^')))) {
+          const definitions = named ? parseLineNotesContent(next.content, true) : null
+          if (!named || definitions?.size) {
+            const result = config.readComments(token, definitions)
+            if (result) {
+              setTokenLineNotes(token, result.notes)
+              token.meta.__rendererFenceCommentNotes = {
+                content: result.content,
+                sidecar: named ? next.content : null,
+              }
+              foldNext = named
+            }
+          }
         }
+        if (foldNext) extendTokenMapWithImmediateFollower(token, next)
       }
       if (changed) tokens[writeIndex] = token
       writeIndex++

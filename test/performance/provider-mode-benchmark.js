@@ -1,4 +1,6 @@
 import fs from 'node:fs'
+import assert from 'node:assert/strict'
+import { gzipSync } from 'node:zlib'
 import path from 'node:path'
 import { performance } from 'node:perf_hooks'
 import mdit from 'markdown-it'
@@ -7,9 +9,11 @@ import highlightjs from 'highlight.js'
 import { createHighlighter } from 'shiki'
 
 import mditRendererFence from '../../index.js'
+import { rfBasicShikiTheme } from '@peaceroad/markdown-it-renderer-fence/theme/rf-basic'
 
 const parseArgs = (argv) => {
   const out = {
+    large: argv.includes('--large'),
     fixtures: 0,
     warmup: 2,
     rounds: 5,
@@ -56,7 +60,11 @@ const readFixtures = () => {
 const toMarkdownBlock = (lang, code) => {
   const text = String(code || '')
   const normalized = text.endsWith('\n') ? text : `${text}\n`
-  return `\`\`\`${lang || ''}\n${normalized}\`\`\`\n`
+  // A whole Markdown document can contain both kinds of fences.
+  let width = 3
+  for (const [run] of normalized.matchAll(/~{3,}/g)) width = Math.max(width, run.length + 1)
+  const fence = '~'.repeat(width)
+  return `${fence}${lang || ''}\n${normalized}${fence}\n`
 }
 
 const createMarkupShikiInside = (highlighter) => {
@@ -87,7 +95,7 @@ const createMarkupHljs = () => {
   }).use(mditRendererFence).use(mditAttrs)
 }
 
-const createApiShiki = (highlighter, shikiScopeMode) => {
+const createApiShiki = (highlighter, shikiScopeMode, options) => {
   return mdit({ html: true, langPrefix: 'language-' })
     .use(mditAttrs)
     .use(mditRendererFence, {
@@ -98,6 +106,7 @@ const createApiShiki = (highlighter, shikiScopeMode) => {
         theme: 'github-light',
         includeScopeStyles: false,
         shikiScopeMode,
+        ...options,
       },
     })
 }
@@ -131,26 +140,63 @@ const runOne = (md, markdownBlocks, iterations) => {
   return (t1 - t0) / renderCount
 }
 
+const largeSamples = () => {
+  const source = file => fs.readFileSync(file, 'utf8').replace(/\r\n?/g, '\n')
+  return [
+    { lang: 'javascript', code: source('src/fence/render-api-provider.js') },
+    { lang: 'markdown', code: source('README.md') },
+    { lang: 'typescript', code: Array.from({ length: 180 }, (_, i) =>
+      `export function format${i}(user: User) {\n  const name = user.name ?? "guest"\n  return { id: user.id, name, active: true }\n}\n`).join('') },
+  ]
+}
+
+// Perform validation and compression outside the timed render loops.
+const checkLargeSample = ({ code, lang }, markdown, targets) => {
+  const outputs = targets.map(({ md, label }) => {
+    const env = {}
+    const html = md.render(markdown, env)
+    const payload = env.rendererFenceCustomHighlights['hl-1']
+    assert.equal(payload.textLength, code.length)
+    assert.ok(payload.ranges.length)
+    const scopes = new Array(code.length)
+    for (const [idx, start, end] of payload.ranges) scopes.fill(payload.scopes[idx], start, end)
+    const json = JSON.stringify(payload)
+    console.log(`${lang} ${label} ranges=${payload.ranges.length} bytes=${Buffer.byteLength(json)} gzip=${gzipSync(json).length}`)
+    return { html, scopes }
+  })
+  const [full, compact] = outputs
+  assert.equal(compact.html, full.html)
+  for (let i = 0; i < code.length; i++) {
+    if (full.scopes[i] === compact.scopes[i]) continue
+    assert.ok((code[i] === ' ' || code[i] === '\t') && full.scopes[i] === 'hl-shiki-role-text' && !compact.scopes[i])
+  }
+}
+
 const main = async () => {
   const cfg = parseArgs(process.argv.slice(2))
-  const fixtures = readFixtures()
+  const fixtures = cfg.large ? largeSamples() : readFixtures()
   const selected = cfg.fixtures > 0 ? fixtures.slice(0, cfg.fixtures) : fixtures
   const langs = Array.from(new Set(selected.map((f) => String(f.lang || '').trim()).filter(Boolean)))
   const markdownBlocks = selected.map((f) => toMarkdownBlock(f.lang, f.code))
 
   const shiki = await createHighlighter({
-    themes: ['github-light'],
+    themes: [cfg.large ? rfBasicShikiTheme : 'github-light'],
     langs,
   })
 
-  const targets = [
+  const targets = cfg.large ? [false, true].map(shikiRoleSkipWhitespace => ({
+    id: shikiRoleSkipWhitespace ? 'compact' : 'default',
+    label: shikiRoleSkipWhitespace ? 'Shiki role (skip spaces)' : 'Shiki role (default)',
+    md: createApiShiki(shiki, 'role', { theme: rfBasicShikiTheme.name, shikiRoleSkipWhitespace }),
+  })) : [
     { id: 'markup-shiki-inside', label: 'Markup / shiki-inside', md: createMarkupShikiInside(shiki) },
-    { id: 'api-shiki-json', label: 'API / Shiki / json', md: createApiShiki(shiki, 'color') },
+    { id: 'api-shiki-color', label: 'API / Shiki / color', md: createApiShiki(shiki, 'color') },
     { id: 'api-shiki-role', label: 'API / Shiki / role', md: createApiShiki(shiki, 'role') },
     { id: 'markup-hljs', label: 'Markup / highlight.js', md: createMarkupHljs() },
     { id: 'api-hljs', label: 'API / highlight.js provider', md: createApiHljs() },
   ]
 
+  if (cfg.large) selected.forEach((sample, i) => checkLargeSample(sample, markdownBlocks[i], targets))
   for (let w = 0; w < cfg.warmup; w++) {
     for (const target of targets) runOne(target.md, markdownBlocks, 1)
   }

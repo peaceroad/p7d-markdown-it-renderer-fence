@@ -21,7 +21,6 @@ import {
 const globalRuntimeInsertedScopeStyles = new Map()
 const runtimeInsertedScopeStylesByDoc = new WeakMap()
 const runtimeApplyStateByRoot = new WeakMap()
-const validColorSchemeSet = new Set(['light', 'dark', 'auto'])
 const strictPayloadVersionSet = new Set(customHighlightPayloadSupportedVersions)
 
 const getRuntimeQueryRoot = (scopeRoot) => {
@@ -60,60 +59,77 @@ const ensureHighlightStyleTag = (doc) => {
 }
 
 const clearAppliedHighlightNames = (queryRoot) => {
-  if (!queryRoot || typeof queryRoot.querySelectorAll !== 'function') return 0
-  if (typeof CSS === 'undefined' || !CSS.highlights) return 0
-  const nodes = queryRoot.querySelectorAll(customHighlightAppliedSelector)
-  const removed = new Set()
-  for (const pre of nodes) {
+  const state = runtimeApplyStateByRoot.get(queryRoot)
+  state?.observer?.disconnect()
+  runtimeApplyStateByRoot.delete(queryRoot)
+  // A removed <pre> no longer carries the names we need to unregister.
+  const names = new Set(state?.scopeRanges?.keys() ?? state?.names)
+  for (const pre of queryRoot.querySelectorAll(customHighlightAppliedSelector)) {
     const value = String(pre.getAttribute(customHighlightAppliedAttr) || '').trim()
     if (value) {
-      const names = value.split(/\s+/)
-      for (const name of names) {
-        if (removed.has(name)) continue
-        CSS.highlights.delete(name)
-        removed.add(name)
-      }
+      for (const name of value.split(/\s+/)) names.add(name)
     }
     pre.removeAttribute(customHighlightAppliedAttr)
   }
-  return removed.size
+  for (const name of names) CSS.highlights.delete(name)
+  return names.size
 }
 
-const getCachedPayloadString = (payload, cache) => {
-  if (!cache || payload == null || (typeof payload !== 'object' && typeof payload !== 'function')) {
-    return JSON.stringify(payload)
+// Replacing an interior line can detach a live Range without changing textContent
+// or either boundary node. Observe only code/samp content, never the entire page.
+const invalidateChangedBlocks = (blocks, records) => {
+  for (const record of records) {
+    for (let node = record.target; node; node = node.parentElement) {
+      const block = blocks.get(node)
+      if (block) {
+        block.dirty = true
+        break
+      }
+    }
   }
-  const cached = cache.get(payload)
-  if (cached !== undefined) return cached
-  const text = JSON.stringify(payload)
-  cache.set(payload, text)
-  return text
 }
 
-const createPayloadDigest = (payloadMap, cache) => {
-  const keys = Object.keys(payloadMap || {}).sort()
-  const parts = new Array(keys.length)
-  for (let i = 0; i < keys.length; i++) {
-    const key = keys[i]
-    const payload = payloadMap[key]
-    parts[i] = key + '=' + getCachedPayloadString(payload, cache) + ';'
+const sameBlockNodes = (previous, current) => {
+  if (previous.size !== current.size) return false
+  for (const node of current.keys()) {
+    if (!previous.has(node)) return false
   }
-  return parts.join('')
+  return true
 }
 
-const getRuntimeApplyState = (queryRoot) => {
-  if (!queryRoot || typeof queryRoot !== 'object') return null
-  return runtimeApplyStateByRoot.get(queryRoot) || null
+const updateBlockObserver = (state, blocks, Observer) => {
+  const previous = state.blocks
+  state.blocks = blocks
+  if (!Observer || (state.observer && sameBlockNodes(previous, blocks))) return
+  state.observer?.disconnect()
+  if (!blocks.size) return
+  state.observer ??= new Observer(records => invalidateChangedBlocks(state.blocks, records))
+  const options = { childList: true, characterData: true, subtree: true }
+  for (const code of blocks.keys()) state.observer.observe(code, options)
 }
 
-const setRuntimeApplyState = (queryRoot, state) => {
-  if (!queryRoot || typeof queryRoot !== 'object') return
-  runtimeApplyStateByRoot.set(queryRoot, state)
+const sameRanges = (previous, current) => {
+  if (!previous || previous.length !== current.length) return false
+  for (let i = 0; i < current.length; i++) {
+    if (previous[i] !== current[i]) return false
+  }
+  return true
 }
 
-const clearRuntimeApplyState = (queryRoot) => {
-  if (!queryRoot || typeof queryRoot !== 'object') return
-  runtimeApplyStateByRoot.delete(queryRoot)
+const collectScopeRanges = (blocks) => {
+  if (blocks.size === 1) return blocks.values().next().value.scopeRanges
+  const scopes = new Map()
+  for (const block of blocks.values()) {
+    for (const [name, ranges] of block.scopeRanges) {
+      let target = scopes.get(name)
+      if (!target) {
+        target = []
+        scopes.set(name, target)
+      }
+      for (const range of ranges) target.push(range)
+    }
+  }
+  return scopes
 }
 
 const addMediaQueryChangeListener = (queryList, listener) => {
@@ -153,60 +169,34 @@ const getRuntimeSupportedPayloadVersions = (options = {}) => {
   return set
 }
 
-const resolveRuntimeColorScheme = (options = {}, doc) => {
-  const raw = String(options.colorScheme || 'auto').trim().toLowerCase()
-  const mode = validColorSchemeSet.has(raw) ? raw : 'auto'
-  if (mode === 'light' || mode === 'dark') return mode
-  const view = doc && doc.defaultView
-  const matchMediaFn = (options.matchMedia && typeof options.matchMedia === 'function')
-    ? options.matchMedia
-    : (view && typeof view.matchMedia === 'function' ? view.matchMedia.bind(view) : null)
-  if (!matchMediaFn) return 'light'
+const normalizeColorScheme = (value) => {
+  const mode = String(value || 'auto').trim().toLowerCase()
+  return mode === 'light' || mode === 'dark' ? mode : 'auto'
+}
+
+const getColorSchemeQuery = ({ matchMedia }, doc) => {
+  const query = '(prefers-color-scheme: dark)'
   try {
-    return matchMediaFn('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+    return typeof matchMedia === 'function' ? matchMedia(query) : doc?.defaultView?.matchMedia?.(query)
+  } catch (e) {
+    return null
+  }
+}
+
+const resolveRuntimeColorScheme = (options, doc) => {
+  const mode = normalizeColorScheme(options.colorScheme)
+  if (mode !== 'auto') return mode
+  try {
+    return getColorSchemeQuery(options, doc)?.matches ? 'dark' : 'light'
   } catch (e) {
     return 'light'
   }
 }
 
-const resolvePayloadVariantView = (payload, colorScheme) => {
-  const baseScopes = Array.isArray(payload && payload.scopes) ? payload.scopes : []
-  const baseRanges = Array.isArray(payload && payload.ranges) ? payload.ranges : []
-  const baseScopeStyles = Array.isArray(payload && payload.scopeStyles) ? payload.scopeStyles : null
-  const variants = payload && payload.variants && typeof payload.variants === 'object' ? payload.variants : null
-  if (!variants) {
-    return {
-      scopes: baseScopes,
-      ranges: baseRanges,
-      scopeStyles: baseScopeStyles,
-      variantKey: '',
-    }
-  }
-  let key = ''
-  if (colorScheme && variants[colorScheme]) key = colorScheme
-  if (!key && typeof payload.defaultVariant === 'string' && variants[payload.defaultVariant]) key = payload.defaultVariant
-  if (!key) {
-    const availableKeys = Object.keys(variants)
-    if (!availableKeys.length) {
-      return {
-        scopes: baseScopes,
-        ranges: baseRanges,
-        scopeStyles: baseScopeStyles,
-        variantKey: '',
-      }
-    }
-    key = availableKeys[0]
-  }
-  const variant = variants[key] && typeof variants[key] === 'object' ? variants[key] : {}
-  const scopes = Array.isArray(variant.scopes) ? variant.scopes : baseScopes
-  const ranges = Array.isArray(variant.ranges) ? variant.ranges : baseRanges
-  const scopeStyles = Array.isArray(variant.scopeStyles) ? variant.scopeStyles : baseScopeStyles
-  return {
-    scopes,
-    ranges,
-    scopeStyles,
-    variantKey: key || '',
-  }
+const selectVariantKey = (variants, colorScheme, defaultVariant) => {
+  if (variants[colorScheme]) return colorScheme
+  if (typeof defaultVariant === 'string' && variants[defaultVariant]) return defaultVariant
+  return Object.keys(variants)[0] || ''
 }
 
 const getRuntimeScopeName = (scopeName, variantKey) => {
@@ -214,16 +204,6 @@ const getRuntimeScopeName = (scopeName, variantKey) => {
   if (!variantKey) return base
   const suffix = sanitizeHighlightName(variantKey)
   return `${base}-v-${suffix}`
-}
-
-const getCodeBoundaryRefs = (codeEl) => {
-  if (!codeEl || typeof codeEl !== 'object') return { first: null, last: null }
-  if ('firstChild' in codeEl || 'lastChild' in codeEl) {
-    return { first: codeEl.firstChild || null, last: codeEl.lastChild || null }
-  }
-  const textNodes = Array.isArray(codeEl.__textNodes) ? codeEl.__textNodes : null
-  if (!textNodes || textNodes.length === 0) return { first: null, last: null }
-  return { first: textNodes[0], last: textNodes[textNodes.length - 1] }
 }
 
 const createSegmentPositionResolver = (segments) => {
@@ -270,75 +250,33 @@ const applyCustomHighlights = (root, options = {}) => {
         } catch (e) {}
       }
     : null
+  const prevState = runtimeApplyStateByRoot.get(queryRoot)
   const codeNodes = queryRoot.querySelectorAll(customHighlightCodeSelector)
   if (!codeNodes || codeNodes.length === 0) {
-    clearRuntimeApplyState(queryRoot)
+    if (prevState) clearAppliedHighlightNames(queryRoot)
     return { appliedBlocks: 0, appliedRanges: 0 }
   }
-  const payloadMap = options.payloadMap && typeof options.payloadMap === 'object'
-    ? options.payloadMap
-    : getPayloadMapFromScript(queryRoot, options.dataScriptId || customHighlightDataScriptId)
-  const resolvedColorScheme = resolveRuntimeColorScheme(options, doc)
-  const supportedVersions = getRuntimeSupportedPayloadVersions(options)
   const incremental = options.incremental === true
-  const payloadDigestByBlock = incremental ? new Map() : null
-  const payloadStringifyCache = incremental ? new Map() : null
-  let blockRefs = null
-  let digest = null
-  let prevBlockCache = null
-  let prevScopeMetaMap = null
-  let nextBlockCache = null
-  let nextScopeMetaMap = null
-  if (incremental) {
-    blockRefs = new Map()
-    for (const codeEl of codeNodes) {
-      const pre = codeEl.parentElement
-      if (!pre) continue
-      const blockId = getCustomHighlightBlockId(pre)
-      if (!blockId) continue
-      blockRefs.set(blockId, codeEl)
-    }
-    digest = (options.payloadDigest || createPayloadDigest(payloadMap, payloadStringifyCache)) + '|ids=' + Array.from(blockRefs.keys()).sort().join(',') + `|scheme=${resolvedColorScheme}`
-    const prevState = getRuntimeApplyState(queryRoot)
-    if (prevState && prevState.blockCache instanceof Map) prevBlockCache = prevState.blockCache
-    if (prevState && prevState.scopeMetaMap instanceof Map) prevScopeMetaMap = prevState.scopeMetaMap
-    nextBlockCache = new Map()
-    nextScopeMetaMap = new Map()
-    if (prevState && prevState.digest === digest) {
-      const prevRefs = prevState.refs
-      if (prevRefs && prevRefs.size === blockRefs.size) {
-        let sameRefs = true
-        for (const [blockId, codeEl] of blockRefs) {
-          if (prevRefs.get(blockId) !== codeEl) {
-            sameRefs = false
-            break
-          }
-        }
-        if (sameRefs && prevState.blockCache instanceof Map) {
-          for (const [blockId, codeEl] of blockRefs) {
-            const cached = prevState.blockCache.get(blockId)
-            const textSnapshot = typeof codeEl.textContent === 'string' ? codeEl.textContent : null
-            const boundaryRefs = getCodeBoundaryRefs(codeEl)
-            if (!cached ||
-              cached.textSnapshot !== textSnapshot ||
-              cached.firstRef !== boundaryRefs.first ||
-              cached.lastRef !== boundaryRefs.last) {
-              sameRefs = false
-              break
-            }
-          }
-        }
-        if (sameRefs) {
-          if (emitDiag) emitDiag({ type: 'runtime-skip', reason: 'unchanged' })
-          return { appliedBlocks: 0, appliedRanges: 0, skipped: true, reason: 'unchanged' }
-        }
-      }
-    }
+  const supplied = options.payloadMap
+  const hasMap = supplied && typeof supplied === 'object'
+  const scriptCache = incremental && !hasMap ? prevState?.scriptCache ?? new WeakMap() : null
+  const payloadMap = hasMap ? supplied
+    : getPayloadMapFromScript(queryRoot, options.dataScriptId || customHighlightDataScriptId, scriptCache)
+  let resolvedColorScheme
+  const supportedVersions = getRuntimeSupportedPayloadVersions(options)
+  const prevBlocks = incremental ? prevState?.blocks : null
+  const nextBlocks = incremental ? new Map() : null
+  const Observer = incremental && doc.defaultView?.MutationObserver
+  const needsSnapshot = incremental && !Observer
+  if (prevBlocks && prevState.observer) {
+    // A synchronous re-apply can run before the mutation callback.
+    invalidateChangedBlocks(prevBlocks, prevState.observer.takeRecords())
   }
+  let reusedBlocks = 0
   let styleTag = null
   let insertedScopeStyleMap = null
-  if (!incremental) clearAppliedHighlightNames(queryRoot)
-  const allScopeRanges = new Map()
+  if (!incremental || prevState?.names) clearAppliedHighlightNames(queryRoot)
+  let allScopeRanges = incremental ? null : new Map()
   const runtimeScopeNamesByVariant = new Map()
   let appliedBlocks = 0
   let appliedRanges = 0
@@ -363,57 +301,46 @@ const applyCustomHighlights = (root, options = {}) => {
       if (emitDiag) emitDiag({ type: 'block-skip', blockId, reason: 'unsupported-version', version: payload.v })
       continue
     }
-    const activePayload = resolvePayloadVariantView(payload, resolvedColorScheme)
-    if (activePayload.ranges.length === 0 || activePayload.scopes.length === 0) {
+    const variants = payload.variants
+    let variantKey = ''
+    let variant
+    if (variants && typeof variants === 'object') {
+      resolvedColorScheme ??= resolveRuntimeColorScheme(options, doc)
+      variantKey = selectVariantKey(variants, resolvedColorScheme, payload.defaultVariant)
+      variant = variants[variantKey]
+    }
+    const scopes = Array.isArray(variant?.scopes) ? variant.scopes : payload.scopes
+    const tuples = Array.isArray(variant?.ranges) ? variant.ranges : payload.ranges
+    if (tuples.length === 0 || scopes.length === 0) {
       pre.removeAttribute(customHighlightAppliedAttr)
       if (emitDiag) emitDiag({ type: 'block-skip', blockId, reason: 'empty-payload' })
       continue
     }
 
-    let blockPayloadDigest = ''
-    if (payloadDigestByBlock) {
-      blockPayloadDigest = payloadDigestByBlock.get(blockId)
-      if (blockPayloadDigest === undefined) {
-        blockPayloadDigest = getCachedPayloadString(payload, payloadStringifyCache) + `|variant=${activePayload.variantKey || ''}`
-        payloadDigestByBlock.set(blockId, blockPayloadDigest)
-      }
+    // A private parse is immutable until its script text changes. Caller-owned
+    // maps can change in place and still require a fresh content comparison.
+    const cached = prevBlocks?.get(codeEl)
+    const scriptPayload = scriptCache ? payload : null
+    let payloadDigest
+    if (incremental) {
+      payloadDigest = scriptPayload && cached?.scriptPayload === payload ? cached.payloadDigest : JSON.stringify(payload)
     }
-    const textSnapshot = incremental && typeof codeEl.textContent === 'string' ? codeEl.textContent : null
-    const boundaryRefs = incremental ? getCodeBoundaryRefs(codeEl) : null
-    const cached = prevBlockCache ? prevBlockCache.get(blockId) : null
-    if (cached &&
-      cached.codeEl === codeEl &&
-      cached.payloadDigest === blockPayloadDigest &&
-      cached.textSnapshot === textSnapshot &&
-      cached.firstRef === boundaryRefs.first &&
-      cached.lastRef === boundaryRefs.last &&
-      cached.scopeRanges instanceof Map) {
-      for (const [runtimeName, ranges] of cached.scopeRanges) {
-        let target = allScopeRanges.get(runtimeName)
-        if (!target) {
-          target = []
-          allScopeRanges.set(runtimeName, target)
-        }
-        for (let i = 0; i < ranges.length; i++) target.push(ranges[i])
-      }
-      if (cached.appliedAttrText) {
-        pre.setAttribute(customHighlightAppliedAttr, cached.appliedAttrText)
-        appliedBlocks++
-      } else {
-        pre.removeAttribute(customHighlightAppliedAttr)
-      }
-      appliedRanges += cached.appliedRangeCount || 0
-      if (nextScopeMetaMap && cached.scopeMeta instanceof Map) {
-        for (const [runtimeName, scopeMeta] of cached.scopeMeta) {
-          nextScopeMetaMap.set(runtimeName, (nextScopeMetaMap.get(runtimeName) || '') + `|${blockId}:${scopeMeta}`)
-        }
-      }
-      if (nextBlockCache) nextBlockCache.set(blockId, cached)
+    const textSnapshot = needsSnapshot ? codeEl.textContent : null
+    const firstRef = needsSnapshot ? codeEl.firstChild : null
+    const lastRef = needsSnapshot ? codeEl.lastChild : null
+    // Moving an entire <pre> collapses all its live ranges without a mutation inside <code>.
+    if (cached && !cached.dirty && !cached.firstRange?.collapsed && cached.pre === pre && cached.blockId === blockId &&
+      cached.payloadDigest === payloadDigest && cached.variantKey === variantKey &&
+      cached.textSnapshot === textSnapshot && cached.firstRef === firstRef && cached.lastRef === lastRef) {
+      cached.scriptPayload = scriptPayload
+      nextBlocks.set(codeEl, cached)
+      reusedBlocks++
+      if (cached.appliedRangeCount) appliedBlocks++
+      appliedRanges += cached.appliedRangeCount
       continue
     }
 
     const segments = collectTextSegments(codeEl)
-    const resolveTextPos = createSegmentPositionResolver(segments)
     const textLength = segments.length ? segments[segments.length - 1].end : 0
     if (Number.isSafeInteger(payload.textLength) && payload.textLength !== textLength) {
       pre.removeAttribute(customHighlightAppliedAttr)
@@ -428,21 +355,22 @@ const applyCustomHighlights = (root, options = {}) => {
       }
       continue
     }
-    const appliedNames = new Set()
-    const appliedNameList = []
-    const scopeRuntimeNames = new Array(activePayload.scopes.length)
-    let runtimeScopeNameCache = runtimeScopeNamesByVariant.get(activePayload.variantKey)
+    const resolveTextPos = createSegmentPositionResolver(segments)
+    const appliedNames = incremental ? null : new Set()
+    const scopeRuntimeNames = new Array(scopes.length)
+    let runtimeScopeNameCache = runtimeScopeNamesByVariant.get(variantKey)
     if (!runtimeScopeNameCache) {
       runtimeScopeNameCache = new Map()
-      runtimeScopeNamesByVariant.set(activePayload.variantKey, runtimeScopeNameCache)
+      runtimeScopeNamesByVariant.set(variantKey, runtimeScopeNameCache)
     }
-    const scopeStyles = Array.isArray(activePayload.scopeStyles) ? activePayload.scopeStyles : null
-    const blockScopeRanges = nextBlockCache ? new Map() : null
-    const blockScopeMetaParts = nextBlockCache ? new Map() : null
-    let blockAppliedRangeCount = 0
+    const scopeStyles = Array.isArray(variant?.scopeStyles)
+      ? variant.scopeStyles
+      : (Array.isArray(payload.scopeStyles) ? payload.scopeStyles : null)
+    const blockScopeRanges = nextBlocks ? new Map() : allScopeRanges
+    const rangeCountBeforeBlock = appliedRanges
 
-    for (let tupleIdx = 0; tupleIdx < activePayload.ranges.length; tupleIdx++) {
-      const tuple = activePayload.ranges[tupleIdx]
+    for (let tupleIdx = 0; tupleIdx < tuples.length; tupleIdx++) {
+      const tuple = tuples[tupleIdx]
       if (!Array.isArray(tuple) || tuple.length < 3) {
         if (emitDiag) emitDiag({ type: 'range-skip', blockId, reason: 'invalid-tuple', tupleIndex: tupleIdx })
         continue
@@ -454,11 +382,11 @@ const applyCustomHighlights = (root, options = {}) => {
         if (emitDiag) emitDiag({ type: 'range-skip', blockId, reason: 'invalid-range', tupleIndex: tupleIdx })
         continue
       }
-      if (scopeIdx < 0 || scopeIdx >= activePayload.scopes.length) {
+      if (scopeIdx < 0 || scopeIdx >= scopes.length) {
         if (emitDiag) emitDiag({ type: 'range-skip', blockId, reason: 'invalid-scope-index', tupleIndex: tupleIdx, scopeIdx })
         continue
       }
-      const scopeName = activePayload.scopes[scopeIdx]
+      const scopeName = scopes[scopeIdx]
       if (!scopeName) {
         if (emitDiag) emitDiag({ type: 'range-skip', blockId, reason: 'missing-scope', tupleIndex: tupleIdx, scopeIdx })
         continue
@@ -469,24 +397,32 @@ const applyCustomHighlights = (root, options = {}) => {
         if (emitDiag) emitDiag({ type: 'range-skip', blockId, reason: 'range-out-of-bounds', tupleIndex: tupleIdx, start, end })
         continue
       }
-      let range
-      try {
-        range = doc.createRange()
-        range.setStart(startPos.node, startPos.offset)
-        range.setEnd(endPos.node, endPos.offset)
-      } catch (e) {
-        if (emitDiag) emitDiag({ type: 'range-skip', blockId, reason: 'range-create-failed', tupleIndex: tupleIdx })
-        continue
-      }
       let runtimeName = scopeRuntimeNames[scopeIdx]
       if (!runtimeName) {
         const scopeCacheKey = String(scopeName)
         runtimeName = runtimeScopeNameCache.get(scopeCacheKey)
         if (!runtimeName) {
-          runtimeName = getRuntimeScopeName(scopeCacheKey, activePayload.variantKey)
+          runtimeName = getRuntimeScopeName(scopeCacheKey, variantKey)
           runtimeScopeNameCache.set(scopeCacheKey, runtimeName)
         }
+      }
+      let ranges = blockScopeRanges.get(runtimeName)
+      // Equal offsets alone cannot identify a range after the DOM has been replaced.
+      let range = cached?.scopeRanges.get(runtimeName)?.[ranges?.length ?? 0]
+      if (!range || range.startContainer !== startPos.node || range.startOffset !== startPos.offset ||
+        range.endContainer !== endPos.node || range.endOffset !== endPos.offset) {
+        try {
+          range = doc.createRange()
+          range.setStart(startPos.node, startPos.offset)
+          range.setEnd(endPos.node, endPos.offset)
+        } catch (e) {
+          if (emitDiag) emitDiag({ type: 'range-skip', blockId, reason: 'range-create-failed', tupleIndex: tupleIdx })
+          continue
+        }
+      }
+      if (!scopeRuntimeNames[scopeIdx]) {
         scopeRuntimeNames[scopeIdx] = runtimeName
+        appliedNames?.add(runtimeName)
         if (scopeStyles) {
           const css = styleToHighlightCss(scopeStyles[scopeIdx])
           if (css) {
@@ -501,145 +437,99 @@ const applyCustomHighlights = (root, options = {}) => {
           }
         }
       }
-      let scopeRanges = allScopeRanges.get(runtimeName)
-      if (!scopeRanges) {
-        scopeRanges = []
-        allScopeRanges.set(runtimeName, scopeRanges)
+      if (!ranges) {
+        ranges = []
+        blockScopeRanges.set(runtimeName, ranges)
       }
-      scopeRanges.push(range)
-      if (blockScopeRanges) {
-        let blockRanges = blockScopeRanges.get(runtimeName)
-        if (!blockRanges) {
-          blockRanges = []
-          blockScopeRanges.set(runtimeName, blockRanges)
-        }
-        blockRanges.push(range)
-      }
-      if (blockScopeMetaParts) {
-        let rangeMeta = blockScopeMetaParts.get(runtimeName)
-        if (!rangeMeta) {
-          rangeMeta = []
-          blockScopeMetaParts.set(runtimeName, rangeMeta)
-        }
-        rangeMeta.push(`${start}-${end}`)
-      }
+      ranges.push(range)
       appliedRanges++
-      blockAppliedRangeCount++
-      if (!appliedNames.has(runtimeName)) {
-        appliedNames.add(runtimeName)
-        appliedNameList.push(runtimeName)
-      }
     }
 
-    const appliedAttrText = appliedNameList.join(' ')
-    if (appliedNames.size > 0) {
-      pre.setAttribute(customHighlightAppliedAttr, appliedAttrText)
+    const names = appliedNames || blockScopeRanges
+    if (names.size) {
+      pre.setAttribute(customHighlightAppliedAttr, Array.from(names.keys()).join(' '))
       appliedBlocks++
     } else {
       pre.removeAttribute(customHighlightAppliedAttr)
       if (emitDiag) emitDiag({ type: 'block-skip', blockId, reason: 'no-valid-ranges' })
     }
-    let blockScopeMeta = null
-    if (blockScopeMetaParts) {
-      blockScopeMeta = new Map()
-      for (const [runtimeName, parts] of blockScopeMetaParts) {
-        const scopeMeta = parts.join(',')
-        blockScopeMeta.set(runtimeName, scopeMeta)
-        if (nextScopeMetaMap) nextScopeMetaMap.set(runtimeName, (nextScopeMetaMap.get(runtimeName) || '') + `|${blockId}:${scopeMeta}`)
-      }
-    }
-    if (nextBlockCache) {
-      nextBlockCache.set(blockId, {
-        codeEl,
-        variantKey: activePayload.variantKey || '',
-        payloadDigest: blockPayloadDigest,
+    if (nextBlocks) {
+      nextBlocks.set(codeEl, {
+        pre,
+        blockId,
+        variantKey,
+        payloadDigest,
+        scriptPayload,
         textSnapshot,
-        firstRef: boundaryRefs.first,
-        lastRef: boundaryRefs.last,
-        scopeRanges: blockScopeRanges || new Map(),
-        scopeMeta: blockScopeMeta || new Map(),
-        appliedRangeCount: blockAppliedRangeCount,
-        appliedAttrText,
+        firstRef,
+        lastRef,
+        scopeRanges: blockScopeRanges,
+        firstRange: blockScopeRanges.values().next().value?.[0],
+        appliedRangeCount: appliedRanges - rangeCountBeforeBlock,
       })
     }
   }
+
   if (incremental) {
-    const prevMap = prevScopeMetaMap || new Map()
-    const nextMap = nextScopeMetaMap || new Map()
-    const names = new Set()
-    for (const name of prevMap.keys()) names.add(name)
-    for (const name of nextMap.keys()) names.add(name)
-    for (const runtimeName of names) {
-      const prevMeta = prevMap.get(runtimeName)
-      const nextMeta = nextMap.get(runtimeName)
-      if (nextMeta == null) {
-        CSS.highlights.delete(runtimeName)
-        continue
-      }
-      if (nextMeta === prevMeta) continue
-      const scopeRanges = allScopeRanges.get(runtimeName)
-      if (!scopeRanges || scopeRanges.length === 0) {
-        CSS.highlights.delete(runtimeName)
-        continue
-      }
-      CSS.highlights.set(runtimeName, new Highlight(...scopeRanges))
+    if (reusedBlocks === codeNodes.length && prevBlocks.size === reusedBlocks &&
+      prevState.colorScheme === resolvedColorScheme && prevState.payloadDigest === options.payloadDigest) {
+      prevState.scriptCache = scriptCache
+      if (emitDiag) emitDiag({ type: 'runtime-skip', reason: 'unchanged' })
+      return { appliedBlocks: 0, appliedRanges: 0, skipped: true, reason: 'unchanged' }
     }
-  } else {
-    for (const [runtimeName, scopeRanges] of allScopeRanges) {
-      if (!scopeRanges.length) continue
-      CSS.highlights.set(runtimeName, new Highlight(...scopeRanges))
+    allScopeRanges = collectScopeRanges(nextBlocks)
+    if (prevState?.scopeRanges) {
+      for (const name of prevState.scopeRanges.keys()) {
+        if (!allScopeRanges.has(name)) CSS.highlights.delete(name)
+      }
     }
+  }
+  for (const [name, ranges] of allScopeRanges) {
+    if (incremental && sameRanges(prevState?.scopeRanges?.get(name), ranges)) continue
+    CSS.highlights.set(name, new Highlight(...ranges))
   }
   if (pendingCss && styleTag) styleTag.textContent += pendingCss
   if (incremental) {
-    setRuntimeApplyState(queryRoot, { digest, refs: blockRefs, blockCache: nextBlockCache, scopeMetaMap: nextScopeMetaMap })
+    const state = prevBlocks ? prevState : {}
+    updateBlockObserver(state, nextBlocks, Observer)
+    state.scriptCache = scriptCache
+    state.scopeRanges = allScopeRanges
+    state.colorScheme = resolvedColorScheme
+    state.payloadDigest = options.payloadDigest
+    runtimeApplyStateByRoot.set(queryRoot, state)
   } else {
-    clearRuntimeApplyState(queryRoot)
+    runtimeApplyStateByRoot.set(queryRoot, { names: Array.from(allScopeRanges.keys()) })
   }
   return { appliedBlocks, appliedRanges }
 }
 
+const inactiveObserver = (reason, applyNow = () => ({ appliedBlocks: 0, appliedRanges: 0, reason })) => ({
+  supported: false,
+  reason,
+  observe: () => 0,
+  disconnect: () => {},
+  applyNow,
+})
+
 const observeCustomHighlights = (root, options = {}) => {
   const scopeRoot = root || (typeof document !== 'undefined' ? document : null)
-  if (!scopeRoot) {
-    return {
-      supported: false,
-      reason: 'no-document',
-      observe: () => 0,
-      disconnect: () => {},
-      applyNow: () => ({ appliedBlocks: 0, appliedRanges: 0, reason: 'no-document' }),
-    }
-  }
+  if (!scopeRoot) return inactiveObserver('no-document')
 
-  const ObserverCtor =
-    (typeof options.IntersectionObserver === 'function' && options.IntersectionObserver) ||
-    ((typeof IntersectionObserver !== 'undefined') ? IntersectionObserver : null)
-  if (typeof ObserverCtor !== 'function') {
-    return {
-      supported: false,
-      reason: 'observer-unsupported',
-      observe: () => 0,
-      disconnect: () => {},
-      applyNow: () => applyCustomHighlights(scopeRoot, options.applyOptions || {}),
-    }
-  }
-
-  const queryRoot = getRuntimeQueryRoot(scopeRoot)
-  if (!queryRoot) {
-    return {
-      supported: false,
-      reason: 'invalid-root',
-      observe: () => 0,
-      disconnect: () => {},
-      applyNow: () => ({ appliedBlocks: 0, appliedRanges: 0, reason: 'invalid-root' }),
-    }
-  }
-
-  const selector = String(options.selector || customHighlightPreSelector)
   const applyOptions = options.applyOptions && typeof options.applyOptions === 'object' ? options.applyOptions : {}
   const runtimeApplyOptions = (typeof options.matchMedia === 'function' && typeof applyOptions.matchMedia !== 'function')
     ? Object.assign({}, applyOptions, { matchMedia: options.matchMedia })
     : applyOptions
+  const ObserverCtor =
+    (typeof options.IntersectionObserver === 'function' && options.IntersectionObserver) ||
+    ((typeof IntersectionObserver !== 'undefined') ? IntersectionObserver : null)
+  if (typeof ObserverCtor !== 'function') {
+    return inactiveObserver('observer-unsupported', () => applyCustomHighlights(scopeRoot, runtimeApplyOptions))
+  }
+
+  const queryRoot = getRuntimeQueryRoot(scopeRoot)
+  if (!queryRoot) return inactiveObserver('invalid-root')
+
+  const selector = String(options.selector || customHighlightPreSelector)
   const once = options.once !== false
   let isDisposed = false
   let isObserverStopped = false
@@ -690,28 +580,12 @@ const observeCustomHighlights = (root, options = {}) => {
     isDisposed = true
   }
 
-  const watchColorScheme = options.watchColorScheme === true
-  const autoMode = String(applyOptions.colorScheme || 'auto').trim().toLowerCase() === 'auto'
-  if (watchColorScheme && autoMode) {
-    const doc = queryRoot.ownerDocument || (typeof queryRoot.createElement === 'function' ? queryRoot : null)
-    const view = doc && doc.defaultView
-    const matchMediaFn = (options.matchMedia && typeof options.matchMedia === 'function')
-      ? options.matchMedia
-      : (view && typeof view.matchMedia === 'function' ? view.matchMedia.bind(view) : null)
-    if (matchMediaFn) {
-      let queryList = null
-      try {
-        queryList = matchMediaFn('(prefers-color-scheme: dark)')
-      } catch (e) {
-        queryList = null
-      }
-      if (queryList) {
-        removeColorSchemeListener = addMediaQueryChangeListener(queryList, () => {
-          if (isDisposed || !hasApplied) return
-          applyNow()
-        })
-      }
-    }
+  if (options.watchColorScheme === true && normalizeColorScheme(runtimeApplyOptions.colorScheme) === 'auto') {
+    const doc = queryRoot.ownerDocument || queryRoot
+    const queryList = getColorSchemeQuery(runtimeApplyOptions, doc)
+    removeColorSchemeListener = addMediaQueryChangeListener(queryList, () => {
+      if (!isDisposed && hasApplied) applyNow()
+    })
   }
 
   if (options.autoStart !== false) observe()
@@ -730,7 +604,6 @@ const clearCustomHighlights = (root) => {
   if (typeof CSS === 'undefined' || !CSS.highlights) return { cleared: 0, reason: 'api-unsupported' }
   const queryRoot = getRuntimeQueryRoot(scopeRoot)
   if (!queryRoot) return { cleared: 0, reason: 'no-document' }
-  clearRuntimeApplyState(queryRoot)
   return { cleared: clearAppliedHighlightNames(queryRoot) }
 }
 

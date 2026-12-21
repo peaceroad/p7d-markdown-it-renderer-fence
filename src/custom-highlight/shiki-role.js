@@ -39,6 +39,7 @@ const shikiShellKeywordTokenSet = new Set(['case', 'coproc', 'do', 'done', 'elif
 const shikiHclKeywordTokenSet = new Set(['terraform', 'resource', 'data', 'module', 'provider', 'variable', 'output', 'locals', 'backend', 'dynamic', 'for_each', 'count', 'provisioner', 'connection', 'if', 'for', 'in'])
 
 const shikiLangKeywordTokens = {
+  __proto__: null,
   javascript: new Set(['await', 'async', 'break', 'case', 'catch', 'class', 'const', 'continue', 'debugger', 'default', 'delete', 'do', 'else', 'export', 'extends', 'finally', 'for', 'from', 'function', 'if', 'import', 'in', 'instanceof', 'let', 'new', 'of', 'return', 'static', 'super', 'switch', 'this', 'throw', 'try', 'typeof', 'var', 'void', 'while', 'with', 'yield']),
   typescript: new Set(['abstract', 'as', 'asserts', 'async', 'await', 'break', 'case', 'catch', 'class', 'const', 'continue', 'debugger', 'declare', 'default', 'delete', 'do', 'else', 'enum', 'export', 'extends', 'finally', 'for', 'from', 'function', 'if', 'implements', 'import', 'in', 'infer', 'instanceof', 'interface', 'is', 'keyof', 'let', 'namespace', 'new', 'of', 'override', 'private', 'protected', 'public', 'readonly', 'return', 'satisfies', 'static', 'super', 'switch', 'this', 'throw', 'try', 'type', 'typeof', 'var', 'void', 'while', 'with', 'yield']),
   python: new Set(['and', 'as', 'assert', 'async', 'await', 'break', 'class', 'continue', 'def', 'del', 'elif', 'else', 'except', 'finally', 'for', 'from', 'global', 'if', 'import', 'in', 'is', 'lambda', 'nonlocal', 'not', 'or', 'pass', 'raise', 'return', 'try', 'while', 'with', 'yield']),
@@ -61,7 +62,13 @@ const shikiLangKeywordTokens = {
 const shikiNumberTokenReg = /^(?:0[xob][0-9a-f_]+|\d[\d_]*(?:\.\d[\d_]*)?(?:e[+-]?\d+)?)$/i
 const shikiPunctuationTokenReg = /^[()[\]{}<>.,;:!?~`'"@#$%^&*+=|/\\-]+$/
 const shikiSimpleIdentifierReg = /^[A-Za-z_$][\w$]*$/
-const shikiScopeLangReg = /(?:^|\.)(?:source|text)\.([A-Za-z0-9_#+-]+)/g
+// Markdown fences can expose only meta.embedded.block.<language>, without source.*.
+const shikiScopeLangReg = /(?:^|\.)(?:source|text|meta\.embedded\.(?:block|line|expression))\.([A-Za-z0-9_#+-]+)/g
+const markdownProseReg = /^(?:markup\..+|meta\.paragraph|heading\.\d+|entity\.name\.section)\.markdown$/
+const isProseScope = (scope) =>
+  scope.startsWith('text.html.') || scope === 'text.html' || scope === 'text.svelte' ||
+  scope === 'meta.embedded.block.html' || scope.startsWith('meta.jsx.children.') ||
+  scope.startsWith('fenced_code.block.language') || markdownProseReg.test(scope)
 const shikiRoleLangSanitizeReg = /[^a-z0-9#+-]+/g
 const hyphenMultiReg = /-+/g
 const shikiScopeRoleCache = new Map()
@@ -78,7 +85,7 @@ const normalizeShikiRoleLangKey = (lang) => {
 
 const normalizeShikiRoleLangAliasMap = (input) => {
   if (!input || typeof input !== 'object') return null
-  const map = {}
+  const map = Object.create(null)
   for (const key of Object.keys(input)) {
     const from = normalizeShikiRoleLangKey(key)
     const to = normalizeShikiRoleLangKey(input[key])
@@ -105,19 +112,6 @@ const getShikiRawScopeName = (tok) => {
     }
   }
   return null
-}
-
-const extractShikiRoleLangCandidatesFromScope = (scope) => {
-  const out = []
-  const text = String(scope || '')
-  if (!text) return out
-  shikiScopeLangReg.lastIndex = 0
-  let m
-  while ((m = shikiScopeLangReg.exec(text)) !== null) {
-    const raw = m[1]
-    if (raw) out.push(raw)
-  }
-  return out
 }
 
 const getShikiScopeCandidates = (tok, rawScope) => {
@@ -170,27 +164,29 @@ const classifyShikiScopeRoleSingle = (s) => {
   if (s.includes('comment')) bucket = 'comment'
   else if (s.includes('meta.shebang')) bucket = 'meta-shebang'
   else if (s.includes('punctuation.definition.tag.begin') || s.includes('punctuation.definition.tag.end') || s.includes('punctuation.separator.key-value.html')) bucket = 'tag-delimiter'
-  else if (s.includes('entity.other.attribute-name') || s.includes('attribute-name')) bucket = 'attribute'
+  else if (s.includes('attribute-name')) bucket = 'attribute'
   else if (s.includes('entity.name.tag')) bucket = 'tag'
   else if (s.includes('string.unquoted')) bucket = 'string-unquoted'
-  else if (s.includes('regexp') || s.includes('regex') || s.includes('string') || s.includes('punctuation.definition.string')) bucket = 'string'
+  else if (s.startsWith('keyword.') && s.endsWith('.regexp')) bucket = 'keyword'
+  else if (s.startsWith('constant.character.entity.')) bucket = 'literal'
+  else if (s.includes('regex') || s.includes('string')) bucket = 'string'
   else if (s.includes('constant.other.color')) bucket = 'number'
-  else if (s.includes('constant.numeric') || s.includes('number')) bucket = 'number'
+  else if (s.includes('constant.numeric') || /(?:^|\.)number(?:\.|$)/.test(s)) bucket = 'number'
   else if (s.includes('constant.language') || s.includes('boolean') || s.includes('null') || s.includes('undefined') || s.includes('none')) bucket = 'literal'
   else if (s.includes('entity.name.scope-resolution') || s.includes('entity.name.namespace')) bucket = 'namespace'
   else if (s.includes('storage.type.function.arrow') || s.includes('keyword.operator')) bucket = 'keyword'
   else if (s.includes('variable.language.this')) bucket = 'variable-this'
+  else if (s.startsWith('support.variable.property.')) bucket = 'variable-property'
   else if (s.includes('constant.other.php') || s.includes('variable.other.constant') || s.includes('variable.other.enummember')) bucket = 'variable-const'
   else if (s.includes('variable.object.property') || s.includes('variable.other.property') || s.includes('variable.other.member') || s.includes('variable.object.c') || s.includes('variable.ruby')) bucket = 'variable-member'
-  else if (s.includes('variable.parameter') || s.includes('entity.name.variable.parameter')) bucket = 'variable-parameter'
-  else if (s.includes('entity.name.variable.local') || s.includes('variable.other.readwrite') || s.includes('variable.other.normal') || s.includes('variable.other.php') || (s.includes('variable.other.') && !s.includes('variable.other.property') && !s.includes('variable.other.member'))) bucket = 'variable-plain'
+  else if (s.includes('variable.parameter')) bucket = 'variable-parameter'
+  else if (s.includes('entity.name.variable.local') || s.includes('variable.other.')) bucket = 'variable-plain'
   else if (s.includes('support.function.builtin') || s.includes('support.function.kernel') || s.includes('support.function.construct')) bucket = 'title-function-builtin'
-  else if (s.includes('entity.name.function.macro')) bucket = 'title-function'
   else if (s.includes('meta.function') && !s.includes('entity.name.function') && !s.includes('support.function')) bucket = 'meta'
   else if (s.includes('entity.name.function') || s.includes('support.function')) bucket = 'title-function'
   else if (s.includes('entity.name.class') || s.includes('entity.name.type.class')) bucket = 'title-class'
   else if (s.includes('storage.type.built-in.primitive')) bucket = 'type-primitive'
-  else if (s.includes('entity.name.type.namespace') || s.includes('entity.name.type') || s.includes('support.class')) bucket = 'type-name'
+  else if (s.includes('entity.name.type') || s.includes('support.class')) bucket = 'type-name'
   else if (s.includes('support.type')) bucket = 'type'
   else if (s.startsWith('meta.')) bucket = 'meta'
   else if (s.includes('storage') || s.includes('keyword') || s.includes('operator') || s.includes('control') || s.includes('modifier')) bucket = 'keyword'
@@ -217,7 +213,7 @@ const classifyShikiHclRoleBucket = (hasAnyPattern) => {
   if (hasAnyPattern(['variable.declaration.hcl', 'variable-declaration-hcl'])) return 'variable-parameter'
   if (hasAnyPattern(['variable.other.readwrite.hcl', 'variable-other-readwrite-hcl'])) return 'variable-plain'
   if (hasAnyPattern(['storage-type-hcl', 'keyword-operator-assignment-hcl'])) return 'keyword'
-  if (hasAnyPattern(['constant-numeric', 'number'])) return 'number'
+  if (hasAnyPattern(['constant-numeric', 'constant.numeric'])) return 'number'
   if (hasAnyPattern(['string'])) return 'string'
   if (hasAnyPattern(['punctuation'])) return 'punctuation'
   if (hasAnyPattern(['meta-block-hcl'])) return 'text'
@@ -249,8 +245,10 @@ const resolveShikiRoleLang = (lang, scopeCandidates, tok, opt) => {
   pushCandidate(lang)
   if (Array.isArray(scopeCandidates)) {
     for (let i = 0; i < scopeCandidates.length; i++) {
-      const candidates = extractShikiRoleLangCandidatesFromScope(scopeCandidates[i])
-      for (let j = 0; j < candidates.length; j++) pushCandidate(candidates[j])
+      const scope = scopeCandidates[i]
+      shikiScopeLangReg.lastIndex = 0
+      let match
+      while ((match = shikiScopeLangReg.exec(scope)) !== null) pushCandidate(match[1])
     }
   }
   for (let i = 0; i < queue.length; i++) {
@@ -261,6 +259,7 @@ const resolveShikiRoleLang = (lang, scopeCandidates, tok, opt) => {
       if (shikiLangKeywordTokens[aliased]) return aliased
       pushCandidate(aliased)
     }
+    if (!key.includes('-')) continue
     const compact = key.replace(/-/g, '')
     if (shikiLangKeywordTokens[compact]) return compact
     const compactAliased = resolveAlias(compact)
@@ -294,9 +293,8 @@ const classifyShikiRoleByToken = (tokenLower, langKey, isPunctuation) => {
   return null
 }
 
-const buildShikiRoleContext = (rawScope, token, lang, opt, preResolvedLangKey, tokenTrim, tokenLower) => {
-  const scopeCandidates = getShikiScopeCandidates(token, rawScope)
-  const langKey = preResolvedLangKey || resolveShikiRoleLang(lang, scopeCandidates, token, opt)
+const buildShikiRoleContext = (scopeCandidates, langKey, tokenTrim) => {
+  const tokenLower = tokenTrim.toLowerCase()
   const lowerScopeCandidates = toLowerScopeCandidates(scopeCandidates)
   const matchesAnyScope = (patterns) => hasAnyScopePattern(lowerScopeCandidates, patterns)
   const isIdentifier = shikiSimpleIdentifierReg.test(tokenTrim)
@@ -336,6 +334,16 @@ const classifyShikiScopeRoleBaseFromContext = (context) => {
       bestScore = score
     }
   }
+  // A containing template can outscore the expression inside it. Trust a
+  // concrete inner scope, but keep literal text inside nested strings intact.
+  if (best === 'string' && hasScope('meta.embedded.')) {
+    const leaf = lowerScopeCandidates[0]
+    if (context.isPunctuation && (leaf.startsWith('punctuation.') || leaf.startsWith('meta.brace.'))) return 'punctuation'
+    if (leaf.startsWith('entity.name.function.') || leaf.startsWith('support.function.') || leaf.startsWith('variable.')) {
+      return classifyShikiScopeRoleSingle(leaf)
+    }
+  }
+  if (best === 'variable-property' || best === 'variable-member') return best
   if (bestScore <= shikiRoleBucketScore.text) {
     const themeRoleBucket = resolveRendererFenceShikiThemeRoleBucket(lowerScopeCandidates)
     if (themeRoleBucket) {
@@ -355,24 +363,39 @@ const resolveShikiRoleLangForFence = (lang, opt) => {
   return resolveShikiRoleLang(lang, null, null, opt)
 }
 
-const classifyShikiScopeRole = (rawScope, tok, lang, opt, preResolvedRoleLang = '') => {
+const sameScopes = (left, right) => {
+  if (left.length !== right.length) return false
+  for (let i = 0; i < left.length; i++) if (left[i] !== right[i]) return false
+  return true
+}
+
+const classifyShikiScopeRole = (rawScope, tok, lang, opt, preResolvedRoleLang = '', cache = null) => {
   const token = (tok && typeof tok === 'object') ? tok : {}
   const tokenContent = String(token.content || '')
   const tokenTrim = tokenContent.trim()
   if (!tokenTrim) return 'text'
-  const tokenLower = tokenTrim.toLowerCase()
-  const context = buildShikiRoleContext(
-    rawScope,
-    token,
-    lang,
-    opt,
-    preResolvedRoleLang,
-    tokenTrim,
-    tokenLower,
-  )
+  const scopes = getShikiScopeCandidates(token, rawScope)
+  const cached = cache?.get(tokenTrim)
+  if (cached) {
+    for (const hit of cached) if (sameScopes(hit.scopes, scopes)) return hit.role
+  }
+  const langKey = preResolvedRoleLang || resolveShikiRoleLang(lang, scopes, token, opt)
+  // Only a prose leaf is conclusive. Markup ancestors also wrap live expressions.
+  const leaf = scopes[0] || ''
+  if (isProseScope(leaf)) return 'text'
+  if (leaf.startsWith('punctuation.definition.list.')) return 'punctuation'
+  const context = buildShikiRoleContext(scopes, langKey, tokenTrim)
   const baseBucket = classifyShikiScopeRoleBaseFromContext(context)
   const postBucket = applyShikiRoleLegacyPostRules(baseBucket, context)
-  return applyRoleV4Rules(postBucket, context)
+  const role = applyRoleV4Rules(postBucket, context)
+  // Repeated punctuation often alternates between a few contexts. Bound
+  // both the number of distinct tokens and the work per lookup.
+  if (cached) {
+    if (cached.length < 4) cached.push({ scopes, role })
+  } else if (cache && cache.size < 512) {
+    cache.set(tokenTrim, [{ scopes, role }])
+  }
+  return role
 }
 
 export {

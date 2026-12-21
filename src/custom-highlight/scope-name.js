@@ -1,15 +1,7 @@
-const highlightNameUnsafeReg = /[^A-Za-z0-9_-]+/g
-const hyphenMultiReg = /-+/g
-
-const sanitizeHighlightNamePart = (value, fallback = '') => {
-  let safe = String(value == null ? '' : value)
-    .replace(highlightNameUnsafeReg, '-')
-    .replace(hyphenMultiReg, '-')
-    .replace(/^-+|-+$/g, '')
-  if (!safe) safe = fallback
-  if (/^[0-9]/.test(safe)) safe = 'x-' + safe
-  if (safe.startsWith('--')) safe = safe.slice(2) || fallback
-  return safe
+const sanitizeHighlightNamePart = (value, fallback) => {
+  // Treat existing hyphens and runs of unsafe characters as one separator.
+  const safe = String(value ?? '').replace(/[^A-Za-z0-9_]+/g, '-').replace(/^-|-$/g, '') || fallback
+  return /^[0-9]/.test(safe) ? 'x-' + safe : safe
 }
 
 const sanitizeHighlightName = (name, prefix = '') => {

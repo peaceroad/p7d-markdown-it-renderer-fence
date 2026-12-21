@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { decodeText, readPayload, readPresetColors } from '../../example/provider-parity.js'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
@@ -11,88 +12,14 @@ const payloadMatch = html.match(/<script type="application\/json" id="pre-highli
 if (!payloadMatch) throw new Error('pre-highlight-data payload script was not found')
 const payloadMap = JSON.parse(payloadMatch[1])
 
-const decodeHtml = (text) => {
-  return String(text || '')
-    .replace(/&(lt|gt|amp|quot|#39|apos);/g, (m) => {
-      if (m === '&lt;') return '<'
-      if (m === '&gt;') return '>'
-      if (m === '&amp;') return '&'
-      if (m === '&quot;') return '"'
-      if (m === '&#39;' || m === '&apos;') return '\''
-      return m
-    })
-    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => String.fromCodePoint(Number.parseInt(hex, 16)))
-    .replace(/&#(\d+);/g, (_, num) => String.fromCodePoint(Number.parseInt(num, 10)))
-}
-
-const styleColorMap = {}
-const cssRules = Array.from(html.matchAll(/([^{}]+)\{([^{}]*)\}/g), (m) => ({
-  selector: String(m[1] || ''),
-  body: String(m[2] || ''),
-}))
-for (const rule of cssRules) {
-  const css = rule.body
-  const colorMatch = /(?:^|;)\s*color\s*:\s*([^;]+)/i.exec(css)
-  if (!colorMatch) continue
-  const color = String(colorMatch[1] || '').trim().toUpperCase()
-  for (const m of rule.selector.matchAll(/::highlight\(([^)]+)\)/g)) {
-    const name = String(m[1] || '').trim()
-    if (name) styleColorMap[name] = color
-  }
-}
+const preset = readPresetColors(html.match(/<style>([\s\S]*?)<\/style>/)[1])
 
 const codeByPayloadId = {}
 for (const m of html.matchAll(/<pre[^>]*data-pre-highlight="([^"]+)"[^>]*>\s*<code[^>]*>([\s\S]*?)<\/code>\s*<\/pre>/g)) {
   const id = String(m[1] || '').trim()
   if (!id) continue
-  codeByPayloadId[id] = decodeHtml(m[2] || '')
+  codeByPayloadId[id] = decodeText(m[2] || '')
 }
-
-const getColorForScope = (payload, scopeIdx) => {
-  if (!payload || !Array.isArray(payload.scopes) || scopeIdx < 0 || scopeIdx >= payload.scopes.length) return ''
-  if (Array.isArray(payload.scopeStyles) && payload.scopeStyles[scopeIdx] && payload.scopeStyles[scopeIdx].color) {
-    return String(payload.scopeStyles[scopeIdx].color).toUpperCase()
-  }
-  const scopeName = payload.scopes[scopeIdx]
-  return styleColorMap[scopeName] || ''
-}
-
-const fillColorMap = (payload, textLength) => {
-  const out = new Array(textLength).fill('')
-  if (!payload || !Array.isArray(payload.ranges)) return out
-  for (let i = 0; i < payload.ranges.length; i++) {
-    const tuple = payload.ranges[i]
-    if (!Array.isArray(tuple) || tuple.length < 3) continue
-    const scopeIdx = tuple[0]
-    const start = tuple[1]
-    const end = tuple[2]
-    if (!Number.isSafeInteger(scopeIdx) || !Number.isSafeInteger(start) || !Number.isSafeInteger(end)) continue
-    if (end <= start || start < 0 || end > textLength) continue
-    const color = getColorForScope(payload, scopeIdx)
-    for (let p = start; p < end; p++) out[p] = color
-  }
-  return out
-}
-
-const fillScopeMap = (payload, textLength) => {
-  const out = new Array(textLength).fill('')
-  if (!payload || !Array.isArray(payload.ranges) || !Array.isArray(payload.scopes)) return out
-  for (let i = 0; i < payload.ranges.length; i++) {
-    const tuple = payload.ranges[i]
-    if (!Array.isArray(tuple) || tuple.length < 3) continue
-    const scopeIdx = tuple[0]
-    const start = tuple[1]
-    const end = tuple[2]
-    if (!Number.isSafeInteger(scopeIdx) || !Number.isSafeInteger(start) || !Number.isSafeInteger(end)) continue
-    if (scopeIdx < 0 || scopeIdx >= payload.scopes.length) continue
-    if (end <= start || start < 0 || end > textLength) continue
-    const scopeName = String(payload.scopes[scopeIdx] || '')
-    for (let p = start; p < end; p++) out[p] = scopeName
-  }
-  return out
-}
-
-const isWhitespace = (ch) => ch === ' ' || ch === '\n' || ch === '\r' || ch === '\t'
 
 const sortEntries = (obj, limit = 8) => {
   return Object.entries(obj)
@@ -133,10 +60,9 @@ const run = () => {
     const rolePayload = payloadMap[roleId]
     if (!colorPayload || !semanticPayload || !rolePayload || !text) continue
     const textLength = text.length
-    const colorMapRef = fillColorMap(colorPayload, textLength)
-    const colorMapRole = fillColorMap(rolePayload, textLength)
-    const semanticScopeMap = fillScopeMap(semanticPayload, textLength)
-    const roleScopeMap = fillScopeMap(rolePayload, textLength)
+    const { colors: colorMapRef } = readPayload(colorPayload)
+    const { colors: colorMapRole, scopes: roleScopeMap } = readPayload(rolePayload, preset.api)
+    const { scopes: semanticScopeMap } = readPayload(semanticPayload)
 
     let nonWs = 0
     let mismatchNonWs = 0
@@ -147,7 +73,7 @@ const run = () => {
     const detailRows = []
     for (let i = 0; i < textLength; i++) {
       const ch = text[i]
-      if (isWhitespace(ch)) continue
+      if (/\s/u.test(ch)) continue
       nonWs++
       const ref = colorMapRef[i] || ''
       const got = colorMapRole[i] || ''

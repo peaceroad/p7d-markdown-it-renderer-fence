@@ -20,12 +20,11 @@ import {
 } from '../custom-highlight/scope-name.js'
 import {
   commentLineClass,
-  getCommentLineRanges,
-  normalizeEmphasisRanges,
+  lineStartsWithAfterIndent,
+  normalizeLineRanges,
+  scanLogicalLines,
 } from './render-shared.js'
-import {
-  parsePreCodeWrapper,
-} from '../utils/pre-code-wrapper-parser.js'
+import { createRangesFromHljsResult } from '../custom-highlight/hljs.js'
 import {
   customHighlightDataEnvKey,
   customHighlightDataScriptId,
@@ -47,6 +46,7 @@ const defaultCustomHighlightOpt = {
   scopePrefix: 'hl',
   includeScopeStyles: true,
   shikiScopeMode: 'auto',
+  shikiRoleSkipWhitespace: false,
   shikiRoleClassifier: null,
   shikiRoleLangResolver: null,
   shikiRoleLangAliases: null,
@@ -74,44 +74,14 @@ const normalizeThemeName = (name) => {
 }
 
 const normalizeCustomHighlightTheme = (theme) => {
-  const singleTheme = normalizeThemeName(theme)
-  if (singleTheme) {
-    return {
-      singleTheme,
-      themeVariants: null,
-      defaultVariant: '',
-    }
-  }
   if (!theme || typeof theme !== 'object' || Array.isArray(theme)) {
-    return {
-      singleTheme: '',
-      themeVariants: null,
-      defaultVariant: '',
-    }
+    return normalizeThemeName(theme) || null
   }
-  const lightTheme = normalizeThemeName(theme.light)
-  const darkTheme = normalizeThemeName(theme.dark)
-  if (!lightTheme && !darkTheme) {
-    return {
-      singleTheme: '',
-      themeVariants: null,
-      defaultVariant: '',
-    }
-  }
-  if (!lightTheme || !darkTheme) {
-    return {
-      singleTheme: lightTheme || darkTheme,
-      themeVariants: null,
-      defaultVariant: '',
-    }
-  }
-  let defaultVariant = String(theme.default || '').trim().toLowerCase()
-  if (defaultVariant !== 'light' && defaultVariant !== 'dark') defaultVariant = 'light'
-  return {
-    singleTheme: '',
-    themeVariants: { light: lightTheme, dark: darkTheme },
-    defaultVariant,
-  }
+  const light = normalizeThemeName(theme.light)
+  const dark = normalizeThemeName(theme.dark)
+  if (!light || !dark) return light || dark || null
+  const defaultKey = String(theme.default || '').trim().toLowerCase()
+  return { light, dark, default: defaultKey === 'dark' ? 'dark' : 'light' }
 }
 
 const buildShikiInternalLangAliasMap = (highlighter) => {
@@ -139,7 +109,11 @@ const buildShikiInternalLangAliasMap = (highlighter) => {
   return normalizeShikiRoleLangAliasMap(rawMap)
 }
 
-const normalizeCustomHighlightOpt = (opt = {}) => {
+const includesFallbackReason = (fallbackOn, reason) => {
+  return (Array.isArray(fallbackOn) ? fallbackOn : fallbackOnDefault).includes(reason)
+}
+
+const normalizeCustomHighlightOpt = (opt, md) => {
   const rawOpt = (opt && typeof opt === 'object') ? opt : {}
   const next = Object.assign({}, defaultCustomHighlightOpt, rawOpt)
   next.provider = normalizeCustomHighlightProvider(next.provider)
@@ -150,47 +124,53 @@ const normalizeCustomHighlightOpt = (opt = {}) => {
   next.scopePrefix = next.scopePrefix == null ? 'hl' : String(next.scopePrefix)
   next.includeScopeStyles = next.includeScopeStyles !== false
   next.shikiScopeMode = normalizeShikiScopeMode(next.shikiScopeMode) || 'auto'
-  const normalizedTheme = normalizeCustomHighlightTheme(next.theme)
-  next._singleTheme = normalizedTheme.singleTheme
-  next._themeVariants = normalizedTheme.themeVariants
-  next._themeVariantDefault = normalizedTheme.defaultVariant
-  if (normalizedTheme.themeVariants) {
-    next.theme = {
-      light: normalizedTheme.themeVariants.light,
-      dark: normalizedTheme.themeVariants.dark,
-      default: normalizedTheme.defaultVariant,
-    }
-  } else {
-    next.theme = normalizedTheme.singleTheme || null
-  }
+  next.theme = normalizeCustomHighlightTheme(next.theme)
+  next._fallbackOnProviderError = includesFallbackReason(next.fallbackOn, 'provider-error')
   if (typeof next.shikiRoleClassifier !== 'function') next.shikiRoleClassifier = null
   if (typeof next.shikiRoleLangResolver !== 'function') next.shikiRoleLangResolver = null
-  next.shikiRoleLangAliases = normalizeShikiRoleLangAliasMap(next.shikiRoleLangAliases)
-  next._shikiInternalLangAliasMap =
-    (next.provider === 'shiki' && next.shikiScopeMode === 'role')
-      ? buildShikiInternalLangAliasMap(next.highlighter)
-      : null
-  const fallbackOn = Array.isArray(next.fallbackOn) ? next.fallbackOn : fallbackOnDefault
-  next._fallbackOnSet = new Set(fallbackOn)
+
+  const role = next.shikiScopeMode === 'role'
+  next.shikiRoleSkipWhitespace = next.shikiRoleSkipWhitespace === true &&
+    next.provider === 'shiki' && role && !next.includeScopeStyles && !next.shikiRoleClassifier
+  // Custom and highlight.js callbacks receive the normalized option object.
+  if (role || next.provider !== 'shiki') {
+    next.shikiRoleLangAliases = normalizeShikiRoleLangAliasMap(next.shikiRoleLangAliases)
+  }
+  if (next.provider === 'custom') {
+    next._customGetRanges = next.getRanges
+  } else if (next.provider === 'hljs') {
+    if (typeof next.hljsHighlight === 'function') next._hljsHighlightFn = next.hljsHighlight
+    else if (typeof next.highlight === 'function') next._hljsHighlightFn = next.highlight
+    else next._hljsHighlightFn = md.options.highlight
+  } else {
+    if (role) next._shikiInternalLangAliasMap = buildShikiInternalLangAliasMap(next.highlighter)
+    const pair = typeof next.theme === 'object' ? next.theme : null
+    // CSS-managed output needs a tokenizer theme but no second payload.
+    next._themeVariants = next.includeScopeStyles ? pair : null
+    const theme = pair ? pair[pair.default] : next.theme
+    const base = {}
+    if (theme) base.theme = theme
+    if (role || next.shikiScopeMode === 'semantic') base.includeExplanation = 'scopeName'
+    next._shikiTokenOptionBase = base
+  }
+
   validateCustomHighlightOptions(rawOpt, next)
   return next
 }
 
-const shouldApplyApiFallbackForReason = (chOpt, reason) => {
-  if (!reason) return true
-  if (!chOpt || !chOpt._fallbackOnSet) return true
-  return chOpt._fallbackOnSet.has(reason)
-}
-
 const uniqueHighlightName = (base, usedMap) => {
-  const count = usedMap.get(base)
+  let count = usedMap.get(base)
   if (count === undefined) {
     usedMap.set(base, 1)
     return base
   }
-  const seq = count + 1
-  usedMap.set(base, seq)
-  return `${base}-${seq}`
+  let name
+  do {
+    name = `${base}-${++count}`
+  } while (usedMap.has(name))
+  usedMap.set(base, count)
+  usedMap.set(name, 1)
+  return name
 }
 
 const normalizeScopeStyle = (style) => {
@@ -216,82 +196,27 @@ const normalizeScopeStyle = (style) => {
   return hasValue ? next : null
 }
 
-const getScopeStyleKey = (style) => {
-  if (!style) return ''
-  let key = ''
-  if (style.color) key += `c:${style.color};`
-  if (style.backgroundColor) key += `bg:${style.backgroundColor};`
-  if (style.textDecoration) key += `td:${style.textDecoration};`
-  if (style.textShadow) key += `ts:${style.textShadow};`
-  return key
-}
+// Styles reach the payload only after normalization to these four properties.
+const sameStyle = (a, b) => a === b || (a && b &&
+  a.color === b.color && a.backgroundColor === b.backgroundColor &&
+  a.textDecoration === b.textDecoration && a.textShadow === b.textShadow)
 
-const sameStringArray = (a, b) => {
+const sameArray = (a, b, equal) => {
   if (a === b) return true
   if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false
   for (let i = 0; i < a.length; i++) {
-    if (a[i] !== b[i]) return false
+    if (equal ? !equal(a[i], b[i]) : a[i] !== b[i]) return false
   }
   return true
-}
-
-const sameRangeTuples = (a, b) => {
-  if (a === b) return true
-  if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false
-  for (let i = 0; i < a.length; i++) {
-    const left = a[i]
-    const right = b[i]
-    if (!Array.isArray(left) || !Array.isArray(right) || left.length !== right.length) return false
-    for (let j = 0; j < left.length; j++) {
-      if (left[j] !== right[j]) return false
-    }
-  }
-  return true
-}
-
-const sameScopeStyles = (a, b) => {
-  const left = Array.isArray(a) ? a : null
-  const right = Array.isArray(b) ? b : null
-  if (left === right) return true
-  if (!left || !right || left.length !== right.length) return false
-  for (let i = 0; i < left.length; i++) {
-    const lv = left[i]
-    const rv = right[i]
-    if (lv === rv) continue
-    if (!lv || !rv || typeof lv !== 'object' || typeof rv !== 'object') return false
-    const lk = Object.keys(lv)
-    const rk = Object.keys(rv)
-    if (lk.length !== rk.length) return false
-    for (let j = 0; j < lk.length; j++) {
-      const key = lk[j]
-      if (lv[key] !== rv[key]) return false
-    }
-  }
-  return true
-}
-
-const getLogicalLineOffsets = (text) => {
-  const str = String(text ?? '')
-  const offsets = []
-  if (!str) return offsets
-  let lineStart = 0
-  for (let i = 0; i < str.length; i++) {
-    const code = str.charCodeAt(i)
-    if (code !== 10 && code !== 13) continue
-    offsets.push([lineStart, i])
-    if (code === 13 && i + 1 < str.length && str.charCodeAt(i + 1) === 10) i++
-    lineStart = i + 1
-  }
-  if (lineStart < str.length) offsets.push([lineStart, str.length])
-  return offsets
 }
 
 const getShikiTokenStyle = (token) => {
-  const style = {}
-  if (typeof token.color === 'string' && token.color) style.color = token.color
-  const fontStyle = Number.isFinite(token.fontStyle) ? token.fontStyle : 0
-  if (fontStyle & 4) style.textDecoration = 'underline'
-  return normalizeScopeStyle(style)
+  const color = typeof token.color === 'string' && token.color
+  const underline = Number.isFinite(token.fontStyle) && (token.fontStyle & 4)
+  if (!color && !underline) return null
+  const style = color ? { color } : {}
+  if (underline) style.textDecoration = 'underline'
+  return style
 }
 
 const toShikiTokenLines = (result) => {
@@ -299,150 +224,6 @@ const toShikiTokenLines = (result) => {
   if (Array.isArray(result)) return result
   if (Array.isArray(result.tokens)) return result.tokens
   return null
-}
-
-const highlightClassReg = /\bclass\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/i
-
-const decodeHtmlEntity = (entity) => {
-  if (entity === '&lt;') return '<'
-  if (entity === '&gt;') return '>'
-  if (entity === '&amp;') return '&'
-  if (entity === '&quot;') return '"'
-  if (entity === '&#39;' || entity === '&apos;') return '\''
-  if (entity.startsWith('&#x') || entity.startsWith('&#X')) {
-    const n = Number.parseInt(entity.slice(3, -1), 16)
-    if (!Number.isFinite(n)) return entity
-    try {
-      return String.fromCodePoint(n)
-    } catch (e) {
-      return entity
-    }
-  }
-  if (entity.startsWith('&#')) {
-    const n = Number.parseInt(entity.slice(2, -1), 10)
-    if (!Number.isFinite(n)) return entity
-    try {
-      return String.fromCodePoint(n)
-    } catch (e) {
-      return entity
-    }
-  }
-  return entity
-}
-
-const decodeHtmlEntities = (text) => {
-  if (!text || text.indexOf('&') === -1) return text
-  return text.replace(/&(?:#x[0-9a-fA-F]+|#\d+|[A-Za-z][A-Za-z0-9]+);/g, decodeHtmlEntity)
-}
-
-const hljsScopeToName = (scope, lang) => {
-  const raw = String(scope || '').trim()
-  if (raw) {
-    if (raw.startsWith('hljs-')) return raw
-    return 'hljs-' + raw.replace(/\./g, '-')
-  }
-  return `hljs-${lang || 'plain'}`
-}
-
-const getHljsScopeFromClassText = (classText, lang) => {
-  if (!classText) return null
-  const value = String(classText).trim()
-  if (!value) return null
-  const classes = value.split(/\s+/)
-  for (let i = 0; i < classes.length; i++) {
-    const name = classes[i]
-    if (name.startsWith('hljs-') && name !== 'hljs') return name
-  }
-  if (classes[0] && classes[0] !== 'hljs') return hljsScopeToName(classes[0], lang)
-  return hljsScopeToName('', lang)
-}
-
-const createRangesFromHighlightHtml = (lang, html) => {
-  const entries = []
-  if (!html) return entries
-  const stack = []
-  const source = String(html)
-  let cursor = 0
-  let i = 0
-  while (i < source.length) {
-    const lt = source.indexOf('<', i)
-    const textEnd = lt === -1 ? source.length : lt
-    if (textEnd > i) {
-      const rawText = source.slice(i, textEnd)
-      const decoded = decodeHtmlEntities(rawText)
-      const len = decoded.length
-      if (len > 0) {
-        const scope = stack.length ? stack[stack.length - 1] : null
-        if (scope) entries.push({ scope, start: cursor, end: cursor + len })
-        cursor += len
-      }
-    }
-    if (lt === -1) break
-    const gt = source.indexOf('>', lt + 1)
-    if (gt === -1) {
-      const rest = decodeHtmlEntities(source.slice(lt))
-      const len = rest.length
-      if (len > 0) {
-        const scope = stack.length ? stack[stack.length - 1] : null
-        if (scope) entries.push({ scope, start: cursor, end: cursor + len })
-        cursor += len
-      }
-      break
-    }
-    const body = source.slice(lt + 1, gt).trim()
-    if (body.startsWith('/')) {
-      if (body.slice(1).trim().toLowerCase() === 'span' && stack.length) stack.pop()
-    } else {
-      const space = body.indexOf(' ')
-      const name = (space === -1 ? body : body.slice(0, space)).replace(/\/$/, '').toLowerCase()
-      if (name === 'span') {
-        const classMatch = highlightClassReg.exec(body)
-        const classText = classMatch ? (classMatch[1] ?? classMatch[2] ?? classMatch[3] ?? '') : ''
-        stack.push(getHljsScopeFromClassText(classText, lang))
-      } else if (name === 'br') {
-        const scope = stack.length ? stack[stack.length - 1] : null
-        if (scope) entries.push({ scope, start: cursor, end: cursor + 1 })
-        cursor += 1
-      }
-    }
-    i = gt + 1
-  }
-  return entries
-}
-
-const walkHljsEmitterNode = (node, activeScope, cursorRef, entries, lang) => {
-  if (typeof node === 'string') {
-    const len = node.length
-    if (len > 0 && activeScope) entries.push({ scope: activeScope, start: cursorRef.value, end: cursorRef.value + len })
-    cursorRef.value += len
-    return
-  }
-  if (!node || typeof node !== 'object' || !Array.isArray(node.children)) return
-  const nextScope = (typeof node.scope === 'string' && node.scope)
-    ? hljsScopeToName(node.scope, lang)
-    : activeScope
-  for (let i = 0; i < node.children.length; i++) {
-    walkHljsEmitterNode(node.children[i], nextScope, cursorRef, entries, lang)
-  }
-}
-
-const createRangesFromHljsResult = (lang, result) => {
-  if (Array.isArray(result) || (result && Array.isArray(result.ranges))) {
-    return normalizeCustomProviderRanges(result)
-  }
-  if (result && result._emitter && result._emitter.rootNode) {
-    const entries = []
-    const cursorRef = { value: 0 }
-    walkHljsEmitterNode(result._emitter.rootNode, null, cursorRef, entries, lang)
-    return entries
-  }
-  let html = ''
-  if (typeof result === 'string') html = result
-  else if (result && typeof result.value === 'string') html = result.value
-  if (!html) return []
-  const preMatch = parsePreCodeWrapper(html)
-  if (preMatch) html = preMatch.content
-  return createRangesFromHighlightHtml(lang, html)
 }
 
 const hasShikiOffsets = (tokenLines) => {
@@ -457,66 +238,44 @@ const hasShikiOffsets = (tokenLines) => {
   return false
 }
 
-const getShikiScopeName = (tok, lang, style, opt, preResolvedRoleLang = '') => {
-  const scopeMode = (opt && opt.shikiScopeMode) || 'auto'
-  const rawScope = getShikiRawScopeName(tok)
-  let customRoleName = null
-  const isRoleScopeMode = scopeMode === 'role'
-  if (isRoleScopeMode && opt && typeof opt.shikiRoleClassifier === 'function') {
-    try {
-      const customName = opt.shikiRoleClassifier(rawScope, tok, { lang, style, scopeMode })
-      if (customName != null && customName !== '') customRoleName = String(customName)
-    } catch (e) {}
-  }
-  if (isRoleScopeMode) {
-    if (customRoleName) return 'shiki-role-' + customRoleName
-    const bucket = classifyShikiScopeRole(rawScope, tok, lang, opt, preResolvedRoleLang)
-    return 'shiki-role-' + bucket
-  }
-  if (scopeMode === 'semantic') {
-    if (rawScope) return 'shiki-' + rawScope
-    if (style && style.color) {
-      const colorKey = style.color.toLowerCase().replace(highlightNameUnsafeReg, '-')
-      const fs = Number.isFinite(tok.fontStyle) ? `-f${tok.fontStyle}` : ''
-      return `shiki-${colorKey}${fs}`
+const getShikiScopeName = (tok, lang, style, opt, preResolvedRoleLang, roleCache) => {
+  const scopeMode = opt.shikiScopeMode
+  if (scopeMode === 'role') {
+    const rawScope = getShikiRawScopeName(tok)
+    if (opt.shikiRoleClassifier) {
+      try {
+        const customName = opt.shikiRoleClassifier(rawScope, tok, { lang, style, scopeMode })
+        if (customName != null && customName !== '') return 'shiki-role-' + String(customName)
+      } catch (e) {}
     }
-    return `shiki-${lang || 'plain'}`
+    return 'shiki-role-' + classifyShikiScopeRole(rawScope, tok, lang, opt, preResolvedRoleLang, roleCache)
   }
-  if (scopeMode === 'auto') {
+
+  // Only color mode prefers the color over an available semantic scope.
+  const color = typeof tok.color === 'string' && tok.color
+  if (scopeMode !== 'color' || !color) {
+    const rawScope = getShikiRawScopeName(tok)
     if (rawScope) return 'shiki-' + rawScope
   }
-  if (scopeMode === 'color') {
-    if (style && style.color) {
-      const colorKey = style.color.toLowerCase().replace(highlightNameUnsafeReg, '-')
-      const fs = Number.isFinite(tok.fontStyle) ? `-f${tok.fontStyle}` : ''
-      return `shiki-${colorKey}${fs}`
-    }
-    if (rawScope) return 'shiki-' + rawScope
-    return `shiki-${lang || 'plain'}`
-  }
-  if (rawScope) return 'shiki-' + rawScope
-  if (style && style.color) {
-    const colorKey = style.color.toLowerCase().replace(highlightNameUnsafeReg, '-')
+  if (color) {
+    const colorKey = color.toLowerCase().replace(highlightNameUnsafeReg, '-')
     const fs = Number.isFinite(tok.fontStyle) ? `-f${tok.fontStyle}` : ''
     return `shiki-${colorKey}${fs}`
   }
   return `shiki-${lang || 'plain'}`
 }
 
-const createRangesFromShikiTokens = (lang, tokenLines, opt) => {
+const createRangesFromShikiTokens = (lang, tokenLines, opt, text) => {
   if (!Array.isArray(tokenLines)) throw new Error('Invalid shiki token payload')
   const entries = []
   const hasOffsets = hasShikiOffsets(tokenLines)
-  const scopeMode = (opt && opt.shikiScopeMode) || 'auto'
-  const includeScopeStyles = !opt || opt.includeScopeStyles !== false
-  const needStyleForScopeName =
-    scopeMode === 'auto' ||
-    scopeMode === 'color' ||
-    scopeMode === 'semantic' ||
-    (scopeMode === 'role' && !!(opt && typeof opt.shikiRoleClassifier === 'function'))
-  const needTokenStyle = includeScopeStyles || needStyleForScopeName
+  const roleMode = opt.shikiScopeMode === 'role'
+  const needTokenStyle = opt.includeScopeStyles || (roleMode && opt.shikiRoleClassifier)
+  // The built-in classifier is deterministic within one fence. User hooks
+  // can depend on offsets, style or external state and must run per token.
+  const roleCache = roleMode && !opt.shikiRoleClassifier && !opt.shikiRoleLangResolver ? new Map() : null
   let preResolvedRoleLang = ''
-  if (scopeMode === 'role' && (!opt || typeof opt.shikiRoleLangResolver !== 'function')) {
+  if (roleMode && !opt.shikiRoleLangResolver) {
     preResolvedRoleLang = resolveShikiRoleLangForFence(lang, opt)
   }
   let cursor = 0
@@ -531,23 +290,28 @@ const createRangesFromShikiTokens = (lang, tokenLines, opt) => {
       const hasOffset = Number.isFinite(tok.offset)
       const start = hasOffset ? tok.offset : cursor
       const end = start + content.length
-      const style = needTokenStyle ? getShikiTokenStyle(tok) : null
-      const scope = getShikiScopeName(tok, lang, style, opt, preResolvedRoleLang)
-      entries.push({ scope, start, end, style })
       cursor = end
+      // Never discard a bad offset, mixed token or an actual source character.
+      if (opt.shikiRoleSkipWhitespace && /^[ \t]+$/.test(content) &&
+          start >= 0 && Number.isSafeInteger(start) && text.startsWith(content, start)) continue
+      const style = needTokenStyle ? getShikiTokenStyle(tok) : null
+      const scope = getShikiScopeName(tok, lang, style, opt, preResolvedRoleLang, roleCache)
+      entries.push({ scope, start, end, style })
     }
     if (!hasOffsets && i < tokenLines.length - 1) cursor += 1
   }
   return entries
 }
 
-const normalizeCustomProviderRanges = (result) => {
-  const source = Array.isArray(result) ? { ranges: result } : result
-  if (!source || !Array.isArray(source.ranges)) throw new Error('custom getRanges must return ranges')
-  const scopes = Array.isArray(source.scopes) ? source.scopes : null
-  const scopeStyles = source.scopeStyles && typeof source.scopeStyles === 'object' ? source.scopeStyles : null
+const normalizeCustomProviderRanges = (result, includeStyles) => {
+  const direct = Array.isArray(result)
+  const ranges = direct ? result : result?.ranges
+  if (!Array.isArray(ranges)) throw new Error('custom getRanges must return ranges')
+  const scopes = !direct && Array.isArray(result.scopes) ? result.scopes : null
+  const styles = includeStyles && !direct ? result.scopeStyles : null
+  const scopeStyles = styles && typeof styles === 'object' ? styles : null
   const entries = []
-  for (const range of source.ranges) {
+  for (const range of ranges) {
     let scope
     let scopeIndex = null
     let start
@@ -557,12 +321,12 @@ const normalizeCustomProviderRanges = (result) => {
       scope = range[0]
       start = range[1]
       end = range[2]
-      style = range[3]
+      if (includeStyles) style = range[3]
     } else if (range && typeof range === 'object') {
       scope = range.scope
       start = range.start
       end = range.end
-      style = range.style
+      if (includeStyles) style = range.style
     } else {
       continue
     }
@@ -573,7 +337,7 @@ const normalizeCustomProviderRanges = (result) => {
       if (scopeIndex != null && Array.isArray(scopeStyles)) style = scopeStyles[scopeIndex]
       else style = scopeStyles[String(scope)]
     }
-    entries.push({ scope: String(scope), start, end, style: normalizeScopeStyle(style) })
+    entries.push({ scope: String(scope), start, end, style })
   }
   return entries
 }
@@ -583,7 +347,8 @@ const buildApiPayload = (entries, text, lang, engine, scopePrefix, includeScopeS
   const ranges = []
   const scopeStyles = includeScopeStyles ? [] : null
   let hasScopeStyles = false
-  const scopeKeyToIndex = new Map()
+  const scopeIndexes = new Map()
+  let variants
   const usedScopeNames = new Map()
   const textLength = text.length
   for (const entry of entries) {
@@ -594,10 +359,16 @@ const buildApiPayload = (entries, text, lang, engine, scopePrefix, includeScopeS
       throw new Error(`Invalid range [${entry.start}, ${entry.end}]`)
     }
     const style = includeScopeStyles ? normalizeScopeStyle(entry.style) : null
-    const key = includeScopeStyles
-      ? `${String(entry.scope)}\u0001${getScopeStyleKey(style)}`
-      : String(entry.scope)
-    let scopeIndex = scopeKeyToIndex.get(key)
+    // Usually each name has one style. Only key a second lookup by style
+    // when the same name actually appears with a different presentation.
+    let indexes = scopeIndexes
+    let key = entry.scope
+    let scopeIndex = indexes.get(key)
+    if (scopeIndex !== undefined && scopeStyles && !sameStyle(scopeStyles[scopeIndex], style)) {
+      indexes = variants ??= new Map()
+      key = JSON.stringify([scopeIndex, style])
+      scopeIndex = indexes.get(key)
+    }
     if (scopeIndex === undefined) {
       const baseName = sanitizeHighlightName(entry.scope, scopePrefix)
       const scopeName = uniqueHighlightName(baseName, usedScopeNames)
@@ -607,7 +378,7 @@ const buildApiPayload = (entries, text, lang, engine, scopePrefix, includeScopeS
         scopeStyles.push(style)
         if (style) hasScopeStyles = true
       }
-      scopeKeyToIndex.set(key, scopeIndex)
+      indexes.set(key, scopeIndex)
     }
     const previousRange = ranges.length ? ranges[ranges.length - 1] : null
     if (previousRange && previousRange[0] === scopeIndex && previousRange[2] === start) {
@@ -630,45 +401,49 @@ const buildApiPayload = (entries, text, lang, engine, scopePrefix, includeScopeS
   return payload
 }
 
-const pushLineFeatureRanges = (entries, content, emphasizeLines, setEmphasizeLines, commentMarkValue) => {
-  const needsEmphasis = !!(setEmphasizeLines && emphasizeLines && emphasizeLines.length > 0)
-  const needsCommentScan = !!(commentMarkValue && content.indexOf(commentMarkValue) !== -1)
-  if (!needsEmphasis && !needsCommentScan) return
-  const offsets = needsEmphasis ? getLogicalLineOffsets(content) : null
-  const maxLine = offsets ? offsets.length : 0
-  if (needsEmphasis) {
-    const normalized = normalizeEmphasisRanges(emphasizeLines, maxLine)
-    for (const [s, e] of normalized) {
-      const start = offsets[s - 1][0]
-      const end = offsets[e - 1][1]
-      if (end > start) entries.push({ scope: 'pre-lines-emphasis', start, end })
+const pushLineFeatureRanges = (entries, context) => {
+  const { token, emphasisValue, commentMarkValue } = context
+  const content = token.content
+  const comments = commentMarkValue && content.includes(commentMarkValue)
+  if (!emphasisValue && !comments) return
+
+  // Collect both features in one pass, preserving emphasis-before-comment order.
+  const offsets = emphasisValue ? [] : null
+  const commentEntries = offsets && comments ? [] : entries
+  scanLogicalLines(content, (start, end) => {
+    if (offsets) offsets.push(start, end)
+    if (comments && end > start && lineStartsWithAfterIndent(content, start, end, commentMarkValue)) {
+      commentEntries.push({ scope: commentLineClass, start, end })
     }
+  })
+  if (!offsets) return
+  // The structural wrapper and the v1 ranges share the same merged line runs.
+  const ranges = normalizeLineRanges(emphasisValue, offsets.length / 2)
+  context.apiEmphasisRanges = ranges
+  for (const [first, last] of ranges) {
+    const start = offsets[2 * (first - 1)]
+    const end = offsets[2 * last - 1]
+    if (end > start) entries.push({ scope: 'pre-lines-emphasis', start, end })
   }
-  if (needsCommentScan) {
-    const ranges = getCommentLineRanges(content, commentMarkValue)
-    if (!ranges) return
-    for (let i = 0; i < ranges.length; i++) {
-      const [start, end] = ranges[i]
-      entries.push({ scope: commentLineClass, start, end })
-    }
+  if (comments) {
+    for (const entry of commentEntries) entries.push(entry)
   }
 }
 
 const buildShikiTokenOption = (chOpt, targetLang, themeOverride = '') => {
-  const base = chOpt && chOpt._shikiTokenOptionBase
-  const option = base ? Object.assign({ lang: targetLang }, base) : { lang: targetLang }
+  const option = { lang: targetLang, ...chOpt._shikiTokenOptionBase }
   if (themeOverride) option.theme = themeOverride
   return option
 }
 
-const getApiProviderEntries = (token, lang, chOpt, md, env, override) => {
+const getApiProviderEntries = (token, lang, chOpt, md, env, themeOverride) => {
   if (chOpt.provider === 'custom') {
     const context = { token, md, env, option: chOpt }
     const getRanges = chOpt._customGetRanges
     if (typeof getRanges !== 'function') throw new Error('customHighlight.getRanges must be a function')
     const result = getRanges(token.content, lang, context)
     if (result && typeof result.then === 'function') throw new Error('customHighlight.getRanges must be synchronous')
-    return normalizeCustomProviderRanges(result)
+    return normalizeCustomProviderRanges(result, chOpt.includeScopeStyles)
   }
   if (chOpt.provider === 'hljs') {
     const context = { token, md, env, option: chOpt }
@@ -688,7 +463,10 @@ const getApiProviderEntries = (token, lang, chOpt, md, env, override) => {
       }
     }
     if (result && typeof result.then === 'function') throw new Error('customHighlight hljs provider must be synchronous')
-    return createRangesFromHljsResult(resolvedLang, result)
+    if (Array.isArray(result) || Array.isArray(result?.ranges)) {
+      return normalizeCustomProviderRanges(result, chOpt.includeScopeStyles)
+    }
+    return createRangesFromHljsResult(result, resolvedLang, token.content)
   }
 
   if (!chOpt.highlighter || typeof chOpt.highlighter.codeToTokens !== 'function') {
@@ -696,72 +474,68 @@ const getApiProviderEntries = (token, lang, chOpt, md, env, override) => {
   }
 
   const resolvedLang = lang || chOpt.defaultLang || 'text'
-  const overrideTheme = normalizeThemeName(override && override.theme)
-  const themeForPass = overrideTheme || chOpt._singleTheme
   let tokenResult
   try {
-    tokenResult = chOpt.highlighter.codeToTokens(token.content, buildShikiTokenOption(chOpt, resolvedLang, themeForPass))
+    tokenResult = chOpt.highlighter.codeToTokens(token.content, buildShikiTokenOption(chOpt, resolvedLang, themeOverride))
   } catch (err) {
     if (resolvedLang !== 'text') {
-      tokenResult = chOpt.highlighter.codeToTokens(token.content, buildShikiTokenOption(chOpt, 'text', themeForPass))
+      tokenResult = chOpt.highlighter.codeToTokens(token.content, buildShikiTokenOption(chOpt, 'text', themeOverride))
     } else {
       throw err
     }
   }
   if (tokenResult && typeof tokenResult.then === 'function') throw new Error('customHighlight highlighter provider must be synchronous')
   const tokenLines = toShikiTokenLines(tokenResult)
-  return createRangesFromShikiTokens(resolvedLang, tokenLines, chOpt)
+  return createRangesFromShikiTokens(resolvedLang, tokenLines, chOpt, token.content)
 }
 
 const buildApiPayloadVariantRecord = (variantPayload, basePayload) => {
   const record = {}
-  if (!sameStringArray(variantPayload.scopes, basePayload.scopes)) record.scopes = variantPayload.scopes
-  if (!sameRangeTuples(variantPayload.ranges, basePayload.ranges)) record.ranges = variantPayload.ranges
-  const baseStyles = Array.isArray(basePayload.scopeStyles) ? basePayload.scopeStyles : null
-  const variantStyles = Array.isArray(variantPayload.scopeStyles) ? variantPayload.scopeStyles : null
-  if (!sameScopeStyles(variantStyles, baseStyles)) {
-    if (variantStyles) record.scopeStyles = variantStyles
-    else if (baseStyles) record.scopeStyles = []
+  if (!sameArray(variantPayload.scopes, basePayload.scopes)) record.scopes = variantPayload.scopes
+  const { ranges } = variantPayload
+  if (!sameArray(ranges, basePayload.ranges, sameArray)) {
+    record.ranges = ranges
+  }
+  if (!sameArray(variantPayload.scopeStyles, basePayload.scopeStyles, sameStyle)) {
+    record.scopeStyles = variantPayload.scopeStyles ?? []
   }
   return record
 }
 
-const createShikiDualThemePayloadForFence = (token, lang, opt, md, env, emphasizeLines, commentMarkValue) => {
-  const chOpt = opt.customHighlight
+const createShikiDualThemePayloadForFence = (context, chOpt, md, env) => {
+  const { token, lang } = context
   const themeVariants = chOpt._themeVariants
   const lineFeatureEntries = []
   if (chOpt.lineFeatureStrategy !== 'disable') {
-    pushLineFeatureRanges(lineFeatureEntries, token.content, emphasizeLines, opt.setEmphasizeLines, commentMarkValue)
+    pushLineFeatureRanges(lineFeatureEntries, context)
   }
   const buildVariantPayload = (themeName) => {
-    const entries = getApiProviderEntries(token, lang, chOpt, md, env, { theme: themeName })
-    if (lineFeatureEntries.length) entries.push(...lineFeatureEntries)
+    const entries = getApiProviderEntries(token, lang, chOpt, md, env, themeName)
+    for (const entry of lineFeatureEntries) entries.push(entry)
     return buildApiPayload(entries, token.content, lang, chOpt.provider, chOpt.scopePrefix, true)
   }
-  const variants = {
-    light: buildVariantPayload(themeVariants.light),
-    dark: buildVariantPayload(themeVariants.dark),
-  }
-  const defaultVariant = chOpt._themeVariantDefault === 'dark' ? 'dark' : 'light'
-  const otherVariant = defaultVariant === 'dark' ? 'light' : 'dark'
-  const basePayload = variants[defaultVariant]
-  const payload = Object.assign({}, basePayload)
+  const light = buildVariantPayload(themeVariants.light)
+  const dark = themeVariants.dark === themeVariants.light ? light : buildVariantPayload(themeVariants.dark)
+  const defaultVariant = themeVariants.default
+  const isDark = defaultVariant === 'dark'
+  const payload = isDark ? dark : light
+  const other = isDark ? light : dark
   payload.defaultVariant = defaultVariant
   payload.variants = {
     [defaultVariant]: {},
-    [otherVariant]: buildApiPayloadVariantRecord(variants[otherVariant], basePayload),
+    [isDark ? 'light' : 'dark']: other === payload ? {} : buildApiPayloadVariantRecord(other, payload),
   }
   return payload
 }
 
-const createApiPayloadForFence = (token, lang, opt, md, env, emphasizeLines, commentMarkValue) => {
-  const chOpt = opt.customHighlight
-  if (chOpt.provider === 'shiki' && chOpt.includeScopeStyles !== false && chOpt._themeVariants) {
-    return createShikiDualThemePayloadForFence(token, lang, opt, md, env, emphasizeLines, commentMarkValue)
+const createApiPayloadForFence = (context, chOpt, md, env) => {
+  const { token, lang } = context
+  if (chOpt.provider === 'shiki' && chOpt._themeVariants) {
+    return createShikiDualThemePayloadForFence(context, chOpt, md, env)
   }
   const entries = getApiProviderEntries(token, lang, chOpt, md, env)
   if (chOpt.lineFeatureStrategy !== 'disable') {
-    pushLineFeatureRanges(entries, token.content, emphasizeLines, opt.setEmphasizeLines, commentMarkValue)
+    pushLineFeatureRanges(entries, context)
   }
   return buildApiPayload(entries, token.content, lang, chOpt.provider, chOpt.scopePrefix, chOpt.includeScopeStyles)
 }
@@ -802,5 +576,5 @@ export {
   normalizeCustomHighlightOpt,
   renderCustomHighlightPayloadScript,
   renderCustomHighlightScopeStyleTag,
-  shouldApplyApiFallbackForReason,
+  includesFallbackReason,
 }

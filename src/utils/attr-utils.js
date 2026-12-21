@@ -2,7 +2,9 @@ const attrReg = /^(?:([.#])(.+)|(.+?)(?:=(["'])?(.*?)\1)?)$/
 const interAttrsSpaceReg = / +/
 const htmlAttrReg = /([^\s=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g
 
-const createAttrOrderIndexGetter = (order) => {
+const attrOrderRankCacheMaxSize = 256
+
+const createAttrComparator = (order) => {
   const exact = new Map()
   const prefixes = []
   for (let i = 0; i < order.length; i++) {
@@ -14,14 +16,25 @@ const createAttrOrderIndexGetter = (order) => {
     }
   }
   const fallback = order.length
-  return (name) => {
+  const ranks = new Map()
+  const rank = (name) => {
     const exactIndex = exact.get(name)
     if (exactIndex !== undefined) return exactIndex
-    for (let i = 0; i < prefixes.length; i++) {
-      if (name.startsWith(prefixes[i][0])) return prefixes[i][1]
+    if (!prefixes.length) return fallback
+    let index = ranks.get(name)
+    if (index !== undefined) return index
+    index = fallback
+    for (const [prefix, position] of prefixes) {
+      if (name.startsWith(prefix)) {
+        index = position
+        break
+      }
     }
-    return fallback
+    if (ranks.size >= attrOrderRankCacheMaxSize) ranks.clear()
+    ranks.set(name, index)
+    return index
   }
+  return (a, b) => rank(a[0]) - rank(b[0])
 }
 
 const appendStyleValue = (style, addition) => {
@@ -63,28 +76,14 @@ const mergeAttrSets = (target, source) => {
   for (let i = 0; i < target.length; i++) index.set(target[i][0], i)
   for (const [name, val] of source) {
     const idx = index.get(name)
-    if (name === 'class') {
-      if (idx === undefined) {
-        target.push([name, val])
-        index.set(name, target.length - 1)
-      } else if (val) {
-        const existing = target[idx][1]
-        target[idx][1] = existing ? existing + ' ' + val : val
-      }
-      continue
-    }
-    if (name === 'style') {
-      if (idx === undefined) {
-        target.push([name, val])
-        index.set(name, target.length - 1)
-      } else {
-        target[idx][1] = appendStyleValue(target[idx][1], val)
-      }
-      continue
-    }
     if (idx === undefined) {
       target.push([name, val])
       index.set(name, target.length - 1)
+    } else if (name === 'class' && val) {
+      const existing = target[idx][1]
+      target[idx][1] = existing ? existing + ' ' + val : val
+    } else if (name === 'style') {
+      target[idx][1] = appendStyleValue(target[idx][1], val)
     }
   }
 }
@@ -121,7 +120,7 @@ const getLangFromClassAttr = (classText, langPrefix) => {
 
 export {
   appendStyleValue,
-  createAttrOrderIndexGetter,
+  createAttrComparator,
   escapeHtmlAttr,
   getInfoAttr,
   getLangFromClassAttr,

@@ -56,43 +56,44 @@ const scopeCss = (css, scope) => {
   })
 }
 
-const javascriptSampleCode = `#!/usr/bin/env node
-/**
- * Greets a user.
- * @param {string} user - user name
- * @returns {string}
- */
-class Greeter {
-  constructor(name = "cat") {
-    this.name = name
+const javascriptMarkdown = `~~~javascript {wrap}
+#!/usr/bin/env node
+class Book {
+  /**
+   * @param {string} title - book title
+   * @param {number} pages - page count
+   */
+  constructor(title, pages = 120) {
+    this.title = title
+    this.pages = pages
   }
 
-  hello(user) {
-    const count = 3
-    return \`\${this.name}:\${user}:\${count}\`
+  label() {
+    const unit = this.pages === 1 ? "page" : "pages"
+    return \`\${this.title} · \${this.pages} \${unit}\`
   }
 }
 
-// Comments become italic in monochrome mode.
-const greeter = new Greeter("codex")
-console.log(greeter.hello("reader"), /cat|dog/.test("cat"))
+const book = new Book("The Night Train")
+if (/train|rail/i.test(book.title)) console.log(book.label())
+~~~
 `
 
-const shellSampleCode = `$ pwd
-/home/user/project
-$ name="\${1:-world}"
-$ if [[ -n "$name" ]]; then echo "hello $name"; fi
-hello world
-# setup
-export NODE_ENV=test
+const japaneseMarkdown = `~~~javascript {wrap start=1 em-lines=2-3 comment-mark="//"}
+function formatPrice(value) {
+  // 消費税を含めて円単位に丸める
+  const total = Math.round(value * 1.1)
+  return total + "円"
+}
+~~~
 `
 
-const javascriptMarkdown = `\`\`\`javascript
-${javascriptSampleCode}\`\`\`
-`
-
-const shellMarkdown = `\`\`\`shell
-${shellSampleCode}\`\`\`
+const shellMarkdown = `~~~shell {wrap}
+$ node reading-list.js
+The Night Train · 120 pages
+$ if [ -f notes.txt ]; then echo "Saved"; fi
+Saved
+~~~
 `
 
 const createHljsMarkdown = () => MarkdownIt({
@@ -100,9 +101,7 @@ const createHljsMarkdown = () => MarkdownIt({
   langPrefix: 'language-',
   highlight: (code, lang) => {
     if (lang && hljs.getLanguage(lang)) {
-      try {
-        return hljs.highlight(code, { language: lang }).value
-      } catch {}
+      return hljs.highlight(code, { language: lang }).value
     }
     return escapeHtml(code)
   },
@@ -127,144 +126,88 @@ const highlighter = await createHighlighter({
   langs: ['javascript', 'bash'],
 })
 
-const hljsMarkdown = createHljsMarkdown()
-const renderSampleSet = (md) => `<h3>JavaScript source</h3>
+const renderSamples = md => `<h3>JavaScript</h3>
 ${md.render(javascriptMarkdown)}
-<h3>Shell session / samp</h3>
+<h3>Line emphasis and Japanese comments</h3>
+<div lang="ja">${md.render(japaneseMarkdown)}</div>
+<h3>Terminal output</h3>
 ${md.render(shellMarkdown)}`
 
+const hljsSamples = renderSamples(createHljsMarkdown())
 const cards = [
-  {
-    id: 'hljs-color',
-    title: 'highlight.js / markup / default color',
-    className: 'card card--color card--hljs-color',
-    note: 'CSS color roles from the rf-basic preset.',
-    html: renderSampleSet(hljsMarkdown),
-  },
-  {
-    id: 'hljs-monochrome',
-    title: 'highlight.js / markup / monochrome',
-    className: 'card card--mono card--hljs-mono',
-    note: 'Source code uses the shared code surface plus bold/italic cues; samp terminal snippets suppress token emphasis.',
-    html: renderSampleSet(hljsMarkdown),
-  },
-  {
-    id: 'shiki-color',
-    title: 'Shiki / markup / default color',
-    className: 'card card--color card--shiki-color',
-    note: 'Shiki markup using the rf-basic CSS-variable theme.',
-    html: renderSampleSet(createShikiMarkdown(highlighter, rfBasicShikiThemeName)),
-  },
-  {
-    id: 'shiki-monochrome',
-    title: 'Shiki / markup / monochrome',
-    className: 'card card--mono card--shiki-mono',
-    note: 'Shiki uses the shared code surface plus font styles; samp terminal snippets suppress token emphasis.',
-    html: renderSampleSet(createShikiMarkdown(highlighter, rfMonochromeShikiThemeName)),
-  },
+  ['hljs-color', 'highlight.js', rfBasicShikiThemeName, hljsSamples],
+  ['hljs-monochrome', 'highlight.js', rfMonochromeShikiThemeName, hljsSamples],
+  ['shiki-color', 'Shiki', rfBasicShikiThemeName, renderSamples(createShikiMarkdown(highlighter, rfBasicShikiThemeName))],
+  ['shiki-monochrome', 'Shiki', rfMonochromeShikiThemeName, renderSamples(createShikiMarkdown(highlighter, rfMonochromeShikiThemeName))],
 ]
+highlighter.dispose()
 
-const baseCss = readCssWithImports('theme/rf-basic/base.css')
-const shikiMarkupCss = readCssWithImports('theme/rf-basic/markup/shiki.css')
-const highlightJsCss = readCssWithImports('theme/rf-basic/markup/highlightjs.css')
-const monochromeCss = scopeCss([
-  readCssWithImports('theme/rf-monochrome/markup/highlightjs.css'),
-  readCssWithImports('theme/rf-monochrome/markup/shiki.css'),
-].join('\n'), '.card--mono')
+// Load the shared rules once. Scope only the markup presets that differ.
+const seen = new Set()
+const baseCss = readCssWithImports('theme/rf-basic/base.css', seen)
+const colorCss = scopeCss([
+  readCssWithImports('theme/rf-basic/markup/shiki.css'),
+  readCssWithImports('theme/rf-basic/markup/highlightjs.css'),
+].join('\n'), '.card--color')
+const monochromeCss = scopeCss(readCssWithImports('theme/rf-monochrome/index.css', seen), '.card--mono')
 
 const html = `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Renderer Fence Monochrome Highlight Compare</title>
+<title>Renderer Fence · Markup themes</title>
 <style>
 ${baseCss}
-${shikiMarkupCss}
-${highlightJsCss}
+${colorCss}
 ${monochromeCss}
 
+:root { color-scheme: light dark; }
+* { box-sizing: border-box; }
 body {
-  margin: 0;
-  padding: 2rem;
-  color: oklch(22% 0.006 255);
-  background: oklch(98.5% 0 0);
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  margin: 0 auto;
+  padding: clamp(14px, 3vw, 44px);
+  max-width: 1440px;
+  font: 15px/1.5 system-ui, sans-serif;
+  color: var(--rf-code-fg);
+  background: light-dark(#f3f5f6, #101315);
 }
-
-h1 {
-  margin: 0 0 0.5rem;
-  font-size: 1.6rem;
-}
-
-.summary {
-  max-width: 72rem;
-  margin: 0 0 1.5rem;
-  color: oklch(38% 0.01 255);
-}
-
-.grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(32rem, 1fr));
-  gap: 1rem;
-}
-
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: clamp(24px, 3vw, 36px); letter-spacing: -.035em; }
+p { margin: .35rem 0 1.5rem; color: var(--rf-code-muted); }
+a { color: var(--rf-accent); text-underline-offset: .2em; }
+.grid { display: grid; gap: 1.25rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .card {
   min-width: 0;
-  padding: 1rem;
-  background: white;
-  border: 1px solid oklch(88% 0.006 255);
-  border-radius: 0.75rem;
+  padding: clamp(12px, 1.5vw, 20px);
+  background: light-dark(#fff, #1d2023);
+  border: 1px solid var(--rf-code-border);
+  border-radius: .8rem;
 }
-
-.card h2 {
-  margin: 0;
-  font-size: 1rem;
+h2 { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: .25rem; font-size: 1.2rem; }
+h2 span { font-size: .95rem; font-weight: 500; color: var(--rf-code-muted); }
+h3 { margin: 1.1rem 0 .4rem; font-size: .88rem; font-weight: 550; color: var(--rf-code-muted); }
+.card pre { font-size: .925rem; padding: .8rem 1rem; }
+@media (max-width: 65rem) {
+  .grid { grid-template-columns: minmax(0, 1fr); }
 }
-
-.card h3 {
-  margin: 1rem 0 0.35rem;
-  font-size: 0.82rem;
-  color: oklch(38% 0.01 255);
-}
-
-.card h3:first-of-type {
-  margin-top: 0.75rem;
-}
-
-.card p {
-  margin: 0.35rem 0 0.75rem;
-  color: oklch(42% 0.008 255);
-}
-
-.card pre {
-  max-height: none;
-  font-size: 0.92rem;
-  line-height: 1.55;
-}
-
 @media print {
-  body,
-  .card,
-  .card pre {
-    color: CanvasText;
-    background: Canvas;
-  }
-
-  .grid {
-    grid-template-columns: 1fr;
-  }
+  :root { color-scheme: light; }
+  body { padding: 0; }
+  .grid { display: block; }
+  .card { break-inside: avoid; padding: 0; border: none; margin-bottom: 1rem; }
+  .card pre { font-size: 9pt; }
 }
 </style>
 </head>
 <body>
-<h1>Renderer Fence Monochrome Highlight Compare</h1>
-<p class="summary">The same markdown fence rendered through highlight.js and Shiki in markup mode. The monochrome source-code examples use the same code surface as the color preset plus bold/italic only; terminal-style samp examples intentionally suppress token emphasis to avoid command/output ambiguity.</p>
+<h1>Renderer Fence themes</h1>
+<p>Compare the same fences in color and monochrome. Both presets follow your system appearance.
+<a href="./custom-highlight-provider-matrix.html">Compare API output</a></p>
 <main class="grid">
-${cards.map((card) => `<section id="${card.id}" class="${card.className}">
-  <h2>${escapeHtml(card.title)}</h2>
-  <p>${escapeHtml(card.note)}</p>
-  ${card.html}
+${cards.map(([id, engine, theme, samples]) => `<section id="${id}" class="card ${theme === rfMonochromeShikiThemeName ? 'card--mono' : 'card--color'}">
+  <h2>${theme} <span>${engine}</span></h2>
+  ${samples}
 </section>`).join('\n')}
 </main>
 </body>

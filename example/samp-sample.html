@@ -128,7 +128,7 @@ Passed all test.
         </article>
         <article class="panel preview">
           <h3>Preview</h3>
-          <p>Plain <code>samp</code> uses the same surface, foreground, and border tokens as <code>code</code>.</p>
+          <p>Plain <code>samp</code> uses a dark terminal on a light page and a light terminal on a dark page.</p>
           <pre><samp><span class="terminal-prompt">$</span> pwd
 /home/user/project
 
@@ -178,11 +178,11 @@ $ npm --version
         <article class="panel preview">
           <h3>Preview</h3>
           <p>The reference line-number stylesheet uses <code>:is(code, samp)</code>, so the same layout applies to terminal samples.</p>
-          <pre><samp data-pre-start="1" data-pre-line-number-skip="2" style="counter-set:pre-line-number 1;"><span class="pre-line"><span class="terminal-prompt">$</span> node --version</span>
-<span class="pre-line pre-line-no-number"><span class="terminal-muted">v20.19.0</span></span>
-<span class="pre-line"><span class="terminal-prompt">$</span> npm --version</span>
-<span class="pre-line"><span class="terminal-muted">10.8.2</span></span>
-</samp></pre>
+          <pre><samp data-pre-start="1" data-pre-line-number-skip="2" style="counter-set:pre-line-number 1;"><span class="pre-line"><span class="terminal-prompt">$</span> node --version
+</span><span class="pre-line pre-line-no-number"><span class="terminal-muted">v20.19.0</span>
+</span><span class="pre-line"><span class="terminal-prompt">$</span> npm --version
+</span><span class="pre-line"><span class="terminal-muted">10.8.2</span>
+</span></samp></pre>
         </article>
       </div>
     </section>
@@ -204,9 +204,9 @@ $ pwd
         <article class="panel preview">
           <h3>Preview</h3>
           <p>Line notes stay outside <code>samp</code>, preserving cleaner copy behavior.</p>
-          <div class="pre-wrapper-line-notes" data-pre-line-notes-layout="anchor"><pre><samp data-pre-line-notes="true"><span class="pre-line pre-line-has-end-note" data-pre-line-note-from="1" data-pre-line-note-to="1"><span class="pre-line-content" style="anchor-name:--pre-line-note-1;" aria-describedby="pre-line-note-samp-1"><span class="terminal-prompt">$</span> pwd</span></span>
-<span class="pre-line pre-line-has-end-note" data-pre-line-note-from="2" data-pre-line-note-to="2"><span class="pre-line-content" style="anchor-name:--pre-line-note-2;" aria-describedby="pre-line-note-samp-2">/home/user/project</span></span>
-</samp></pre><div class="pre-line-note-layer"><div id="pre-line-note-samp-1" class="pre-line-note" role="note" data-pre-line-note-from="1" data-pre-line-note-to="1" data-pre-line-note-label="1" style="position-anchor:--pre-line-note-1;">command prompt</div><div id="pre-line-note-samp-2" class="pre-line-note" role="note" data-pre-line-note-from="2" data-pre-line-note-to="2" data-pre-line-note-label="2" style="position-anchor:--pre-line-note-2;">command output</div></div></div>
+          <div class="pre-wrapper-line-notes" data-pre-line-notes-layout="grid" data-pre-row-count="2"><pre><samp data-pre-line-notes="true"><span class="pre-line pre-line-has-end-note" data-pre-line-note-from="1" data-pre-line-note-to="1"><span class="pre-line-content" aria-describedby="pre-line-note-1-1-1"><span class="terminal-prompt">$</span> pwd</span><a class="pre-line-note-ref" id="pre-line-note-1-1-1-ref" href="#pre-line-note-1-1-1" aria-label="1" aria-describedby="pre-line-note-1-1-1"></a>
+</span><span class="pre-line pre-line-has-end-note" data-pre-line-note-from="2" data-pre-line-note-to="2"><span class="pre-line-content" aria-describedby="pre-line-note-1-1-2">/home/user/project</span><a class="pre-line-note-ref" id="pre-line-note-1-1-2-ref" href="#pre-line-note-1-1-2" aria-label="2" aria-describedby="pre-line-note-1-1-2"></a>
+</span></samp></pre><ol class="pre-line-note-layer" role="list"><li class="pre-line-note" data-pre-line-note-from="1" data-pre-line-note-to="1" data-pre-line-note-label="1" data-pre-row="1"><span id="pre-line-note-1-1-1" role="note" tabindex="-1">command prompt</span><a class="pre-line-note-back" href="#pre-line-note-1-1-1-ref" aria-label="↩ 1">1</a></li><li class="pre-line-note" data-pre-line-note-from="2" data-pre-line-note-to="2" data-pre-line-note-label="2" data-pre-row="2"><span id="pre-line-note-1-1-2" role="note" tabindex="-1">command output</span><a class="pre-line-note-back" href="#pre-line-note-1-1-2-ref" aria-label="↩ 2">2</a></li></ol></div>
         </article>
       </div>
     </section>

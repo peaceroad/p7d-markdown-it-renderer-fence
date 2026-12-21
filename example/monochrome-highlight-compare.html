@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Renderer Fence Monochrome Highlight Compare</title>
+<title>Renderer Fence · Markup themes</title>
 <style>
 /*! rf-basic base | MIT License */
 
@@ -13,112 +13,107 @@
   --rf-code-color-scheme: light;
   --rf-samp-color-scheme: dark;
 
-  --rf-code-bg: oklch(99.4% 0 0);
-  --rf-code-fg: oklch(4% 0 0);
-  --rf-code-muted: oklch(42% 0 0);
+  --rf-code-bg: oklch(98.6% 0 0);
+  --rf-code-fg: oklch(24% 0 0);
+  --rf-code-muted: oklch(44% 0.012 260);
   --rf-code-border: oklch(86% 0 0);
 
-  --rf-samp-bg: oklch(18% 0 0);
-  --rf-samp-fg: oklch(95% 0 0);
-  --rf-samp-muted: oklch(76% 0 0);
+  --rf-samp-bg: oklch(20% 0 0);
+  --rf-samp-fg: oklch(93% 0 0);
+  --rf-samp-muted: oklch(73% 0.015 260);
   --rf-samp-border: oklch(41% 0 0);
-  --rf-samp-prompt: oklch(78% 0.13 285);
+  --rf-samp-prompt: oklch(78% 0.108 285);
 
-  --rf-accent: oklch(50% 0.18 285);
-  --rf-accent-soft: oklch(94% 0.035 285);
+  --rf-accent: oklch(46% 0.17 285);
+  --rf-accent-soft: oklch(91% 0.043 285);
   --rf-accent-border: oklch(82% 0.08 285);
 
-  --rf-syntax-keyword: oklch(38% 0.255 25);
-  --rf-syntax-string: oklch(34% 0.235 250);
-  --rf-syntax-number: oklch(36% 0.245 260);
-  --rf-syntax-comment: oklch(39% 0.026 255);
-  --rf-syntax-type: oklch(38% 0.235 295);
-  --rf-syntax-title: oklch(39% 0.27 305);
-  --rf-syntax-variable: oklch(37% 0.205 80);
-  --rf-syntax-literal: oklch(36% 0.245 260);
-  --rf-syntax-tag: oklch(34% 0.18 150);
-  --rf-syntax-attribute: oklch(36% 0.23 260);
-  --rf-syntax-punctuation: oklch(12% 0.018 255);
-  --rf-syntax-meta: oklch(12% 0.018 255);
+  --rf-syntax-keyword: oklch(43% 0.167 23);
+  --rf-syntax-string: oklch(41% 0.107 249);
+  --rf-syntax-number: oklch(43% 0.17 269);
+  --rf-syntax-comment: oklch(45% 0.025 242);
+  --rf-syntax-type: oklch(42% 0.16 301);
+  --rf-syntax-title: oklch(43% 0.153 337);
+  --rf-syntax-variable: oklch(40% 0.083 65);
+  --rf-syntax-literal: oklch(43% 0.17 269);
+  --rf-syntax-tag: oklch(40% 0.085 161);
+  --rf-syntax-attribute: oklch(40% 0.083 65);
+  --rf-syntax-punctuation: oklch(32% 0.015 260);
+  --rf-syntax-meta: oklch(32% 0.015 260);
 
-  --rf-samp-syntax-keyword: oklch(78% 0.08 25);
-  --rf-samp-syntax-string: oklch(82% 0.055 250);
-  --rf-samp-syntax-number: oklch(80% 0.07 255);
-  --rf-samp-syntax-comment: oklch(75% 0.01 255);
-  --rf-samp-syntax-type: oklch(81% 0.06 295);
-  --rf-samp-syntax-title: oklch(82% 0.07 305);
-  --rf-samp-syntax-variable: oklch(82% 0.075 90);
-  --rf-samp-syntax-literal: oklch(80% 0.07 255);
-  --rf-samp-syntax-tag: oklch(81% 0.065 150);
-  --rf-samp-syntax-attribute: oklch(80% 0.07 255);
-  --rf-samp-syntax-punctuation: oklch(86% 0.012 255);
+  --rf-samp-syntax-keyword: oklch(78% 0.115 24);
+  --rf-samp-syntax-string: oklch(81% 0.085 233);
+  --rf-samp-syntax-number: oklch(80% 0.098 270);
+  --rf-samp-syntax-comment: oklch(73% 0.022 225);
+  --rf-samp-syntax-type: oklch(81% 0.096 302);
+  --rf-samp-syntax-title: oklch(81% 0.097 339);
+  --rf-samp-syntax-variable: oklch(85% 0.077 79);
+  --rf-samp-syntax-literal: oklch(80% 0.098 270);
+  --rf-samp-syntax-tag: oklch(82% 0.099 161);
+  --rf-samp-syntax-attribute: oklch(85% 0.077 79);
+  --rf-samp-syntax-punctuation: oklch(84% 0.014 260);
 
-  --rf-line-emphasis-bg: color-mix(in oklch, var(--rf-accent-soft) 70%, transparent);
+  --rf-line-emphasis-bg: transparent;
   --rf-line-number-fg: var(--rf-code-muted);
   --rf-line-number-rule: color-mix(in oklch, var(--rf-code-border) 85%, transparent);
-  --rf-line-comment-bg: color-mix(in oklch, var(--rf-syntax-comment) 12%, transparent);
+  --rf-line-comment-bg: transparent;
   --rf-line-note-bg: oklch(100% 0 0);
   --rf-line-note-border: var(--rf-accent-border);
   --rf-line-note-fg: var(--rf-code-muted);
 }
 
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root {
     --rf-code-color-scheme: dark;
     --rf-samp-color-scheme: light;
 
-    --rf-code-bg: oklch(18% 0 0);
-    --rf-code-fg: oklch(95% 0 0);
-    --rf-code-muted: oklch(76% 0 0);
+    --rf-code-bg: oklch(20% 0 0);
+    --rf-code-fg: oklch(93% 0 0);
+    --rf-code-muted: oklch(73% 0.015 260);
     --rf-code-border: oklch(38% 0 0);
 
-    --rf-samp-bg: oklch(99.4% 0 0);
-    --rf-samp-fg: oklch(4% 0 0);
-    --rf-samp-muted: oklch(42% 0 0);
+    --rf-samp-bg: oklch(98.6% 0 0);
+    --rf-samp-fg: oklch(24% 0 0);
+    --rf-samp-muted: oklch(44% 0.012 260);
     --rf-samp-border: oklch(86% 0 0);
-    --rf-samp-prompt: oklch(50% 0.18 285);
+    --rf-samp-prompt: oklch(46% 0.17 285);
 
-    --rf-accent: oklch(78% 0.13 285);
-    --rf-accent-soft: oklch(27% 0.05 285);
+    --rf-accent: oklch(78% 0.108 285);
+    --rf-accent-soft: oklch(32% 0.07 285);
     --rf-accent-border: oklch(48% 0.11 285);
 
-    --rf-syntax-keyword: oklch(78% 0.08 25);
-    --rf-syntax-string: oklch(82% 0.055 250);
-    --rf-syntax-number: oklch(80% 0.07 255);
-    --rf-syntax-comment: oklch(75% 0.01 255);
-    --rf-syntax-type: oklch(81% 0.06 295);
-    --rf-syntax-title: oklch(82% 0.07 305);
-    --rf-syntax-variable: oklch(82% 0.075 90);
-    --rf-syntax-literal: oklch(80% 0.07 255);
-    --rf-syntax-tag: oklch(81% 0.065 150);
-    --rf-syntax-attribute: oklch(80% 0.07 255);
-    --rf-syntax-punctuation: oklch(86% 0.012 255);
-    --rf-syntax-meta: oklch(86% 0.012 255);
+    --rf-syntax-keyword: oklch(78% 0.115 24);
+    --rf-syntax-string: oklch(81% 0.085 233);
+    --rf-syntax-number: oklch(80% 0.098 270);
+    --rf-syntax-comment: oklch(73% 0.022 225);
+    --rf-syntax-type: oklch(81% 0.096 302);
+    --rf-syntax-title: oklch(81% 0.097 339);
+    --rf-syntax-variable: oklch(85% 0.077 79);
+    --rf-syntax-literal: oklch(80% 0.098 270);
+    --rf-syntax-tag: oklch(82% 0.099 161);
+    --rf-syntax-attribute: oklch(85% 0.077 79);
+    --rf-syntax-punctuation: oklch(84% 0.014 260);
+    --rf-syntax-meta: oklch(84% 0.014 260);
 
-    --rf-samp-syntax-keyword: oklch(38% 0.255 25);
-    --rf-samp-syntax-string: oklch(34% 0.235 250);
-    --rf-samp-syntax-number: oklch(36% 0.245 260);
-    --rf-samp-syntax-comment: oklch(39% 0.026 255);
-    --rf-samp-syntax-type: oklch(38% 0.235 295);
-    --rf-samp-syntax-title: oklch(39% 0.27 305);
-    --rf-samp-syntax-variable: oklch(37% 0.205 80);
-    --rf-samp-syntax-literal: oklch(36% 0.245 260);
-    --rf-samp-syntax-tag: oklch(34% 0.18 150);
-    --rf-samp-syntax-attribute: oklch(36% 0.23 260);
-    --rf-samp-syntax-punctuation: oklch(12% 0.018 255);
+    --rf-samp-syntax-keyword: oklch(43% 0.167 23);
+    --rf-samp-syntax-string: oklch(41% 0.107 249);
+    --rf-samp-syntax-number: oklch(43% 0.17 269);
+    --rf-samp-syntax-comment: oklch(45% 0.025 242);
+    --rf-samp-syntax-type: oklch(42% 0.16 301);
+    --rf-samp-syntax-title: oklch(43% 0.153 337);
+    --rf-samp-syntax-variable: oklch(40% 0.083 65);
+    --rf-samp-syntax-literal: oklch(43% 0.17 269);
+    --rf-samp-syntax-tag: oklch(40% 0.085 161);
+    --rf-samp-syntax-attribute: oklch(40% 0.083 65);
+    --rf-samp-syntax-punctuation: oklch(32% 0.015 260);
 
-    --rf-line-emphasis-bg: color-mix(in oklch, var(--rf-accent-soft) 70%, transparent);
-    --rf-line-number-fg: var(--rf-code-muted);
-    --rf-line-number-rule: color-mix(in oklch, var(--rf-code-border) 85%, transparent);
-    --rf-line-comment-bg: color-mix(in oklch, var(--rf-syntax-comment) 16%, transparent);
-    --rf-line-note-bg: oklch(24% 0.01 255);
-    --rf-line-note-border: var(--rf-accent-border);
-    --rf-line-note-fg: var(--rf-code-muted);
+    --rf-line-note-bg: oklch(22% 0.01 255);
   }
 }
 
 pre {
   color-scheme: var(--rf-code-color-scheme);
+  line-height: 1.55;
   margin: 0;
   padding: 1rem;
   overflow: auto;
@@ -128,6 +123,15 @@ pre {
   border-radius: 0.5rem;
 }
 
+pre[data-pre-wrap="true"] {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+pre[data-pre-wrap-indent] {
+  text-indent: min(attr(data-pre-wrap-indent ch, 0ch), 25%) hanging each-line;
+}
+
 pre code,
 pre samp {
   color: inherit;
@@ -135,47 +139,65 @@ pre samp {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
 }
 
+/* Put the rule in the existing padding so code columns stay aligned. */
 .pre-lines-emphasis {
-  background: var(--rf-line-emphasis-bg);
-}
-
-.pre-line-comment {
-  color: var(--rf-syntax-comment);
-  background: var(--rf-line-comment-bg);
-  padding-block: 0.04em;
-  line-height: 1.45;
+  background-color: var(--rf-line-emphasis-bg);
+  border-inline-start: 2px solid var(--rf-line-emphasis-color, var(--rf-accent));
+  margin-inline-start: calc(-0.5rem - 2px);
+  padding-inline-start: 0.5rem;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
 
-pre:has(> samp) {
-  color-scheme: var(--rf-samp-color-scheme);
-  --rf-syntax-keyword: var(--rf-samp-syntax-keyword);
-  --rf-syntax-string: var(--rf-samp-syntax-string);
-  --rf-syntax-number: var(--rf-samp-syntax-number);
-  --rf-syntax-comment: var(--rf-samp-syntax-comment);
-  --rf-syntax-type: var(--rf-samp-syntax-type);
-  --rf-syntax-title: var(--rf-samp-syntax-title);
-  --rf-syntax-variable: var(--rf-samp-syntax-variable);
-  --rf-syntax-literal: var(--rf-samp-syntax-literal);
-  --rf-syntax-tag: var(--rf-samp-syntax-tag);
-  --rf-syntax-attribute: var(--rf-samp-syntax-attribute);
-  --rf-syntax-punctuation: var(--rf-samp-syntax-punctuation);
-  --rf-syntax-meta: var(--rf-samp-syntax-punctuation);
-  --line-number-color: var(--rf-samp-muted);
-  --line-number-rule-color: var(--rf-samp-border);
-  --line-note-color: var(--rf-samp-muted);
-  --line-note-label-color: var(--rf-samp-muted);
-  --line-note-border-color: var(--rf-samp-border);
-  --line-note-background: color-mix(in oklch, var(--rf-samp-bg) 92%, var(--rf-samp-fg));
-  color: var(--rf-samp-fg);
-  background: var(--rf-samp-bg);
-  border-color: var(--rf-samp-border);
+pre [data-pre-start] .pre-lines-emphasis {
+  display: block;
 }
 
-pre:has(> samp) .pre-line-comment {
-  color: var(--rf-samp-muted);
-  background: color-mix(in oklch, var(--rf-samp-muted) 18%, transparent);
+::highlight(hl-pre-line-comment),
+::highlight(hl-pre-line-comment-v-light),
+::highlight(hl-pre-line-comment-v-dark) {
+  background-color: var(--rf-line-comment-bg);
+  color: var(--rf-syntax-comment);
+}
+
+.pre-line-comment {
+  color: var(--rf-syntax-comment);
+  background-color: var(--rf-line-comment-bg);
+}
+
+@media screen {
+  pre:has(> samp) {
+    color-scheme: var(--rf-samp-color-scheme);
+    /* Shiki inline styles and API text ranges both read the code variables. */
+    --rf-code-bg: var(--rf-samp-bg);
+    --rf-code-fg: var(--rf-samp-fg);
+    --rf-line-emphasis-color: var(--rf-samp-prompt);
+    --rf-syntax-keyword: var(--rf-samp-syntax-keyword);
+    --rf-syntax-string: var(--rf-samp-syntax-string);
+    --rf-syntax-number: var(--rf-samp-syntax-number);
+    --rf-syntax-comment: var(--rf-samp-syntax-comment);
+    --rf-syntax-type: var(--rf-samp-syntax-type);
+    --rf-syntax-title: var(--rf-samp-syntax-title);
+    --rf-syntax-variable: var(--rf-samp-syntax-variable);
+    --rf-syntax-literal: var(--rf-samp-syntax-literal);
+    --rf-syntax-tag: var(--rf-samp-syntax-tag);
+    --rf-syntax-attribute: var(--rf-samp-syntax-attribute);
+    --rf-syntax-punctuation: var(--rf-samp-syntax-punctuation);
+    --rf-syntax-meta: var(--rf-samp-syntax-punctuation);
+    --line-number-color: var(--rf-samp-muted);
+    --line-number-rule-color: var(--rf-samp-border);
+    border-color: var(--rf-samp-border);
+  }
+}
+
+/* Use the light code palette on paper, including terminal tokens. */
+@media print {
+  :root {
+    --rf-samp-fg: var(--rf-code-fg);
+    --rf-samp-bg: var(--rf-code-bg);
+    --rf-samp-muted: var(--rf-code-muted);
+    --rf-samp-prompt: var(--rf-accent);
+  }
 }
 
 /*! Renderer Fence line-number layout | MIT License */
@@ -191,6 +213,13 @@ pre:has(> samp) .pre-line-comment {
 pre :is(code, samp)[data-pre-start] .pre-line {
   display: block;
   position: relative;
+}
+
+pre [data-pre-start]:not([data-pre-line-numbers="false"]) {
+  counter-set: pre-line-number 1;
+}
+
+pre [data-pre-start]:not([data-pre-line-numbers="false"]) .pre-line {
   padding-inline-start: calc(var(--line-number-width) + var(--line-number-rule-gap) + var(--line-number-gap));
   background-image: linear-gradient(var(--line-number-rule-color), var(--line-number-rule-color));
   background-repeat: no-repeat;
@@ -211,7 +240,7 @@ pre[data-pre-wrap] :is(code, samp)[data-pre-start] .pre-line {
   overflow-wrap: anywhere;
 }
 
-pre :is(code, samp)[data-pre-start] .pre-line::before {
+pre [data-pre-start]:not([data-pre-line-numbers="false"]) .pre-line::before {
   content: counter(pre-line-number);
   position: absolute;
   inset-inline-start: 0;
@@ -230,7 +259,7 @@ pre :is(code, samp)[data-pre-start] .pre-line[data-pre-line-label-bold]::before 
   font-weight: bold;
 }
 
-pre :is(code, samp)[data-pre-start] .pre-line::after {
+pre [data-pre-start]:not([data-pre-line-numbers="false"]) .pre-line::after {
   content: "";
   counter-increment: pre-line-number;
 }
@@ -243,193 +272,387 @@ pre :is(code, samp)[data-pre-start] .pre-line.pre-line-no-number::after {
   counter-increment: none;
 }
 
-/*! Renderer Fence line-notes layout | MIT License */
+/*! Renderer Fence line notes | MIT License */
 
-:root {
-  --line-note-gap: 0.35rem;
-  --line-note-inline-gap: 1.25ch;
-  --line-note-width: 14rem;
-  --line-note-color: var(--rf-line-note-fg, #666);
-  --line-note-border-color: var(--rf-line-note-border, #cfcfcf);
-  --line-note-background: var(--rf-line-note-bg, rgba(255, 255, 255, 0.72));
-  --line-note-font-family: inherit;
-  --line-note-font-size: inherit;
-  --line-note-line-height: inherit;
-  --line-note-padding-block: 0.05rem;
-  --line-note-padding-inline: 0.4rem;
-  --line-note-anchor-font-size: 0.92em;
-  --line-note-anchor-line-height: 1.15;
-  --line-note-anchor-padding-block: 0;
-  --line-note-anchor-padding-inline: 0.35rem;
-  --line-note-radius: 0.25rem;
-  --line-note-label-color: var(--line-note-color);
-  --line-note-label-prefix: "line ";
-  --line-note-label-suffix: ":";
-  --line-note-anchor-padding-block-end: 1.25em;
+.pre-wrapper-line-notes {
+  --_note-ink: var(--line-note-label-color, var(--rf-accent, currentColor));
+  min-inline-size: 0;
 }
 
-.pre-wrapper-line-notes pre {
-  margin-bottom: 0;
+/* Old pre-rendered blocks still get a readable list without absolute positioning. */
+.pre-wrapper-line-notes div.pre-line-note::before {
+  white-space: nowrap;
+  content: var(--line-note-label-prefix, "line ") attr(data-pre-line-note-label) var(--line-note-label-suffix, ":") " ";
+  font-weight: 600;
+}
+
+.pre-wrapper-line-notes > pre {
+  margin: 0;
+}
+
+.pre-wrapper-line-notes > pre:where(:not([data-pre-wrap-indent])) {
+  text-indent: var(--line-note-wrap-indent, 0px) hanging each-line;
+}
+
+[data-pre-line-notes-layout="grid"][data-pre-row-count] {
+  --_note-rows: attr(data-pre-row-count type(<integer>));
+  container: rf-line-notes / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) min(45%, var(--line-note-column-width, clamp(14rem, 32%, 21rem)));
+}
+
+[data-pre-line-notes-layout] > pre {
+  grid-column: 1 / -1;
+  padding-inline-start: 2.75rem;
+}
+
+.pre-wrapper-line-notes pre:has(> samp) {
+  --_note-ink: var(--line-note-label-color, var(--rf-samp-prompt, currentColor));
+}
+
+.pre-wrapper-line-notes .pre-line-has-end-note {
+  position: relative;
+}
+
+[data-pre-start] .pre-line-range {
+  display: block;
 }
 
 .pre-wrapper-line-notes .pre-line-note-layer {
-  display: grid;
-  gap: var(--line-note-gap);
-  margin-top: 0.65rem;
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--line-note-gap, 0.4em);
+  list-style: none;
+  margin: 0;
+  padding: 0.75em 0.65rem 0;
 }
 
 .pre-wrapper-line-notes .pre-line-note {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
-  align-items: start;
-  column-gap: 0.5rem;
-  box-sizing: border-box;
-  color: var(--line-note-color);
-  font-family: var(--line-note-font-family);
-  font-size: var(--line-note-font-size);
-  line-height: var(--line-note-line-height);
-  vertical-align: baseline;
+  column-gap: 0.55rem;
+  color: var(--line-note-color, inherit);
+  font-family: var(--line-note-font-family, inherit);
+  font-size: var(--line-note-font-size, 0.94em);
+  line-height: var(--line-note-line-height, 1.6);
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
-.pre-wrapper-line-notes .pre-line-note::before {
-  content: var(--line-note-label-prefix) attr(data-pre-line-note-label) var(--line-note-label-suffix);
-  display: inline-block;
-  color: var(--line-note-label-color);
-  font-weight: 700;
+/* Keep the marker in the leading margin, including on long or wrapped lines. */
+.pre-line-note-ref,
+.pre-line-note-back {
+  display: inline-grid;
+  place-items: center;
+  color: var(--_note-ink);
+  text-decoration: none;
+  scroll-margin-block: 2rem;
+}
+
+.pre-line-note-ref {
+  user-select: none;
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: -2.15rem;
+  inline-size: 1.45rem;
+  block-size: 1lh;
+}
+
+.pre-line-note-ref::after,
+.pre-line-note-back {
+  box-sizing: border-box;
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 1.58em;
+  block-size: 1.58em;
+  padding-inline: 0.2em;
+  border: 1px solid color-mix(in srgb, currentColor 55%, transparent);
+  border-radius: 1em;
+  font: 600 0.78rem/1 system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 
-.pre-wrapper-line-notes .pre-line-content {
-  display: inline-block;
+.pre-line-note-ref::after {
+  content: attr(aria-label);
 }
 
-@supports ((anchor-name: --x) and (position-anchor: --x)) {
-  .pre-wrapper-line-notes[data-pre-line-notes-layout="anchor"] {
-    position: relative;
-    anchor-scope: all;
-    padding-block-end: calc(var(--line-note-anchor-padding-block-end) + (var(--pre-line-note-overflow-lines, 0) * 1.5em));
-  }
+.pre-line-note-back {
+  grid-area: 1 / 1;
+  place-self: start center;
+  margin: 0.15em 0.15rem 0;
+  position: relative;
+}
 
-  .pre-wrapper-line-notes[data-pre-line-notes-layout="anchor"] .pre-line-note-layer {
-    margin-top: 0;
-    padding-top: 0;
-    border-top: 0;
-  }
+.pre-line-note-back::before {
+  content: "";
+  position: absolute;
+  inset: -0.25rem;
+}
 
-  .pre-wrapper-line-notes[data-pre-line-notes-layout="anchor"] .pre-line-note {
-    display: block;
-    position: absolute;
-    inset-block-start: anchor(top);
-    inset-inline-start: calc(anchor(right) + var(--line-note-inline-gap));
-    inline-size: clamp(0px, calc(100% - anchor(right) - var(--line-note-inline-gap)), var(--line-note-width));
-    padding: var(--line-note-anchor-padding-block) var(--line-note-anchor-padding-inline);
-    border: 1px solid var(--line-note-border-color);
-    border-radius: var(--line-note-radius);
-    background: var(--line-note-background);
-    font-size: var(--line-note-anchor-font-size);
-    line-height: var(--line-note-anchor-line-height);
-    transform: translateY(0.08em);
-  }
+.pre-line-note [role="note"] {
+  grid-column: 2;
+  scroll-margin-block: 2rem;
+}
 
-  .pre-wrapper-line-notes[data-pre-line-notes-layout="anchor"] .pre-line-note::before {
-    content: none;
+.pre-line-note-ref:is(:focus-visible, :target),
+.pre-line-note-back:focus-visible,
+.pre-line-note [role="note"]:target {
+  outline: 2px solid var(--_note-ink);
+  outline-offset: 2px;
+}
+
+.pre-line-note [data-pre-note-lines]::before {
+  content: attr(data-pre-note-lines) "　";
+  color: var(--_note-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Share rows, including their actual wrapped heights. Each note stays in flow. */
+@supports (grid-template-rows: subgrid) and (grid-row: span attr(data-pre-row-span type(<integer>))) {
+  @container rf-line-notes (min-width: 46rem) {
+    [data-pre-line-notes-layout="grid"] > pre {
+      grid-row: 1 / span var(--_note-rows);
+      display: grid;
+      grid-template: subgrid / subgrid;
+      --_gap: var(--line-note-inline-gap, 0.8em);
+      --_rule: 1px solid var(--line-note-border-color, color-mix(in srgb, var(--_note-ink) 50%, transparent));
+      padding-inline-start: 1rem;
+      overflow: visible;
+    }
+
+    .pre-wrapper-line-notes pre > :is(code, samp),
+    .pre-wrapper-line-notes pre :is(code, samp) > .pre-lines-emphasis {
+      display: grid;
+      grid-template: subgrid / subgrid;
+      grid-column: 1;
+      white-space: normal;
+    }
+
+    .pre-wrapper-line-notes pre > :is(code, samp) {
+      grid-row: 1 / -1;
+      overflow: auto;
+      /* Leave room inside the scroll area for the emphasis rule. */
+      margin-inline-start: calc(-0.5rem - 2px);
+      padding-inline-start: calc(0.5rem + 2px);
+    }
+
+    .pre-lines-emphasis[data-pre-row-span] {
+      grid-row: span attr(data-pre-row-span type(<integer>));
+    }
+
+    .pre-line-range .pre-lines-emphasis {
+      display: block;
+    }
+
+    /* Even an unbroken token must leave room for its leader and note. */
+    .pre-wrapper-line-notes pre :is(code, samp)[data-pre-line-notes] .pre-line {
+      display: block;
+      min-block-size: 1lh;
+      white-space: break-spaces;
+      overflow-wrap: anywhere;
+    }
+
+    /* Keep the link inline after the last glyph. Its long rule is clipped at
+       the column edge, so it never changes the line breaks or covers the note. */
+    .pre-wrapper-line-notes pre .pre-line.pre-line-has-end-note {
+      margin-inline-end: var(--_gap);
+      padding-inline-end: calc(1.5em + var(--_gap));
+      overflow: clip;
+      align-self: last baseline;
+    }
+
+    /* The empty link draws the dot or bracket first, then the leader. */
+    .pre-line-note-ref {
+      display: inline-flex;
+      position: static;
+      vertical-align: middle;
+      inline-size: auto;
+      block-size: auto;
+    }
+
+    .pre-line-note-ref::before,
+    .pre-line-note-ref::after {
+      content: "";
+    }
+
+    .pre-line-note-ref::after {
+      flex: 1;
+      min-inline-size: 0;
+      block-size: 0;
+      padding: 0;
+      border: 0;
+      border-block-start: var(--_rule);
+      border-radius: 0;
+    }
+
+    .pre-line > .pre-line-note-ref {
+      inline-size: 1.5em;
+      block-size: 1em;
+      margin-inline: var(--_gap) calc(-1.5em - var(--_gap));
+    }
+
+    .pre-line > .pre-line-note-ref::before {
+      flex: none;
+      inline-size: 0.3em;
+      block-size: 0.3em;
+      background: currentColor;
+      border-radius: 50%;
+    }
+
+    .pre-line > .pre-line-note-ref::after {
+      flex: 0 0 100cqi;
+    }
+
+    /* Each range sizes its own code column. */
+    .pre-wrapper-line-notes .pre-line-range {
+      --_leader: var(--line-note-range-gap, min(10cqi, 7rem));
+      display: grid;
+      grid-template-columns: minmax(0, max-content) minmax(clamp(4rem, var(--_leader), 40%), 1fr);
+      column-gap: 1rem;
+      align-self: center;
+    }
+
+    .pre-line-range > .pre-line-note-ref {
+      margin-inline-end: var(--_gap);
+    }
+
+    .pre-line-range > .pre-line-note-ref::before {
+      align-self: stretch;
+      margin-block: 0.45lh;
+      inline-size: 1.5rem;
+      border-block: var(--_rule);
+      border-inline-end: var(--_rule);
+    }
+
+    .pre-wrapper-line-notes .pre-line-note-layer {
+      grid-area: 1 / 2 / span var(--_note-rows) / 3;
+      display: grid;
+      grid-template: subgrid / subgrid;
+      align-items: start;
+      gap: normal;
+      padding: calc(1rem + 1px) 1rem calc(1rem + 1px) 0;
+    }
+
+    .pre-wrapper-line-notes .pre-line-note {
+      grid-row: attr(data-pre-row type(<integer>));
+      position: relative;
+      display: block;
+      align-self: last baseline;
+      color: var(--line-note-color, var(--rf-line-note-fg, inherit));
+      font-size: var(--line-note-anchor-font-size, 0.9em);
+      line-height: var(--line-note-anchor-line-height, 1.55);
+      padding-block-start: 0.08em;
+      text-wrap: pretty;
+    }
+
+    .pre-wrapper-line-notes pre:has(> samp) + .pre-line-note-layer {
+      --rf-line-note-fg: var(--rf-samp-muted, inherit);
+      --rf-code-bg: var(--rf-samp-bg, Canvas);
+      --_note-ink: var(--line-note-label-color, var(--rf-samp-prompt, currentColor));
+    }
+
+    /* The top-aligned inline block exposes its first line to the shared
+       baseline even when the explanation wraps onto several lines. */
+    .pre-line-note [role="note"] {
+      display: inline-block;
+      vertical-align: top;
+      max-inline-size: clamp(8ch, attr(data-pre-note-width type(<length-percentage>), var(--line-note-width, 100%)), 100%);
+    }
+
+    .pre-wrapper-line-notes .pre-line-note[data-pre-line-note-label*="-"] {
+      align-self: center;
+      padding: 0;
+    }
+
+    .pre-line-note-back,
+    .pre-line-note [data-pre-note-lines]::before {
+      display: none;
+    }
+
+    /* Make the return link reachable after following a wide leader. */
+    .pre-line-note [role="note"]:target + .pre-line-note-back {
+      display: inline-grid;
+      position: absolute;
+      inset-inline-end: calc(100% + 0.5rem);
+      inset-block-start: 0;
+      margin: 0;
+      background: var(--rf-code-bg, Canvas);
+    }
   }
 }
 
 
-/*! rf-basic Shiki markup scopes | MIT License */
-
-/*
- * Shiki writes background/color as inline styles on `<pre>`. When renderer-fence
- * outputs a Shiki-highlighted `<samp>`, re-apply the rf-basic terminal surface
- * so the samp syntax variables are not rendered on the normal code background.
- */
-pre.shiki:has(> samp) {
+.card--color pre.shiki:has(> samp) {
   color: var(--rf-samp-fg) !important;
   background-color: var(--rf-samp-bg) !important;
-}
-
-/*! rf-basic highlight.js markup scopes | MIT License */
-
-.hljs-keyword,
-.hljs-built_in {
+}.card--color .hljs-keyword,
+.card--color .hljs-built_in {
   color: var(--rf-syntax-keyword);
-}
-
-.hljs-string {
+}.card--color .hljs-string {
   color: var(--rf-syntax-string);
-}
-
-.hljs-number {
+}.card--color .hljs-number {
   color: var(--rf-syntax-number);
-}
-
-.hljs-comment {
+}.card--color .hljs-comment {
   color: var(--rf-syntax-comment);
-}
-
-.hljs-literal,
-.hljs-symbol {
+}.card--color .hljs-literal,
+.card--color .hljs-symbol {
   color: var(--rf-syntax-literal);
-}
-
-.hljs-type {
+}.card--color .hljs-type {
   color: var(--rf-syntax-type);
-}
-
-.hljs-title,
-.hljs-title.function_,
-.hljs-title.class_,
-.hljs-function,
-.hljs-class {
+}.card--color .hljs-title,
+.card--color .hljs-title.function_,
+.card--color .hljs-title.class_,
+.card--color .hljs-function,
+.card--color .hljs-class {
   color: var(--rf-syntax-title);
-}
-
-.hljs-variable,
-.hljs-variable.constant_,
-.hljs-params,
-.hljs-property {
+}.card--color .hljs-variable,
+.card--color .hljs-variable.constant_,
+.card--color .hljs-params,
+.card--color .hljs-property {
   color: var(--rf-syntax-variable);
-}
-
-.hljs-tag,
-.hljs-name {
+}.card--color .hljs-tag,
+.card--color .hljs-name,
+.card--color .hljs-selector-pseudo {
   color: var(--rf-syntax-tag);
-}
-
-.hljs-attr,
-.hljs-attribute,
-.hljs-selector-class {
+}.card--color .hljs-attr,
+.card--color .hljs-attribute,
+.card--color .hljs-selector-class {
   color: var(--rf-syntax-attribute);
-}
-
-.hljs-punctuation,
-.hljs-meta,
-.hljs-operator {
+}.card--color .hljs-punctuation,
+.card--color .hljs-meta,
+.card--color .hljs-operator {
   color: var(--rf-syntax-punctuation);
-}
-
-.hljs-meta.prompt_ {
+}.card--color .hljs-meta.prompt_ {
   color: var(--rf-code-muted);
-}
-
-.hljs-subst,
-.language-javascript {
+}.card--color .hljs-subst,
+.card--color .language-javascript {
   color: var(--rf-code-fg);
-}
-
-pre:has(> samp) .hljs-meta.prompt_ {
+}.card--color pre:has(> samp) .hljs-meta.prompt_ {
   color: var(--rf-samp-prompt);
 }
 
-pre:has(> samp) .hljs-subst,
-pre:has(> samp) .language-javascript {
-  color: var(--rf-samp-fg);
+.card--mono pre,
+.card--mono pre:has(> samp) {
+  --rf-syntax-comment: var(--rf-code-fg);
+  --rf-line-emphasis-color: var(--rf-code-fg);
+}.card--mono .pre-wrapper-line-notes {
+  --line-note-label-color: currentColor;
 }
 
-.card--mono {
+
+@media print {.card--mono {
+    --rf-code-color-scheme: light;
+    --rf-samp-color-scheme: light;
+    --rf-code-fg: #000;
+    --rf-samp-fg: #000;
+    --rf-code-bg: #fff;
+    --rf-samp-bg: #fff;
+    --rf-code-muted: #444;
+    --rf-samp-muted: #444;
+    --rf-line-note-bg: #fff;
+  }
+}.card--mono {
   --rf-monochrome-strong-font-weight: 700;
   --rf-monochrome-normal-font-weight: 400;
   --rf-monochrome-comment-font-style: italic;
@@ -503,6 +726,7 @@ pre:has(> samp) .language-javascript {
 .card--mono .hljs-attr,
 .card--mono .hljs-attribute,
 .card--mono .hljs-selector-class,
+.card--mono .hljs-selector-pseudo,
 .card--mono .hljs-selector-id,
 .card--mono .hljs-property,
 .card--mono .hljs-params,
@@ -541,228 +765,207 @@ pre:has(> samp) .language-javascript {
 }
 
 
+
+:root { color-scheme: light dark; }
+* { box-sizing: border-box; }
 body {
-  margin: 0;
-  padding: 2rem;
-  color: oklch(22% 0.006 255);
-  background: oklch(98.5% 0 0);
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  margin: 0 auto;
+  padding: clamp(14px, 3vw, 44px);
+  max-width: 1440px;
+  font: 15px/1.5 system-ui, sans-serif;
+  color: var(--rf-code-fg);
+  background: light-dark(#f3f5f6, #101315);
 }
-
-h1 {
-  margin: 0 0 0.5rem;
-  font-size: 1.6rem;
-}
-
-.summary {
-  max-width: 72rem;
-  margin: 0 0 1.5rem;
-  color: oklch(38% 0.01 255);
-}
-
-.grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(32rem, 1fr));
-  gap: 1rem;
-}
-
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: clamp(24px, 3vw, 36px); letter-spacing: -.035em; }
+p { margin: .35rem 0 1.5rem; color: var(--rf-code-muted); }
+a { color: var(--rf-accent); text-underline-offset: .2em; }
+.grid { display: grid; gap: 1.25rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .card {
   min-width: 0;
-  padding: 1rem;
-  background: white;
-  border: 1px solid oklch(88% 0.006 255);
-  border-radius: 0.75rem;
+  padding: clamp(12px, 1.5vw, 20px);
+  background: light-dark(#fff, #1d2023);
+  border: 1px solid var(--rf-code-border);
+  border-radius: .8rem;
 }
-
-.card h2 {
-  margin: 0;
-  font-size: 1rem;
+h2 { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: .25rem; font-size: 1.2rem; }
+h2 span { font-size: .95rem; font-weight: 500; color: var(--rf-code-muted); }
+h3 { margin: 1.1rem 0 .4rem; font-size: .88rem; font-weight: 550; color: var(--rf-code-muted); }
+.card pre { font-size: .925rem; padding: .8rem 1rem; }
+@media (max-width: 65rem) {
+  .grid { grid-template-columns: minmax(0, 1fr); }
 }
-
-.card h3 {
-  margin: 1rem 0 0.35rem;
-  font-size: 0.82rem;
-  color: oklch(38% 0.01 255);
-}
-
-.card h3:first-of-type {
-  margin-top: 0.75rem;
-}
-
-.card p {
-  margin: 0.35rem 0 0.75rem;
-  color: oklch(42% 0.008 255);
-}
-
-.card pre {
-  max-height: none;
-  font-size: 0.92rem;
-  line-height: 1.55;
-}
-
 @media print {
-  body,
-  .card,
-  .card pre {
-    color: CanvasText;
-    background: Canvas;
-  }
-
-  .grid {
-    grid-template-columns: 1fr;
-  }
+  :root { color-scheme: light; }
+  body { padding: 0; }
+  .grid { display: block; }
+  .card { break-inside: avoid; padding: 0; border: none; margin-bottom: 1rem; }
+  .card pre { font-size: 9pt; }
 }
 </style>
 </head>
 <body>
-<h1>Renderer Fence Monochrome Highlight Compare</h1>
-<p class="summary">The same markdown fence rendered through highlight.js and Shiki in markup mode. The monochrome source-code examples use the same code surface as the color preset plus bold/italic only; terminal-style samp examples intentionally suppress token emphasis to avoid command/output ambiguity.</p>
+<h1>Renderer Fence themes</h1>
+<p>Compare the same fences in color and monochrome. Both presets follow your system appearance.
+<a href="./custom-highlight-provider-matrix.html">Compare API output</a></p>
 <main class="grid">
-<section id="hljs-color" class="card card--color card--hljs-color">
-  <h2>highlight.js / markup / default color</h2>
-  <p>CSS color roles from the rf-basic preset.</p>
-  <h3>JavaScript source</h3>
-<pre><code class="language-javascript"><span class="hljs-meta">#!/usr/bin/env node</span>
-<span class="hljs-comment">/**
- * Greets a user.
- * <span class="hljs-doctag">@param</span> {<span class="hljs-type">string</span>} <span class="hljs-variable">user</span> - user name
- * <span class="hljs-doctag">@returns</span> {<span class="hljs-type">string</span>}
- */</span>
-<span class="hljs-keyword">class</span> <span class="hljs-title class_">Greeter</span> {
-  <span class="hljs-title function_">constructor</span>(<span class="hljs-params">name = <span class="hljs-string">&quot;cat&quot;</span></span>) {
-    <span class="hljs-variable language_">this</span>.<span class="hljs-property">name</span> = name
+<section id="hljs-color" class="card card--color">
+  <h2>rf-basic <span>highlight.js</span></h2>
+  <h3>JavaScript</h3>
+<pre data-pre-wrap="true" style="white-space: pre-wrap; overflow-wrap: anywhere;"><code class="language-javascript"><span class="hljs-meta">#!/usr/bin/env node</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">Book</span> {
+  <span class="hljs-comment">/**
+   * <span class="hljs-doctag">@param</span> {<span class="hljs-type">string</span>} <span class="hljs-variable">title</span> - book title
+   * <span class="hljs-doctag">@param</span> {<span class="hljs-type">number</span>} <span class="hljs-variable">pages</span> - page count
+   */</span>
+  <span class="hljs-title function_">constructor</span>(<span class="hljs-params">title, pages = <span class="hljs-number">120</span></span>) {
+    <span class="hljs-variable language_">this</span>.<span class="hljs-property">title</span> = title
+    <span class="hljs-variable language_">this</span>.<span class="hljs-property">pages</span> = pages
   }
 
-  <span class="hljs-title function_">hello</span>(<span class="hljs-params">user</span>) {
-    <span class="hljs-keyword">const</span> count = <span class="hljs-number">3</span>
-    <span class="hljs-keyword">return</span> <span class="hljs-string">`<span class="hljs-subst">${<span class="hljs-variable language_">this</span>.name}</span>:<span class="hljs-subst">${user}</span>:<span class="hljs-subst">${count}</span>`</span>
-  }
-}
-
-<span class="hljs-comment">// Comments become italic in monochrome mode.</span>
-<span class="hljs-keyword">const</span> greeter = <span class="hljs-keyword">new</span> <span class="hljs-title class_">Greeter</span>(<span class="hljs-string">&quot;codex&quot;</span>)
-<span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(greeter.<span class="hljs-title function_">hello</span>(<span class="hljs-string">&quot;reader&quot;</span>), <span class="hljs-regexp">/cat|dog/</span>.<span class="hljs-title function_">test</span>(<span class="hljs-string">&quot;cat&quot;</span>))
-</code></pre>
-
-<h3>Shell session / samp</h3>
-<pre><samp class="language-shell"><span class="hljs-meta prompt_">$ </span><span class="language-bash"><span class="hljs-built_in">pwd</span></span>
-/home/user/project
-<span class="hljs-meta prompt_">$ </span><span class="language-bash">name=<span class="hljs-string">&quot;<span class="hljs-variable">${1:-world}</span>&quot;</span></span>
-<span class="hljs-meta prompt_">$ </span><span class="language-bash"><span class="hljs-keyword">if</span> [[ -n <span class="hljs-string">&quot;<span class="hljs-variable">$name</span>&quot;</span> ]]; <span class="hljs-keyword">then</span> <span class="hljs-built_in">echo</span> <span class="hljs-string">&quot;hello <span class="hljs-variable">$name</span>&quot;</span>; <span class="hljs-keyword">fi</span></span>
-hello world
-<span class="hljs-meta prompt_"># </span><span class="language-bash">setup</span>
-export NODE_ENV=test
-</samp></pre>
-
-</section>
-<section id="hljs-monochrome" class="card card--mono card--hljs-mono">
-  <h2>highlight.js / markup / monochrome</h2>
-  <p>Source code uses the shared code surface plus bold/italic cues; samp terminal snippets suppress token emphasis.</p>
-  <h3>JavaScript source</h3>
-<pre><code class="language-javascript"><span class="hljs-meta">#!/usr/bin/env node</span>
-<span class="hljs-comment">/**
- * Greets a user.
- * <span class="hljs-doctag">@param</span> {<span class="hljs-type">string</span>} <span class="hljs-variable">user</span> - user name
- * <span class="hljs-doctag">@returns</span> {<span class="hljs-type">string</span>}
- */</span>
-<span class="hljs-keyword">class</span> <span class="hljs-title class_">Greeter</span> {
-  <span class="hljs-title function_">constructor</span>(<span class="hljs-params">name = <span class="hljs-string">&quot;cat&quot;</span></span>) {
-    <span class="hljs-variable language_">this</span>.<span class="hljs-property">name</span> = name
-  }
-
-  <span class="hljs-title function_">hello</span>(<span class="hljs-params">user</span>) {
-    <span class="hljs-keyword">const</span> count = <span class="hljs-number">3</span>
-    <span class="hljs-keyword">return</span> <span class="hljs-string">`<span class="hljs-subst">${<span class="hljs-variable language_">this</span>.name}</span>:<span class="hljs-subst">${user}</span>:<span class="hljs-subst">${count}</span>`</span>
+  <span class="hljs-title function_">label</span>(<span class="hljs-params"></span>) {
+    <span class="hljs-keyword">const</span> unit = <span class="hljs-variable language_">this</span>.<span class="hljs-property">pages</span> === <span class="hljs-number">1</span> ? <span class="hljs-string">&quot;page&quot;</span> : <span class="hljs-string">&quot;pages&quot;</span>
+    <span class="hljs-keyword">return</span> <span class="hljs-string">`<span class="hljs-subst">${<span class="hljs-variable language_">this</span>.title}</span> · <span class="hljs-subst">${<span class="hljs-variable language_">this</span>.pages}</span> <span class="hljs-subst">${unit}</span>`</span>
   }
 }
 
-<span class="hljs-comment">// Comments become italic in monochrome mode.</span>
-<span class="hljs-keyword">const</span> greeter = <span class="hljs-keyword">new</span> <span class="hljs-title class_">Greeter</span>(<span class="hljs-string">&quot;codex&quot;</span>)
-<span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(greeter.<span class="hljs-title function_">hello</span>(<span class="hljs-string">&quot;reader&quot;</span>), <span class="hljs-regexp">/cat|dog/</span>.<span class="hljs-title function_">test</span>(<span class="hljs-string">&quot;cat&quot;</span>))
+<span class="hljs-keyword">const</span> book = <span class="hljs-keyword">new</span> <span class="hljs-title class_">Book</span>(<span class="hljs-string">&quot;The Night Train&quot;</span>)
+<span class="hljs-keyword">if</span> (<span class="hljs-regexp">/train|rail/i</span>.<span class="hljs-title function_">test</span>(book.<span class="hljs-property">title</span>)) <span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(book.<span class="hljs-title function_">label</span>())
 </code></pre>
 
-<h3>Shell session / samp</h3>
-<pre><samp class="language-shell"><span class="hljs-meta prompt_">$ </span><span class="language-bash"><span class="hljs-built_in">pwd</span></span>
-/home/user/project
-<span class="hljs-meta prompt_">$ </span><span class="language-bash">name=<span class="hljs-string">&quot;<span class="hljs-variable">${1:-world}</span>&quot;</span></span>
-<span class="hljs-meta prompt_">$ </span><span class="language-bash"><span class="hljs-keyword">if</span> [[ -n <span class="hljs-string">&quot;<span class="hljs-variable">$name</span>&quot;</span> ]]; <span class="hljs-keyword">then</span> <span class="hljs-built_in">echo</span> <span class="hljs-string">&quot;hello <span class="hljs-variable">$name</span>&quot;</span>; <span class="hljs-keyword">fi</span></span>
-hello world
-<span class="hljs-meta prompt_"># </span><span class="language-bash">setup</span>
-export NODE_ENV=test
+<h3>Line emphasis and Japanese comments</h3>
+<div lang="ja"><pre data-pre-wrap="true" style="white-space: pre-wrap; overflow-wrap: anywhere;"><code class="language-javascript" data-pre-start="1" data-pre-emphasis="2-3" data-pre-comment-mark="//" style="counter-set:pre-line-number 1;"><span class="pre-line"><span class="hljs-keyword">function</span> <span class="hljs-title function_">formatPrice</span>(<span class="hljs-params">value</span>) {</span>
+<span class="pre-lines-emphasis"><span class="pre-line"><span class="pre-line-comment">  <span class="hljs-comment">// 消費税を含めて円単位に丸める</span></span></span>
+<span class="pre-line">  <span class="hljs-keyword">const</span> total = <span class="hljs-title class_">Math</span>.<span class="hljs-title function_">round</span>(value * <span class="hljs-number">1.1</span>)</span>
+</span><span class="pre-line">  <span class="hljs-keyword">return</span> total + <span class="hljs-string">&quot;円&quot;</span></span>
+<span class="pre-line">}</span>
+</code></pre>
+</div>
+<h3>Terminal output</h3>
+<pre data-pre-wrap="true" style="white-space: pre-wrap; overflow-wrap: anywhere;"><samp class="language-shell"><span class="hljs-meta prompt_">$ </span><span class="language-bash">node reading-list.js</span>
+The Night Train · 120 pages
+<span class="hljs-meta prompt_">$ </span><span class="language-bash"><span class="hljs-keyword">if</span> [ <span class="hljs-attr">-f</span> notes.txt ]; <span class="hljs-keyword">then</span> <span class="hljs-built_in">echo</span> <span class="hljs-string">&quot;Saved&quot;</span>; <span class="hljs-keyword">fi</span></span>
+Saved
 </samp></pre>
 
 </section>
-<section id="shiki-color" class="card card--color card--shiki-color">
-  <h2>Shiki / markup / default color</h2>
-  <p>Shiki markup using the rf-basic CSS-variable theme.</p>
-  <h3>JavaScript source</h3>
-<pre class="shiki rf-basic" style="background-color:var(--rf-code-bg);color:var(--rf-code-fg)" tabindex="0"><code class="language-javascript"><span class="line"><span style="color:var(--rf-syntax-comment)">#!/usr/bin/env node</span></span>
-<span class="line"><span style="color:var(--rf-syntax-comment)">/**</span></span>
-<span class="line"><span style="color:var(--rf-syntax-comment)"> * Greets a user.</span></span>
-<span class="line"><span style="color:var(--rf-syntax-comment)"> * </span><span style="color:var(--rf-syntax-punctuation)">@</span><span style="color:var(--rf-syntax-keyword)">param</span><span style="color:var(--rf-syntax-punctuation)"> {</span><span style="color:var(--rf-syntax-type)">string</span><span style="color:var(--rf-syntax-punctuation)">}</span><span style="color:var(--rf-syntax-variable)"> user</span><span style="color:var(--rf-syntax-comment)"> - user name</span></span>
-<span class="line"><span style="color:var(--rf-syntax-comment)"> * </span><span style="color:var(--rf-syntax-punctuation)">@</span><span style="color:var(--rf-syntax-keyword)">returns</span><span style="color:var(--rf-syntax-punctuation)"> {</span><span style="color:var(--rf-syntax-type)">string</span><span style="color:var(--rf-syntax-punctuation)">}</span></span>
-<span class="line"><span style="color:var(--rf-syntax-comment)"> */</span></span>
-<span class="line"><span style="color:var(--rf-syntax-keyword)">class</span><span style="color:var(--rf-syntax-type)"> Greeter</span><span style="color:var(--rf-syntax-punctuation)"> {</span></span>
-<span class="line"><span style="color:var(--rf-syntax-keyword)">  constructor</span><span style="color:var(--rf-syntax-punctuation)">(</span><span style="color:var(--rf-syntax-variable)">name</span><span style="color:var(--rf-syntax-punctuation)"> =</span><span style="color:var(--rf-syntax-punctuation)"> "</span><span style="color:var(--rf-syntax-string)">cat</span><span style="color:var(--rf-syntax-punctuation)">"</span><span style="color:var(--rf-syntax-punctuation)">)</span><span style="color:var(--rf-syntax-punctuation)"> {</span></span>
-<span class="line"><span style="color:var(--rf-syntax-literal)">    this</span><span style="color:var(--rf-syntax-punctuation)">.</span><span style="color:var(--rf-syntax-variable)">name</span><span style="color:var(--rf-syntax-punctuation)"> =</span><span style="color:var(--rf-syntax-variable)"> name</span></span>
+<section id="hljs-monochrome" class="card card--mono">
+  <h2>rf-monochrome <span>highlight.js</span></h2>
+  <h3>JavaScript</h3>
+<pre data-pre-wrap="true" style="white-space: pre-wrap; overflow-wrap: anywhere;"><code class="language-javascript"><span class="hljs-meta">#!/usr/bin/env node</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">Book</span> {
+  <span class="hljs-comment">/**
+   * <span class="hljs-doctag">@param</span> {<span class="hljs-type">string</span>} <span class="hljs-variable">title</span> - book title
+   * <span class="hljs-doctag">@param</span> {<span class="hljs-type">number</span>} <span class="hljs-variable">pages</span> - page count
+   */</span>
+  <span class="hljs-title function_">constructor</span>(<span class="hljs-params">title, pages = <span class="hljs-number">120</span></span>) {
+    <span class="hljs-variable language_">this</span>.<span class="hljs-property">title</span> = title
+    <span class="hljs-variable language_">this</span>.<span class="hljs-property">pages</span> = pages
+  }
+
+  <span class="hljs-title function_">label</span>(<span class="hljs-params"></span>) {
+    <span class="hljs-keyword">const</span> unit = <span class="hljs-variable language_">this</span>.<span class="hljs-property">pages</span> === <span class="hljs-number">1</span> ? <span class="hljs-string">&quot;page&quot;</span> : <span class="hljs-string">&quot;pages&quot;</span>
+    <span class="hljs-keyword">return</span> <span class="hljs-string">`<span class="hljs-subst">${<span class="hljs-variable language_">this</span>.title}</span> · <span class="hljs-subst">${<span class="hljs-variable language_">this</span>.pages}</span> <span class="hljs-subst">${unit}</span>`</span>
+  }
+}
+
+<span class="hljs-keyword">const</span> book = <span class="hljs-keyword">new</span> <span class="hljs-title class_">Book</span>(<span class="hljs-string">&quot;The Night Train&quot;</span>)
+<span class="hljs-keyword">if</span> (<span class="hljs-regexp">/train|rail/i</span>.<span class="hljs-title function_">test</span>(book.<span class="hljs-property">title</span>)) <span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(book.<span class="hljs-title function_">label</span>())
+</code></pre>
+
+<h3>Line emphasis and Japanese comments</h3>
+<div lang="ja"><pre data-pre-wrap="true" style="white-space: pre-wrap; overflow-wrap: anywhere;"><code class="language-javascript" data-pre-start="1" data-pre-emphasis="2-3" data-pre-comment-mark="//" style="counter-set:pre-line-number 1;"><span class="pre-line"><span class="hljs-keyword">function</span> <span class="hljs-title function_">formatPrice</span>(<span class="hljs-params">value</span>) {</span>
+<span class="pre-lines-emphasis"><span class="pre-line"><span class="pre-line-comment">  <span class="hljs-comment">// 消費税を含めて円単位に丸める</span></span></span>
+<span class="pre-line">  <span class="hljs-keyword">const</span> total = <span class="hljs-title class_">Math</span>.<span class="hljs-title function_">round</span>(value * <span class="hljs-number">1.1</span>)</span>
+</span><span class="pre-line">  <span class="hljs-keyword">return</span> total + <span class="hljs-string">&quot;円&quot;</span></span>
+<span class="pre-line">}</span>
+</code></pre>
+</div>
+<h3>Terminal output</h3>
+<pre data-pre-wrap="true" style="white-space: pre-wrap; overflow-wrap: anywhere;"><samp class="language-shell"><span class="hljs-meta prompt_">$ </span><span class="language-bash">node reading-list.js</span>
+The Night Train · 120 pages
+<span class="hljs-meta prompt_">$ </span><span class="language-bash"><span class="hljs-keyword">if</span> [ <span class="hljs-attr">-f</span> notes.txt ]; <span class="hljs-keyword">then</span> <span class="hljs-built_in">echo</span> <span class="hljs-string">&quot;Saved&quot;</span>; <span class="hljs-keyword">fi</span></span>
+Saved
+</samp></pre>
+
+</section>
+<section id="shiki-color" class="card card--color">
+  <h2>rf-basic <span>Shiki</span></h2>
+  <h3>JavaScript</h3>
+<pre class="shiki rf-basic" data-pre-wrap="true" style="background-color:var(--rf-code-bg);color:var(--rf-code-fg); white-space: pre-wrap; overflow-wrap: anywhere;" tabindex="0"><code class="language-javascript"><span class="line"><span style="color:var(--rf-syntax-comment)">#!/usr/bin/env node</span></span>
+<span class="line"><span style="color:var(--rf-syntax-keyword)">class</span><span style="color:var(--rf-syntax-type)"> Book</span><span style="color:var(--rf-syntax-punctuation)"> {</span></span>
+<span class="line"><span style="color:var(--rf-syntax-comment)">  /**</span></span>
+<span class="line"><span style="color:var(--rf-syntax-comment)">   * </span><span style="color:var(--rf-syntax-punctuation)">@</span><span style="color:var(--rf-syntax-keyword)">param</span><span style="color:var(--rf-syntax-punctuation)"> {</span><span style="color:var(--rf-syntax-type)">string</span><span style="color:var(--rf-syntax-punctuation)">}</span><span style="color:var(--rf-syntax-variable)"> title</span><span style="color:var(--rf-syntax-comment)"> - book title</span></span>
+<span class="line"><span style="color:var(--rf-syntax-comment)">   * </span><span style="color:var(--rf-syntax-punctuation)">@</span><span style="color:var(--rf-syntax-keyword)">param</span><span style="color:var(--rf-syntax-punctuation)"> {</span><span style="color:var(--rf-syntax-type)">number</span><span style="color:var(--rf-syntax-punctuation)">}</span><span style="color:var(--rf-syntax-variable)"> pages</span><span style="color:var(--rf-syntax-comment)"> - page count</span></span>
+<span class="line"><span style="color:var(--rf-syntax-comment)">   */</span></span>
+<span class="line"><span style="color:var(--rf-syntax-keyword)">  constructor</span><span style="color:var(--rf-syntax-punctuation)">(</span><span style="color:var(--rf-syntax-variable)">title</span><span style="color:var(--rf-syntax-punctuation)">,</span><span style="color:var(--rf-syntax-variable)"> pages</span><span style="color:var(--rf-syntax-punctuation)"> =</span><span style="color:var(--rf-syntax-number)"> 120</span><span style="color:var(--rf-syntax-punctuation)">)</span><span style="color:var(--rf-syntax-punctuation)"> {</span></span>
+<span class="line"><span style="color:var(--rf-syntax-literal)">    this</span><span style="color:var(--rf-syntax-punctuation)">.</span><span style="color:var(--rf-syntax-variable)">title</span><span style="color:var(--rf-syntax-punctuation)"> =</span><span style="color:var(--rf-syntax-variable)"> title</span></span>
+<span class="line"><span style="color:var(--rf-syntax-literal)">    this</span><span style="color:var(--rf-syntax-punctuation)">.</span><span style="color:var(--rf-syntax-variable)">pages</span><span style="color:var(--rf-syntax-punctuation)"> =</span><span style="color:var(--rf-syntax-variable)"> pages</span></span>
 <span class="line"><span style="color:var(--rf-syntax-punctuation)">  }</span></span>
 <span class="line"></span>
-<span class="line"><span style="color:var(--rf-syntax-title)">  hello</span><span style="color:var(--rf-syntax-punctuation)">(</span><span style="color:var(--rf-syntax-variable)">user</span><span style="color:var(--rf-syntax-punctuation)">)</span><span style="color:var(--rf-syntax-punctuation)"> {</span></span>
-<span class="line"><span style="color:var(--rf-syntax-keyword)">    const</span><span style="color:var(--rf-syntax-variable)"> count</span><span style="color:var(--rf-syntax-punctuation)"> =</span><span style="color:var(--rf-syntax-number)"> 3</span></span>
-<span class="line"><span style="color:var(--rf-syntax-keyword)">    return</span><span style="color:var(--rf-syntax-punctuation)"> `${</span><span style="color:var(--rf-syntax-literal)">this</span><span style="color:var(--rf-syntax-punctuation)">.</span><span style="color:var(--rf-syntax-variable)">name</span><span style="color:var(--rf-syntax-punctuation)">}</span><span style="color:var(--rf-syntax-string)">:</span><span style="color:var(--rf-syntax-punctuation)">${</span><span style="color:var(--rf-syntax-variable)">user</span><span style="color:var(--rf-syntax-punctuation)">}</span><span style="color:var(--rf-syntax-string)">:</span><span style="color:var(--rf-syntax-punctuation)">${</span><span style="color:var(--rf-syntax-variable)">count</span><span style="color:var(--rf-syntax-punctuation)">}`</span></span>
+<span class="line"><span style="color:var(--rf-syntax-title)">  label</span><span style="color:var(--rf-syntax-punctuation)">()</span><span style="color:var(--rf-syntax-punctuation)"> {</span></span>
+<span class="line"><span style="color:var(--rf-syntax-keyword)">    const</span><span style="color:var(--rf-syntax-variable)"> unit</span><span style="color:var(--rf-syntax-punctuation)"> =</span><span style="color:var(--rf-syntax-literal)"> this</span><span style="color:var(--rf-syntax-punctuation)">.</span><span style="color:var(--rf-syntax-variable)">pages</span><span style="color:var(--rf-syntax-punctuation)"> ===</span><span style="color:var(--rf-syntax-number)"> 1</span><span style="color:var(--rf-syntax-punctuation)"> ?</span><span style="color:var(--rf-syntax-punctuation)"> "</span><span style="color:var(--rf-syntax-string)">page</span><span style="color:var(--rf-syntax-punctuation)">"</span><span style="color:var(--rf-syntax-punctuation)"> :</span><span style="color:var(--rf-syntax-punctuation)"> "</span><span style="color:var(--rf-syntax-string)">pages</span><span style="color:var(--rf-syntax-punctuation)">"</span></span>
+<span class="line"><span style="color:var(--rf-syntax-keyword)">    return</span><span style="color:var(--rf-syntax-punctuation)"> `${</span><span style="color:var(--rf-syntax-literal)">this</span><span style="color:var(--rf-syntax-punctuation)">.</span><span style="color:var(--rf-syntax-variable)">title</span><span style="color:var(--rf-syntax-punctuation)">}</span><span style="color:var(--rf-syntax-string)"> · </span><span style="color:var(--rf-syntax-punctuation)">${</span><span style="color:var(--rf-syntax-literal)">this</span><span style="color:var(--rf-syntax-punctuation)">.</span><span style="color:var(--rf-syntax-variable)">pages</span><span style="color:var(--rf-syntax-punctuation)">}</span><span style="color:var(--rf-syntax-punctuation)"> ${</span><span style="color:var(--rf-syntax-variable)">unit</span><span style="color:var(--rf-syntax-punctuation)">}`</span></span>
 <span class="line"><span style="color:var(--rf-syntax-punctuation)">  }</span></span>
 <span class="line"><span style="color:var(--rf-syntax-punctuation)">}</span></span>
 <span class="line"></span>
-<span class="line"><span style="color:var(--rf-syntax-comment)">// Comments become italic in monochrome mode.</span></span>
-<span class="line"><span style="color:var(--rf-syntax-keyword)">const</span><span style="color:var(--rf-syntax-variable)"> greeter</span><span style="color:var(--rf-syntax-punctuation)"> =</span><span style="color:var(--rf-syntax-keyword)"> new</span><span style="color:var(--rf-syntax-title)"> Greeter</span><span style="color:var(--rf-syntax-punctuation)">(</span><span style="color:var(--rf-syntax-punctuation)">"</span><span style="color:var(--rf-syntax-string)">codex</span><span style="color:var(--rf-syntax-punctuation)">"</span><span style="color:var(--rf-syntax-punctuation)">)</span></span>
-<span class="line"><span style="color:var(--rf-syntax-variable)">console</span><span style="color:var(--rf-syntax-punctuation)">.</span><span style="color:var(--rf-syntax-title)">log</span><span style="color:var(--rf-syntax-punctuation)">(</span><span style="color:var(--rf-syntax-variable)">greeter</span><span style="color:var(--rf-syntax-punctuation)">.</span><span style="color:var(--rf-syntax-title)">hello</span><span style="color:var(--rf-syntax-punctuation)">(</span><span style="color:var(--rf-syntax-punctuation)">"</span><span style="color:var(--rf-syntax-string)">reader</span><span style="color:var(--rf-syntax-punctuation)">"</span><span style="color:var(--rf-syntax-punctuation)">),</span><span style="color:var(--rf-syntax-punctuation)"> /</span><span style="color:var(--rf-syntax-string)">cat</span><span style="color:var(--rf-syntax-keyword)">|</span><span style="color:var(--rf-syntax-string)">dog</span><span style="color:var(--rf-syntax-punctuation)">/</span><span style="color:var(--rf-syntax-punctuation)">.</span><span style="color:var(--rf-syntax-title)">test</span><span style="color:var(--rf-syntax-punctuation)">(</span><span style="color:var(--rf-syntax-punctuation)">"</span><span style="color:var(--rf-syntax-string)">cat</span><span style="color:var(--rf-syntax-punctuation)">"</span><span style="color:var(--rf-syntax-punctuation)">))</span></span>
+<span class="line"><span style="color:var(--rf-syntax-keyword)">const</span><span style="color:var(--rf-syntax-variable)"> book</span><span style="color:var(--rf-syntax-punctuation)"> =</span><span style="color:var(--rf-syntax-keyword)"> new</span><span style="color:var(--rf-syntax-title)"> Book</span><span style="color:var(--rf-syntax-punctuation)">(</span><span style="color:var(--rf-syntax-punctuation)">"</span><span style="color:var(--rf-syntax-string)">The Night Train</span><span style="color:var(--rf-syntax-punctuation)">"</span><span style="color:var(--rf-syntax-punctuation)">)</span></span>
+<span class="line"><span style="color:var(--rf-syntax-keyword)">if</span><span style="color:var(--rf-syntax-punctuation)"> (</span><span style="color:var(--rf-syntax-punctuation)">/</span><span style="color:var(--rf-syntax-string)">train</span><span style="color:var(--rf-syntax-keyword)">|</span><span style="color:var(--rf-syntax-string)">rail</span><span style="color:var(--rf-syntax-punctuation)">/</span><span style="color:var(--rf-syntax-keyword)">i</span><span style="color:var(--rf-syntax-punctuation)">.</span><span style="color:var(--rf-syntax-title)">test</span><span style="color:var(--rf-syntax-punctuation)">(</span><span style="color:var(--rf-syntax-variable)">book</span><span style="color:var(--rf-syntax-punctuation)">.</span><span style="color:var(--rf-syntax-variable)">title</span><span style="color:var(--rf-syntax-punctuation)">))</span><span style="color:var(--rf-syntax-variable)"> console</span><span style="color:var(--rf-syntax-punctuation)">.</span><span style="color:var(--rf-syntax-title)">log</span><span style="color:var(--rf-syntax-punctuation)">(</span><span style="color:var(--rf-syntax-variable)">book</span><span style="color:var(--rf-syntax-punctuation)">.</span><span style="color:var(--rf-syntax-title)">label</span><span style="color:var(--rf-syntax-punctuation)">())</span></span>
 <span class="line"></span></code></pre>
 
-<h3>Shell session / samp</h3>
-<pre class="shiki rf-basic" style="background-color:var(--rf-code-bg);color:var(--rf-code-fg)" tabindex="0"><samp class="language-shell"><span class="line"><span style="color:var(--rf-syntax-title)">$</span><span style="color:var(--rf-syntax-string)"> pwd</span></span>
-<span class="line"><span style="color:var(--rf-syntax-title)">/home/user/project</span></span>
-<span class="line"><span style="color:var(--rf-syntax-title)">$</span><span style="color:var(--rf-syntax-string)"> name=</span><span style="color:var(--rf-syntax-punctuation)">"</span><span style="color:var(--rf-syntax-variable)">${1</span><span style="color:var(--rf-syntax-keyword)">:-</span><span style="color:var(--rf-syntax-variable)">world}</span><span style="color:var(--rf-syntax-punctuation)">"</span></span>
-<span class="line"><span style="color:var(--rf-syntax-title)">$</span><span style="color:var(--rf-syntax-string)"> if</span><span style="color:var(--rf-code-fg)"> [[ </span><span style="color:var(--rf-syntax-string)">-n</span><span style="color:var(--rf-syntax-punctuation)"> "</span><span style="color:var(--rf-syntax-variable)">$name</span><span style="color:var(--rf-syntax-punctuation)">"</span><span style="color:var(--rf-syntax-string)"> ]]</span><span style="color:var(--rf-syntax-punctuation)">;</span><span style="color:var(--rf-syntax-keyword)"> then</span><span style="color:var(--rf-syntax-title)"> echo</span><span style="color:var(--rf-syntax-punctuation)"> "</span><span style="color:var(--rf-syntax-string)">hello </span><span style="color:var(--rf-syntax-variable)">$name</span><span style="color:var(--rf-syntax-punctuation)">"</span><span style="color:var(--rf-syntax-punctuation)">;</span><span style="color:var(--rf-syntax-keyword)"> fi</span></span>
-<span class="line"><span style="color:var(--rf-syntax-title)">hello</span><span style="color:var(--rf-syntax-string)"> world</span></span>
-<span class="line"><span style="color:var(--rf-syntax-comment)"># setup</span></span>
-<span class="line"><span style="color:var(--rf-syntax-keyword)">export</span><span style="color:var(--rf-syntax-variable)"> NODE_ENV</span><span style="color:var(--rf-syntax-punctuation)">=</span><span style="color:var(--rf-syntax-variable)">test</span></span>
+<h3>Line emphasis and Japanese comments</h3>
+<div lang="ja"><pre class="shiki rf-basic" data-pre-wrap="true" style="background-color:var(--rf-code-bg);color:var(--rf-code-fg); white-space: pre-wrap; overflow-wrap: anywhere;" tabindex="0"><code class="language-javascript" data-pre-start="1" data-pre-emphasis="2-3" data-pre-comment-mark="//" style="counter-set:pre-line-number 1;"><span class="pre-line"><span class="line"><span style="color:var(--rf-syntax-keyword)">function</span><span style="color:var(--rf-syntax-title)"> formatPrice</span><span style="color:var(--rf-syntax-punctuation)">(</span><span style="color:var(--rf-syntax-variable)">value</span><span style="color:var(--rf-syntax-punctuation)">)</span><span style="color:var(--rf-syntax-punctuation)"> {</span></span></span>
+<span class="pre-lines-emphasis"><span class="pre-line"><span class="pre-line-comment"><span class="line"><span style="color:var(--rf-syntax-comment)">  // 消費税を含めて円単位に丸める</span></span></span></span>
+<span class="pre-line"><span class="line"><span style="color:var(--rf-syntax-keyword)">  const</span><span style="color:var(--rf-syntax-variable)"> total</span><span style="color:var(--rf-syntax-punctuation)"> =</span><span style="color:var(--rf-syntax-variable)"> Math</span><span style="color:var(--rf-syntax-punctuation)">.</span><span style="color:var(--rf-syntax-title)">round</span><span style="color:var(--rf-syntax-punctuation)">(</span><span style="color:var(--rf-syntax-variable)">value</span><span style="color:var(--rf-syntax-punctuation)"> *</span><span style="color:var(--rf-syntax-number)"> 1</span><span style="color:var(--rf-syntax-punctuation)">.</span><span style="color:var(--rf-syntax-number)">1</span><span style="color:var(--rf-syntax-punctuation)">)</span></span></span>
+</span><span class="pre-line"><span class="line"><span style="color:var(--rf-syntax-keyword)">  return</span><span style="color:var(--rf-syntax-variable)"> total</span><span style="color:var(--rf-syntax-punctuation)"> +</span><span style="color:var(--rf-syntax-punctuation)"> "</span><span style="color:var(--rf-syntax-string)">円</span><span style="color:var(--rf-syntax-punctuation)">"</span></span></span>
+<span class="pre-line"><span class="line"><span style="color:var(--rf-syntax-punctuation)">}</span></span></span>
+<span class="line"></span></code></pre>
+</div>
+<h3>Terminal output</h3>
+<pre class="shiki rf-basic" data-pre-wrap="true" style="background-color:var(--rf-code-bg);color:var(--rf-code-fg); white-space: pre-wrap; overflow-wrap: anywhere;" tabindex="0"><samp class="language-shell"><span class="line"><span style="color:var(--rf-syntax-title)">$</span><span style="color:var(--rf-syntax-string)"> node</span><span style="color:var(--rf-syntax-string)"> reading-list.js</span></span>
+<span class="line"><span style="color:var(--rf-syntax-title)">The</span><span style="color:var(--rf-syntax-string)"> Night</span><span style="color:var(--rf-syntax-string)"> Train</span><span style="color:var(--rf-syntax-string)"> ·</span><span style="color:var(--rf-syntax-number)"> 120</span><span style="color:var(--rf-syntax-string)"> pages</span></span>
+<span class="line"><span style="color:var(--rf-syntax-title)">$</span><span style="color:var(--rf-syntax-string)"> if</span><span style="color:var(--rf-code-fg)"> [ </span><span style="color:var(--rf-syntax-string)">-f</span><span style="color:var(--rf-syntax-string)"> notes.txt</span><span style="color:var(--rf-syntax-string)"> ]</span><span style="color:var(--rf-syntax-punctuation)">;</span><span style="color:var(--rf-syntax-keyword)"> then</span><span style="color:var(--rf-syntax-title)"> echo</span><span style="color:var(--rf-syntax-punctuation)"> "</span><span style="color:var(--rf-syntax-string)">Saved</span><span style="color:var(--rf-syntax-punctuation)">"</span><span style="color:var(--rf-syntax-punctuation)">;</span><span style="color:var(--rf-syntax-keyword)"> fi</span></span>
+<span class="line"><span style="color:var(--rf-syntax-title)">Saved</span></span>
 <span class="line"></span></samp></pre>
 
 </section>
-<section id="shiki-monochrome" class="card card--mono card--shiki-mono">
-  <h2>Shiki / markup / monochrome</h2>
-  <p>Shiki uses the shared code surface plus font styles; samp terminal snippets suppress token emphasis.</p>
-  <h3>JavaScript source</h3>
-<pre class="shiki rf-monochrome" style="background-color:transparent;color:currentColor" tabindex="0"><code class="language-javascript"><span class="line"><span style="color:currentColor;font-style:italic">#!/usr/bin/env node</span></span>
-<span class="line"><span style="color:currentColor;font-style:italic">/**</span></span>
-<span class="line"><span style="color:currentColor;font-style:italic"> * Greets a user.</span></span>
-<span class="line"><span style="color:currentColor;font-style:italic"> * @param {string} user - user name</span></span>
-<span class="line"><span style="color:currentColor;font-style:italic"> * @returns {string}</span></span>
-<span class="line"><span style="color:currentColor;font-style:italic"> */</span></span>
-<span class="line"><span style="color:currentColor;font-weight:bold">class</span><span style="color:currentColor;font-weight:bold"> Greeter</span><span style="color:currentColor"> {</span></span>
-<span class="line"><span style="color:currentColor;font-weight:bold">  constructor</span><span style="color:currentColor">(name = </span><span style="color:currentColor">"cat"</span><span style="color:currentColor">) {</span></span>
-<span class="line"><span style="color:currentColor">    this.name = name</span></span>
+<section id="shiki-monochrome" class="card card--mono">
+  <h2>rf-monochrome <span>Shiki</span></h2>
+  <h3>JavaScript</h3>
+<pre class="shiki rf-monochrome" data-pre-wrap="true" style="background-color:transparent;color:currentColor; white-space: pre-wrap; overflow-wrap: anywhere;" tabindex="0"><code class="language-javascript"><span class="line"><span style="color:currentColor">#!/usr/bin/env node</span></span>
+<span class="line"><span style="color:currentColor;font-weight:bold">class</span><span style="color:currentColor;font-weight:bold"> Book</span><span style="color:currentColor"> {</span></span>
+<span class="line"><span style="color:currentColor;font-style:italic">  /**</span></span>
+<span class="line"><span style="color:currentColor;font-style:italic">   * @param {string} title - book title</span></span>
+<span class="line"><span style="color:currentColor;font-style:italic">   * @param {number} pages - page count</span></span>
+<span class="line"><span style="color:currentColor;font-style:italic">   */</span></span>
+<span class="line"><span style="color:currentColor;font-weight:bold">  constructor</span><span style="color:currentColor">(title, pages = 120) {</span></span>
+<span class="line"><span style="color:currentColor">    this.title = title</span></span>
+<span class="line"><span style="color:currentColor">    this.pages = pages</span></span>
 <span class="line"><span style="color:currentColor">  }</span></span>
 <span class="line"></span>
-<span class="line"><span style="color:currentColor">  hello(user) {</span></span>
-<span class="line"><span style="color:currentColor;font-weight:bold">    const</span><span style="color:currentColor"> count = 3</span></span>
-<span class="line"><span style="color:currentColor;font-weight:bold">    return</span><span style="color:currentColor"> `${</span><span style="color:currentColor">this.name</span><span style="color:currentColor">}:${</span><span style="color:currentColor">user</span><span style="color:currentColor">}:${</span><span style="color:currentColor">count</span><span style="color:currentColor">}`</span></span>
+<span class="line"><span style="color:currentColor">  label() {</span></span>
+<span class="line"><span style="color:currentColor;font-weight:bold">    const</span><span style="color:currentColor"> unit = this.pages === 1 ? </span><span style="color:currentColor">"page"</span><span style="color:currentColor"> : </span><span style="color:currentColor">"pages"</span></span>
+<span class="line"><span style="color:currentColor;font-weight:bold">    return</span><span style="color:currentColor"> `${</span><span style="color:currentColor">this.title</span><span style="color:currentColor">} · ${</span><span style="color:currentColor">this.pages</span><span style="color:currentColor">} ${</span><span style="color:currentColor">unit</span><span style="color:currentColor">}`</span></span>
 <span class="line"><span style="color:currentColor">  }</span></span>
 <span class="line"><span style="color:currentColor">}</span></span>
 <span class="line"></span>
-<span class="line"><span style="color:currentColor;font-style:italic">// Comments become italic in monochrome mode.</span></span>
-<span class="line"><span style="color:currentColor;font-weight:bold">const</span><span style="color:currentColor"> greeter = </span><span style="color:currentColor;font-weight:bold">new</span><span style="color:currentColor"> Greeter(</span><span style="color:currentColor">"codex"</span><span style="color:currentColor">)</span></span>
-<span class="line"><span style="color:currentColor">console.log(greeter.hello(</span><span style="color:currentColor">"reader"</span><span style="color:currentColor">),</span><span style="color:currentColor"> /cat|dog/</span><span style="color:currentColor">.test(</span><span style="color:currentColor">"cat"</span><span style="color:currentColor">))</span></span>
+<span class="line"><span style="color:currentColor;font-weight:bold">const</span><span style="color:currentColor"> book = </span><span style="color:currentColor;font-weight:bold">new</span><span style="color:currentColor"> Book(</span><span style="color:currentColor">"The Night Train"</span><span style="color:currentColor">)</span></span>
+<span class="line"><span style="color:currentColor;font-weight:bold">if</span><span style="color:currentColor"> (</span><span style="color:currentColor">/train|rail/</span><span style="color:currentColor;font-weight:bold">i</span><span style="color:currentColor">.test(book.title)) console.log(book.label())</span></span>
 <span class="line"></span></code></pre>
 
-<h3>Shell session / samp</h3>
-<pre class="shiki rf-monochrome" style="background-color:transparent;color:currentColor" tabindex="0"><samp class="language-shell"><span class="line"><span style="color:currentColor">$ </span><span style="color:currentColor">pwd</span></span>
-<span class="line"><span style="color:currentColor">/home/user/project</span></span>
-<span class="line"><span style="color:currentColor">$ </span><span style="color:currentColor">name="${1</span><span style="color:currentColor;font-weight:bold">:-</span><span style="color:currentColor">world}"</span></span>
-<span class="line"><span style="color:currentColor">$ </span><span style="color:currentColor">if</span><span style="color:currentColor"> [[ </span><span style="color:currentColor">-n</span><span style="color:currentColor"> "$name"</span><span style="color:currentColor"> ]]</span><span style="color:currentColor">; </span><span style="color:currentColor;font-weight:bold">then</span><span style="color:currentColor"> echo </span><span style="color:currentColor">"hello $name"</span><span style="color:currentColor">; </span><span style="color:currentColor;font-weight:bold">fi</span></span>
-<span class="line"><span style="color:currentColor">hello </span><span style="color:currentColor">world</span></span>
-<span class="line"><span style="color:currentColor;font-style:italic"># setup</span></span>
-<span class="line"><span style="color:currentColor;font-weight:bold">export</span><span style="color:currentColor"> NODE_ENV=test</span></span>
+<h3>Line emphasis and Japanese comments</h3>
+<div lang="ja"><pre class="shiki rf-monochrome" data-pre-wrap="true" style="background-color:transparent;color:currentColor; white-space: pre-wrap; overflow-wrap: anywhere;" tabindex="0"><code class="language-javascript" data-pre-start="1" data-pre-emphasis="2-3" data-pre-comment-mark="//" style="counter-set:pre-line-number 1;"><span class="pre-line"><span class="line"><span style="color:currentColor;font-weight:bold">function</span><span style="color:currentColor"> formatPrice(value) {</span></span></span>
+<span class="pre-lines-emphasis"><span class="pre-line"><span class="pre-line-comment"><span class="line"><span style="color:currentColor;font-style:italic">  // 消費税を含めて円単位に丸める</span></span></span></span>
+<span class="pre-line"><span class="line"><span style="color:currentColor;font-weight:bold">  const</span><span style="color:currentColor"> total = Math.round(value * 1.1)</span></span></span>
+</span><span class="pre-line"><span class="line"><span style="color:currentColor;font-weight:bold">  return</span><span style="color:currentColor"> total + </span><span style="color:currentColor">"円"</span></span></span>
+<span class="pre-line"><span class="line"><span style="color:currentColor">}</span></span></span>
+<span class="line"></span></code></pre>
+</div>
+<h3>Terminal output</h3>
+<pre class="shiki rf-monochrome" data-pre-wrap="true" style="background-color:transparent;color:currentColor; white-space: pre-wrap; overflow-wrap: anywhere;" tabindex="0"><samp class="language-shell"><span class="line"><span style="color:currentColor">$ </span><span style="color:currentColor">node</span><span style="color:currentColor"> reading-list.js</span></span>
+<span class="line"><span style="color:currentColor">The </span><span style="color:currentColor">Night</span><span style="color:currentColor"> Train</span><span style="color:currentColor"> ·</span><span style="color:currentColor"> 120</span><span style="color:currentColor"> pages</span></span>
+<span class="line"><span style="color:currentColor">$ </span><span style="color:currentColor">if</span><span style="color:currentColor"> [ </span><span style="color:currentColor">-f</span><span style="color:currentColor"> notes.txt</span><span style="color:currentColor"> ]</span><span style="color:currentColor">; </span><span style="color:currentColor;font-weight:bold">then</span><span style="color:currentColor"> echo </span><span style="color:currentColor">"Saved"</span><span style="color:currentColor">; </span><span style="color:currentColor;font-weight:bold">fi</span></span>
+<span class="line"><span style="color:currentColor">Saved</span></span>
 <span class="line"></span></samp></pre>
 
 </section>

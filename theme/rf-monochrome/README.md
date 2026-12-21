@@ -39,9 +39,10 @@ import { rfMonochromeShikiTheme } from '@peaceroad/markdown-it-renderer-fence/th
 
 - No underline by default; underline makes code harder to scan and can look like links.
 - Keywords, type/class/tag-like structural tokens use bold.
-- Comments use italic by default; metadata stays normal so it does not become visually indistinguishable from prose comments.
+- Comments use italic by default. Shiki keeps a shebang upright when the grammar identifies it explicitly. A grammar that only reports a comment uses the ordinary comment style.
 - Doc tags and ordinary function/method titles stay normal weight so they do not compete with structural keywords. Shiki may classify constructor-like tokens as `storage.type`; keeping those bold avoids a broader override that would also neutralize `const` / `let` / `var` declarations inside method bodies.
 - Terminal-like `<samp>` blocks suppress token-level bold/italic so prompts, commands, and output do not look inconsistently emphasized.
+- A thin rule in the leading margin marks emphasized lines. Comments and emphasis keep the block background visible. Print styles use black code and terminal text on white, including when background printing is disabled.
 
 Italic comments are only a default. When the rendered code inherits `lang="ja"`, `lang="zh"`, or `lang="ko"` from the document or a nearer container, the preset automatically renders comment tokens upright. CSS `:lang()` matching also covers subtags such as `ja-JP`.
 
@@ -77,7 +78,7 @@ Metadata is normal by default. Sites that prefer italic preprocessor or metadata
 The private `theme/_shared/rf-core.css` file is an internal source file used to avoid
 duplicating block/layout CSS across themes. Import this theme's public `base.css` instead.
 The structural layouts are also available without a palette as `theme/line-number.css` and `theme/line-notes.css`.
-The below-block line-note label is customizable through `--line-note-label-prefix` and `--line-note-label-suffix`.
+Line notes share the responsive layout from `theme/line-notes.css`. Wide blocks show a leader to the right-hand note column. Narrow blocks use numbered footnotes with return links. The markers inherit the local text color.
 
 ## License
 

@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Line note layout regression test</title>
+<output>Running</output>
+<iframe title="Line notes" width="1080" height="900" src="../example/line-notes-sample.html"></iframe>
+<script type="module">
+  const frame = document.querySelector('iframe')
+  const output = document.querySelector('output')
+  const check = (condition, label) => {
+    if (!condition) {
+      output.textContent = 'Failed ' + label
+      throw new Error(label)
+    }
+  }
+  const tick = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+  if (frame.contentDocument.readyState !== 'complete' || frame.contentDocument.URL === 'about:blank') {
+    await new Promise(resolve => frame.addEventListener('load', resolve, { once: true }))
+  }
+  const doc = frame.contentDocument
+  await doc.fonts.ready
+  const block = doc.querySelector('.preview .pre-wrapper-line-notes')
+  const code = block.querySelector('code')
+  const list = block.querySelector('ol')
+  const box = node => node.getBoundingClientRect()
+  const center = node => (box(node).top + box(node).bottom) / 2
+  const style = node => doc.defaultView.getComputedStyle(node)
+  const rows = code.querySelectorAll('.pre-line')
+  const single = rows[1]
+  const ref = single.querySelector('a')
+  const range = code.querySelector('.pre-line-range > .pre-line-note-ref')
+  const source = code.textContent
+  check(!source.includes('//') && list.children.length === 3, 'extracted comments')
+  const supportsGrid = CSS.supports('grid-template-rows: subgrid') &&
+    CSS.supports('grid-row: span attr(data-pre-row-span type(<integer>))') &&
+    CSS.supports('container-type: inline-size')
+
+  const selection = doc.getSelection()
+  const checkSelection = () => {
+    for (const sample of doc.querySelectorAll('.preview pre > :is(code, samp)')) {
+      if (!box(sample).width) continue
+      selection.selectAllChildren(sample)
+      const copied = selection.toString().replace(/\r\n/g, '\n').replace(/\n$/, '')
+      check(copied === sample.textContent.replace(/\n$/, ''), 'copy ' + sample.textContent.slice(0, 24))
+      selection.removeAllRanges()
+    }
+  }
+
+  async function checkLinks() {
+    for (const link of code.querySelectorAll('a')) {
+      link.click()
+      await tick()
+      const target = doc.querySelector(':target')
+      check(target?.id === link.hash.slice(1) && target.getAttribute('role') === 'note', 'note link')
+      const back = target.nextElementSibling
+      check(box(back).width > 0, 'visible return link')
+      back.click()
+      await tick()
+      check(doc.querySelector(':target') === link, 'return link')
+    }
+  }
+
+  if (!supportsGrid) {
+    check(style(list).display === 'flex' && box(list).top >= box(block.querySelector('pre')).bottom - 1, 'fallback list')
+    check(box(list.querySelector('a')).width > 0, 'fallback return link')
+    checkSelection()
+    await checkLinks()
+  } else {
+    await checkWide()
+  }
+  output.textContent = 'Passed'
+
+  async function checkWide() {
+    check(style(list).display === 'grid', 'wide column')
+    check(!block.hasAttribute('style') && !list.querySelector('[style]'), 'no inline note styles')
+    check(style(list.lastElementChild).gridRowStart === '4', 'grid row after a range')
+    check(style(block.querySelector('pre')).gridRowEnd === 'span 5', 'layout row count')
+    code.setAttribute('data-pre-line-numbers', 'false')
+    check(doc.defaultView.getComputedStyle(single, '::before').content === 'none' &&
+      style(single).paddingInlineStart === '0px', 'disabled counters on annotated lines')
+    code.removeAttribute('data-pre-line-numbers')
+    const note = doc.querySelector('.preview [data-pre-note-width="13rem"]')
+    const emphasis = doc.querySelector('.preview [data-pre-row-span="2"]')
+    check(style(emphasis).gridRowStart === 'span 2', 'emphasis spans two layout rows')
+    check(!emphasis.hasAttribute('style') && !note.hasAttribute('style'), 'attribute-based span and width')
+    const originalWidth = note.dataset.preNoteWidth
+    const filler = doc.createTextNode('M'.repeat(70))
+    note.append(filler)
+    const full = box(note).width
+    note.dataset.preNoteWidth = '50%'
+    check(full > box(note).width && Math.abs(2 * box(note).width - box(note.parentNode).width) < 2, 'typed note width')
+    note.dataset.preNoteWidth = originalWidth
+    filler.remove()
+    // Compare the same Markdown and fragment links in all three markup modes.
+    for (const id of ['hljs', 'plain', 'shiki']) {
+      doc.getElementById(id).click()
+      await tick()
+      const preview = doc.querySelector('.render-' + id + ' .preview')
+      const sample = preview.querySelector('code')
+      const line = sample.querySelectorAll('.pre-line')[1]
+      const link = line.querySelector('a')
+      const firstNote = preview.querySelector('[role="note"]')
+      check(sample.textContent === source && box(sample).width > 0, id + ' code')
+      check(doc.getElementById(link.hash.slice(1)) === firstNote, id + ' local reference')
+      if (id !== 'shiki') check(!preview.querySelector('[style]'), id + ' no inline styles')
+      check(!!sample.querySelector('.hljs-keyword') === (id === 'hljs'), id + ' highlighting')
+      const range = doc.createRange()
+      range.selectNodeContents(line.querySelector('.pre-line-content'))
+      const boxes = [...range.getClientRects()].filter(rect => rect.width)
+      const last = boxes.at(-1)
+      check(last.top > box(line).top + 10, id + ' soft wrap')
+      const continuation = rects => Math.min(...rects.filter(rect =>
+        rect.width && Math.abs(rect.top - rects.at(-1).top) < 2).map(rect => rect.left))
+      check(Math.abs(continuation(boxes) - boxes[0].left) < 2, id + ' default continuation alignment')
+      if (CSS.supports('text-indent', '4ch hanging each-line')) {
+        const toggle = doc.getElementById('indent')
+        toggle.click()
+        const indented = [...range.getClientRects()].filter(rect => rect.width)
+        check(continuation(indented) > boxes[0].left + 10, id + ' optional indent')
+        check(Math.abs(indented[0].left - boxes[0].left) < 2 && sample.textContent === source, id + ' original indent and copy')
+        toggle.click()
+      }
+      check(box(link).left > last.right && Math.abs(center(link) - (last.top + last.bottom) / 2) < 6, id + ' leader')
+      check(box(link).right < box(firstNote).left && sample.scrollWidth <= sample.clientWidth + 1, id + ' clearance')
+    }
+
+    const lastText = single.querySelector('.pre-line-content')
+    const text = doc.createRange()
+    const bracketGap = bracket => {
+      let right = 0
+      for (const line of bracket.parentNode.querySelectorAll('.pre-line')) {
+        const walker = doc.createTreeWalker(line, NodeFilter.SHOW_TEXT)
+        while (walker.nextNode()) {
+          text.selectNodeContents(walker.currentNode)
+          right = Math.max(right, ...[...text.getClientRects()].map(rect => rect.right))
+        }
+      }
+      return box(bracket).left - right
+    }
+    const gap = bracketGap(range)
+    check(gap >= 8 && gap < 28, 'bracket close to short code')
+    const shortPosition = box(range).left
+    check(Math.abs(center(range) - (box(rows[2]).top + box(rows[4]).bottom) / 2) < 3, 'bracket and emphasis rows')
+
+    // One unbroken token must leave room for the leader, even at the smallest wide width.
+    const preview = block.parentNode
+    const token = doc.createTextNode('x'.repeat(300))
+    preview.style.width = '46rem'
+    lastText.append(token)
+    text.selectNodeContents(token)
+    const rects = [...text.getClientRects()]
+    check(rects.length > 2 && code.scrollWidth <= code.clientWidth + 1, 'long unbroken token')
+    check(box(ref).left > rects.at(-1).right && box(ref).right <= box(list.querySelector('[role="note"]')).left, 'long token clearance')
+    token.remove()
+    rows[3].lastChild.before(token)
+    check(box(range).left > shortPosition && bracketGap(range) >= 8, 'bracket moves past wrapped code')
+    check(code.scrollWidth <= code.clientWidth + 1, 'wrapped range stays inside the code column')
+    token.remove()
+    preview.style.removeProperty('width')
+    check(Math.abs(box(range).left - shortPosition) < 1 && source === code.textContent, 'range follows resize')
+
+    // Changing the second range must not shift the first bracket or the note column.
+    const pair = doc.querySelector('.preview code:has(.pre-line-range ~ .pre-line-range)').closest('.pre-wrapper-line-notes')
+    const [short, long] = pair.querySelectorAll('.pre-line-range > .pre-line-note-ref')
+    const [first, second] = pair.querySelectorAll('[role="note"]')
+    const x = box(short).left
+    check(bracketGap(short) >= 8 && bracketGap(short) < 28, 'independent short bracket')
+    check(box(long).left - x > 120 && bracketGap(long) >= 8, 'independent long bracket')
+    check(Math.abs(box(first).left - box(second).left) < 1, 'aligned note column')
+    check(!pair.querySelector('.pre-line-range[style], .pre-line-note-ref[style]'), 'no inline bracket geometry')
+    const longLines = long.parentNode.querySelectorAll('.pre-line')
+    const original = [...longLines].map(line => [...line.childNodes])
+    for (const line of longLines) line.textContent = 'x'
+    check(box(long).left < x && Math.abs(box(short).left - x) < 1, 'other range stays put')
+    longLines.forEach((line, i) => line.replaceChildren(...original[i]))
+
+    const optedIn = doc.querySelector('.preview pre[data-pre-wrap-indent="2"]')
+    if (CSS.supports('text-indent', '2ch hanging each-line')) {
+      check(optedIn && style(optedIn).textIndent.includes('hanging'), 'per-block indentation')
+    }
+
+    checkSelection()
+    doc.getElementById('compact').click()
+    await tick()
+    check(code.textContent === source && box(list).top >= box(block.querySelector('pre')).bottom - 1, 'narrow list')
+    checkSelection()
+    await checkLinks()
+    doc.getElementById('compact').click()
+    await tick()
+    check(style(list).display === 'grid' && code.textContent === source, 'wide again')
+    await checkLinks()
+  }
+</script>
+</html>

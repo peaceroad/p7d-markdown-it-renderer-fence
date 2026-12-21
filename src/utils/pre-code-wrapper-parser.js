@@ -2,16 +2,6 @@ const isSpaceCode = (code) => {
   return code === 9 || code === 10 || code === 12 || code === 13 || code === 32
 }
 
-const isTagNameCharCode = (code) => {
-  return (
-    (code >= 48 && code <= 57) || // 0-9
-    (code >= 65 && code <= 90) || // A-Z
-    (code >= 97 && code <= 122) || // a-z
-    code === 45 || // -
-    code === 58 // :
-  )
-}
-
 const skipSpace = (source, start) => {
   let i = start
   const len = source.length
@@ -19,96 +9,76 @@ const skipSpace = (source, start) => {
   return i
 }
 
-const parseOpenTag = (source, start) => {
-  if (source.charCodeAt(start) !== 60) return null // <
-  let i = start + 1
-  if (i >= source.length || source.charCodeAt(i) === 47) return null // /
-
-  const nameStart = i
-  while (i < source.length && isTagNameCharCode(source.charCodeAt(i))) i++
-  if (i === nameStart) return null
-  const name = source.slice(nameStart, i).toLowerCase()
-
-  const attrStart = i
-  let quote = 0
-  while (i < source.length) {
+// A quoted attribute may contain the same character as the end of the tag.
+const findTagEnd = (source, start) => {
+  for (let i = start; i < source.length; i++) {
     const ch = source.charCodeAt(i)
-    if (quote !== 0) {
-      if (ch === quote) quote = 0
-      i++
-      continue
+    if (ch === 62) return i // >
+    if (ch === 34 || ch === 39) {
+      i = source.indexOf(source[i], i + 1)
+      if (i < 0) break
     }
-    if (ch === 34 || ch === 39) { // " or '
-      quote = ch
-      i++
-      continue
-    }
-    if (ch === 62) break // >
-    i++
   }
-  if (i >= source.length) return null
-
-  let tail = i - 1
-  while (tail >= attrStart && isSpaceCode(source.charCodeAt(tail))) tail--
-  const selfClosing = tail >= attrStart && source.charCodeAt(tail) === 47 // /
-  const attrsText = source.slice(attrStart, i).trim()
-  return { name, attrsText, selfClosing, start, end: i + 1 }
+  return -1
 }
 
-const parseCloseTag = (source, start) => {
-  if (source.charCodeAt(start) !== 60) return null // <
-  let i = start + 1
-  if (i >= source.length || source.charCodeAt(i) !== 47) return null // /
-  i++
-  i = skipSpace(source, i)
-  const nameStart = i
-  while (i < source.length && isTagNameCharCode(source.charCodeAt(i))) i++
-  if (i === nameStart) return null
-  const name = source.slice(nameStart, i).toLowerCase()
-  i = skipSpace(source, i)
-  if (i >= source.length || source.charCodeAt(i) !== 62) return null // >
-  return { name, start, end: i + 1 }
+const preOpen = /<pre(?=[\t\n\f\r />])/iy
+const codeOpen = /<code(?=[\t\n\f\r />])/iy
+const codeClose = /<\/[\t\n\f\r ]*code[\t\n\f\r ]*>/iy
+const preClose = /<\/[\t\n\f\r ]*pre[\t\n\f\r ]*>/iy
+
+const readOpenTag = (source, start, pattern) => {
+  pattern.lastIndex = skipSpace(source, start)
+  if (!pattern.test(source)) return null
+  const attrStart = pattern.lastIndex
+  const end = findTagEnd(source, attrStart)
+  if (end < 0) return null
+  const attrs = source.slice(attrStart, end).trim()
+  return attrs.endsWith('/') ? null : { attrs, end: end + 1 }
 }
 
-const findCloseTag = (source, start, targetName) => {
-  const len = source.length
-  for (let i = start; i < len; i++) {
-    if (source.charCodeAt(i) !== 60) continue
-    const close = parseCloseTag(source, i)
-    if (!close) continue
-    if (close.name === targetName) return close
+// Skip entire tags and comments so text such as title="</code>" cannot
+// terminate the wrapper or trigger useHighlightPre passthrough.
+const findTag = (source, start, pattern) => {
+  while (start < source.length) {
+    const lt = source.indexOf('<', start)
+    if (lt < 0) break
+    pattern.lastIndex = lt
+    if (pattern.test(source)) return { start: lt, end: pattern.lastIndex }
+    if (source.startsWith('<!--', lt)) {
+      const end = source.indexOf('-->', lt + 4)
+      if (end < 0) break
+      start = end + 3
+    } else {
+      const end = findTagEnd(source, lt + 1)
+      if (end < 0) break
+      start = end + 1
+    }
   }
   return null
 }
 
+const hasPreTag = source => /<pre(?=[\t\n\f\r />])/i.test(source) && !!findTag(source, 0, preOpen)
+
 const parsePreCodeWrapper = (html) => {
   const source = String(html || '')
-  if (!source) return null
-  let i = skipSpace(source, 0)
-  const preOpen = parseOpenTag(source, i)
-  if (!preOpen || preOpen.selfClosing || preOpen.name !== 'pre') return null
-  i = skipSpace(source, preOpen.end)
-  const codeOpen = parseOpenTag(source, i)
-  if (!codeOpen || codeOpen.selfClosing || codeOpen.name !== 'code') return null
-
-  const codeClose = findCloseTag(source, codeOpen.end, 'code')
-  if (!codeClose) return null
-  const content = source.slice(codeOpen.end, codeClose.start)
-
-  i = skipSpace(source, codeClose.end)
-  const preClose = parseCloseTag(source, i)
-  if (!preClose || preClose.name !== 'pre') return null
-
-  i = skipSpace(source, preClose.end)
-  if (i !== source.length) return null
-
+  const pre = readOpenTag(source, 0, preOpen)
+  if (!pre) return null
+  const code = readOpenTag(source, pre.end, codeOpen)
+  if (!code) return null
+  const close = findTag(source, code.end, codeClose)
+  if (!close) return null
+  preClose.lastIndex = skipSpace(source, close.end)
+  if (!preClose.test(source) || skipSpace(source, preClose.lastIndex) !== source.length) return null
   return {
-    preAttrsText: preOpen.attrsText,
-    codeAttrsText: codeOpen.attrsText,
-    content,
+    preAttrsText: pre.attrs,
+    codeAttrsText: code.attrs,
+    content: source.slice(code.end, close.start),
   }
 }
 
 export {
+  findTagEnd,
+  hasPreTag,
   parsePreCodeWrapper,
 }

@@ -58,5 +58,75 @@
     "id": "css-holdout-advanced",
     "lang": "css",
     "code": ":root {\n  --brand: #2b6cff;\n  --space: 8px;\n}\n\n.card[data-kind=\"primary\"] {\n  color: var(--brand);\n  margin: calc(var(--space) * 2);\n  background: linear-gradient(90deg, #fff, #f6f8fa);\n}\n\n@media (min-width: 900px) {\n  .card:is(.wide, .hero) { grid-template-columns: 1fr 2fr; }\n}\n"
+  },
+  {
+    "id": "jsx-list",
+    "lang": "jsx",
+    "code": "export function Directory({ users, select }) {\n  return <ul className=\"people\">\n    {users.map(user => (\n      <li key={user.id}><button disabled={!user.active} onClick={() => select(user)}>\n        {user.name} &amp; {user.team}\n      </button></li>\n    ))}\n  </ul>\n}\n"
+  },
+  {
+    "id": "tsx-generics",
+    "lang": "tsx",
+    "code": "type Row = { id: string; name?: string }\nexport const Table = <T extends Row,>({ rows }: { rows: T[] }) => (\n  <section aria-label=\"Team\">\n    {rows.map((row, i) => <strong key={row.id}>{row.name ?? `Guest ${i + 1}`}</strong>)}\n  </section>\n)\n"
+  },
+  {
+    "id": "vue-component",
+    "lang": "vue",
+    "code": "<script setup lang=\"ts\">\nimport { computed, ref } from 'vue'\nconst count = ref(0)\nconst doubled = computed(() => count.value * 2)\n</script>\n\n<template>\n  <button :disabled=\"count > 9\" @click=\"count++\">{{ doubled }}</button>\n</template>\n\n<style scoped>\nbutton:disabled { color: #666; opacity: 0.7; }\n</style>\n"
+  },
+  {
+    "id": "svelte-component",
+    "lang": "svelte",
+    "code": "<script lang=\"ts\">\n  export let names: string[] = []\n  let query = ''\n  $: matches = names.filter(name => name.includes(query))\n</script>\n<input bind:value={query} />\n{#each matches as name}\n  <p class:active={name === query}>{name}</p>\n{:else}\n  <p>No results</p>\n{/each}\n<style>\n  .active { color: #15a; }\n</style>\n"
+  },
+  {
+    "id": "markdown-fences",
+    "lang": "markdown",
+    "code": "## Preview\n\nUse `greet` to generate a label.\n\n```js\nconst greet = (name = 'world') => `Hello, ${name}!`\nconsole.log(greet('🌍'))\n```\n\n```css\n.preview > code { color: #345; }\n```\n"
+  },
+  {
+    "id": "javascript-regexp",
+    "lang": "javascript",
+    "code": "const route = /^(?<section>docs|api)\\/(?<slug>[\\w-]+)(?:\\?page=(\\d+))?$/iu\nconst match = route.exec(path)\nif (match?.groups) {\n  const slug = match.groups.slug.replace(/[-_]+/g, ' ')\n  console.log(slug, match[3] ?? '1')\n}\n"
+  },
+  {
+    "id": "javascript-nested-templates",
+    "lang": "javascript",
+    "code": "export function render(groups) {\n  return groups.map(({ name, items }) =>\n    `${name}: ${items.map((item, i) => `${i + 1}. ${item.label ?? `#${item.id}`}`).join(', ')}`\n  ).join('\\n')\n}\n"
+  },
+  {
+    "id": "bash-expansion",
+    "lang": "bash",
+    "code": "#!/usr/bin/env bash\nset -eu\nout=\"${OUTPUT_DIR:-./build}\"\nprintf 'args=%s count=%s pid=%s\\n' \"$*\" \"$#\" \"$$\"\nfor file in \"$@\"; do\n  base=\"${file##*/}\"\n  printf '%s\\n' \"${out}/${base%.*}.html\"\ndone\necho \"status=$? first=$1\"\n"
+  },
+  {
+    "id": "html-embedded",
+    "lang": "html",
+    "code": "<!doctype html>\n<html lang=\"en\">\n  <style>\n    .count { color: var(--brand, #036); }\n  </style>\n  <button class=\"count\" data-count=\"0\">Add</button>\n  <script>\n    const button = document.querySelector('.count')\n    button.addEventListener('click', () => {\n      button.textContent = `Count: ${++button.dataset.count}`\n    })\n  </script>\n</html>\n"
+  },
+  {
+    "lang": "markdown",
+    "id": "markdown-list-embedded",
+    "code": "## Compare\n\n1. 42\n2. **false**\n   - 123\n   - `name`\n\n- Format a label\n\n  ```python\n  label = f\"{user.name}.{suffix}\" or \"unknown\"\n  print(label)\n  ```\n\n```text\nfalse\n```\n\n```js\nconst ready = true\n```\n"
+  },
+  {
+    "lang": "markdown",
+    "id": "markdown-html-embedded",
+    "code": "A `const` declaration inside a script.\n\n```html\n<article>123</article>\n<style>.sample { color: #abc }</style>\n<script>\n  const amount = 123\n  const label = `Total: ${amount.toFixed(2)}`\n</script>\n```\n"
+  },
+  {
+    "lang": "vue",
+    "id": "vue-prose-expression",
+    "code": "<script setup lang=\"ts\">\nconst ready = true\nconst label = 'Ready'\n</script>\n<template>\n  <button title=\"true\">{{ label }}</button>\n  <p>false</p>\n  <p>123</p>\n</template>\n"
+  },
+  {
+    "lang": "svelte",
+    "id": "svelte-prose-expression",
+    "code": "<script lang=\"ts\">\n  export let count: number = 123\n</script>\n<section>\n  <p>true</p>\n  <p>{true}</p>\n  <p>123</p>\n  <p>{count + 123}</p>\n</section>\n"
+  },
+  {
+    "lang": "tsx",
+    "id": "tsx-prose-expression",
+    "code": "export function Results({ limit }: { limit: number }) {\n  return <div>\n    <p>123</p>\n    <p>{123}</p>\n    <p title=\"false\">{limit > 0 ? limit : false}</p>\n  </div>\n}\n"
   }
 ]

@@ -29,20 +29,28 @@ This page compares the same language samples across:
 - Markup: highlight.js
 - Markup monochrome: highlight.js and Shiki default color output compared against one-color output
 
-Notes:
+## Reading the provider matrix
+
+Open [the comparison page](./custom-highlight-provider-matrix.html) after rebuilding it. The table compares foreground color variables in the rf-basic preset. Each language contributes equally to the mean. A dash excludes an unsupported language or an inapplicable comparison, such as highlight.js in the Shiki-only check.
+
+- **Non-whitespace** is the default. It compares the foreground of non-whitespace UTF-16 code units.
+- **All characters** includes spaces and line breaks. Shiki can merge whitespace into the next colored span in its default HTML.
+- **Shiki · unmerged** compares every position against a second markup render with `mergeWhitespaces: false`. The displayed markup and API payloads retain their usual settings.
+
+An underlined percentage links to a card with differences outside whitespace. Select a dotted token or expand its line entry to inspect the original scope, the assigned role or API scope, and the two colors. Line and column numbers start at one. The controls also work from the keyboard.
+
+Run `npm run test:provider:matrix` to check the generated page against the preset CSS and Shiki tokens. Run `npm run test:provider:role:holdout` for independent samples, including embedded languages, nested expressions and a complete source module. Color agreement measures one theme. The holdout suite also checks specific roles directly.
+
+## Other examples and assets
 
 - `theme.css` is a local wrapper for the distributed preset theme CSS at `theme/rf-basic/index.css`. The complete preset already imports the package-owned line-number and line-notes layouts; the plugin does not auto-load theme CSS.
 - The matrix generator imports the public package entrypoints (`@peaceroad/markdown-it-renderer-fence` and `@peaceroad/markdown-it-renderer-fence/theme/rf-basic`) so examples stay on the consumer side of the implementation boundary.
-- The monochrome comparison page uses markup mode only. It compares the default color preset against the `theme/rf-monochrome.css` package export for highlight.js and `rfMonochromeShikiTheme` for Shiki.
+- [The markup theme comparison](./monochrome-highlight-compare.html) shows `rf-basic` and `rf-monochrome` with highlight.js and Shiki. Check English and Japanese comments, numbered lines with overlapping emphasis and comment marks, and terminal output. Switch system appearance to compare light and dark surfaces. Print preview shows both themes with dark text on light paper.
 - API `highlight.js provider` and `Shiki role` CSS-managed styles use the preset theme so the provider matrix is independent from third-party CSS theme files.
 - `line-number-sample.html` is a small static sample for the line-number contract and shows Markdown input, rendered preview, and emitted HTML side by side.
-- `line-notes-sample.html` is a small static sample for sidecar `line-notes` / `notes` syntax and shows Markdown input, rendered preview, and emitted HTML side by side.
+- [Line notes](./line-notes-sample.html) uses the public markup renderer with `omitInlineStyles: true`. The plain and highlight.js previews contain no `style` attributes. Shiki supplies its own styles. Switch between **Shiki**, **highlight.js** and **None** on the first example to inspect the same TypeScript source and its notes. Toggle **Indent wrapped lines (4ch)** to preview a continuation indent. The default adds no space. The range sample below uses `wrap-indent=2` in the fence. Toggle **Preview in a narrow column** to compare the same notes as margin notes and linked footnotes. Expand each Markdown or HTML panel to inspect the input or the rendered structure. Rebuild it with `npm run build:example:line-notes`.
 - `samp-sample.html` is a static visual sample for terminal-style `samp` blocks, including plain output, `comment-mark`, line numbers, and sidecar notes in light/dark mode.
 - `pre-highlight.js` applies payload `scopeStyles` and can be re-run safely for dynamic previews.
 - `line-number.css` is a local wrapper for the packaged theme-neutral line-number layout. The package CSS follows the renderer counter contract (`counter-set` is the displayed value, increment runs in `.pre-line::after`).
-- `line-notes.css` is a local wrapper for the packaged `pre-wrapper-line-notes` / `pre-line-note-layer` layout. It renders notes below the block by default and upgrades to CSS anchor positioning when the block is marked with `data-pre-line-notes-layout="anchor"`. The package stylesheet defaults `--line-note-width` to `14rem` and keeps anchored note chips intentionally compact so adjacent noted lines are less likely to visually collide.
-- The fallback note label is localizable with `--line-note-label-prefix` and `--line-note-label-suffix` (defaults: `"line "` and `":"`).
-- The reference anchor layout keeps a small default block-end reserve (`--line-note-anchor-padding-block-end`) so wrapped anchored notes are less likely to feel clipped in scrollable previews, without growing ordinary blocks too aggressively.
-- In the below-block fallback, the reference CSS treats notes as a compact line-labeled list under the code block (`line 2:`, `line 3-4:`) and uses a bold text label instead of separate boxed callouts, label chips, or divider rules. Code and `samp` blocks share this note-list presentation so terminal output notes do not inherit the inverted terminal surface.
-- Per-note width can be demonstrated with trailing attr syntax such as `5: cache lookup key {width="8rem"}`. For multiline notes, prefer a trailing attrs-only continuation line such as `  {width="11rem"}`; `--line-note-width` remains the block-level default.
-- The sample preview keeps a fixed 720px note layout and scrolls horizontally on narrow screens so mobile inspection can still check the right-side anchored presentation.
+- `line-notes.css` imports the package layout. The default is a numbered list below the block. With container queries, row subgrids and typed `attr()`, a block at least `46rem` wide gets a shared note column with horizontal leaders. A leader starts at the end of the last visual line. `--line-note-wrap-indent` sets a CSS default for soft wraps in browsers with `text-indent: hanging each-line` support. A bracket and a centered leader connect each range to its note. Longer notes expand the rows. The final example pairs two ranges of very different widths. Each bracket follows the width of its own code. `--line-note-range-gap` controls the space reserved for a bracket and its leader and `--line-note-inline-gap` controls the space next to the note.
+- Use `--line-note-column-width` for the wide layout and `--line-note-width` to cap a single note. The Markdown form `5: cache lookup key {width="10rem"}` is optional. A multiline note can put the attribute on its own indented line. These caps do not restrict the footnote list.

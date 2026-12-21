@@ -117,6 +117,7 @@ pre:has(> samp) .hljs-meta.prompt_ {
 .hljs-attr,
 .hljs-attribute,
 .hljs-selector-class,
+.hljs-selector-pseudo,
 .hljs-selector-id,
 .hljs-property,
 .hljs-params,

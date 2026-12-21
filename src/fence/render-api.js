@@ -2,14 +2,10 @@ import {
   getCustomHighlightPayloadMap,
 } from '../custom-highlight/payload-utils.js'
 import {
-  applyLineEndAlias,
-  createCommonFenceOptionDefaults,
-  finalizeCommonFenceOption,
-  prepareFenceRenderContext,
+  createCommonFenceOptions,
+  fenceTransportKey,
+  installFenceRenderer,
 } from './render-shared.js'
-import {
-  installLineNotesCoreRule,
-} from './line-notes.js'
 import {
   customHighlightDataEnvKey,
   customHighlightEnvInitRuleName,
@@ -22,7 +18,7 @@ import {
   normalizeCustomHighlightOpt,
   renderCustomHighlightPayloadScript,
   renderCustomHighlightScopeStyleTag,
-  shouldApplyApiFallbackForReason,
+  includesFallbackReason,
 } from './render-api-provider.js'
 import {
   getFenceHtml,
@@ -35,58 +31,18 @@ import {
 
 const shouldRuntimeFallback = (reason, opt = {}) => {
   if (!runtimeFallbackReasonSet.has(reason)) return false
-  const chOpt = normalizeCustomHighlightOpt(opt)
-  return shouldApplyApiFallbackForReason(chOpt, reason)
+  return includesFallbackReason(opt?.fallbackOn, reason)
 }
 
-const customHighlightEnvInitInstalledKey = '__rendererFenceCustomHighlightEnvInitInstalled'
-const customHighlightEnvInitOptionKey = '__rendererFenceCustomHighlightEnvInitOption'
-
 const mditRendererFenceCustomHighlight = (md, option) => {
-  const opt = {
-    ...createCommonFenceOptionDefaults(md),
-    customHighlight: null,
-  }
-  if (option) {
-    Object.assign(opt, option)
-    applyLineEndAlias(opt, option)
-  }
+  const opt = createCommonFenceOptions(md, option)
+  opt.customHighlight = normalizeCustomHighlightOpt(option?.customHighlight, md)
 
-  const rawCustomHighlightOpt = (opt.customHighlight && typeof opt.customHighlight === 'object')
-    ? opt.customHighlight
-    : {}
-  opt.customHighlight = normalizeCustomHighlightOpt(rawCustomHighlightOpt)
-  if (opt.customHighlight.provider === 'custom') {
-    opt.customHighlight._customGetRanges = (typeof opt.customHighlight.getRanges === 'function')
-      ? opt.customHighlight.getRanges
-      : null
-  } else if (opt.customHighlight.provider === 'hljs') {
-    opt.customHighlight._hljsHighlightFn =
-      (typeof opt.customHighlight.hljsHighlight === 'function')
-        ? opt.customHighlight.hljsHighlight
-        : ((typeof opt.customHighlight.highlight === 'function')
-          ? opt.customHighlight.highlight
-          : ((md && md.options && typeof md.options.highlight === 'function') ? md.options.highlight : null))
-  } else if (opt.customHighlight.provider === 'shiki') {
-    const tokenOptionBase = {}
-    if (opt.customHighlight._singleTheme) tokenOptionBase.theme = opt.customHighlight._singleTheme
-    if (opt.customHighlight.shikiScopeMode === 'semantic' || opt.customHighlight.shikiScopeMode === 'role') {
-      tokenOptionBase.includeExplanation = 'scopeName'
-    }
-    opt.customHighlight._shikiTokenOptionBase = Object.keys(tokenOptionBase).length ? tokenOptionBase : null
-  }
-
-  finalizeCommonFenceOption(opt)
-  installLineNotesCoreRule(md)
-
-  md[customHighlightEnvInitOptionKey] = opt.customHighlight
-  if (!md[customHighlightEnvInitInstalledKey]) {
-    md[customHighlightEnvInitInstalledKey] = true
+  if (!Object.hasOwn(md, fenceTransportKey)) {
     md.core.ruler.before('block', customHighlightEnvInitRuleName, (state) => {
       const env = state && state.env
       if (!env || typeof env !== 'object') return
-      const chOpt = md[customHighlightEnvInitOptionKey]
-      if (chOpt && chOpt.transport === 'env') {
+      if (md[fenceTransportKey] === 'env') {
         env[customHighlightDataEnvKey] = {}
         env[customHighlightSeqEnvKey] = 0
         return
@@ -96,10 +52,7 @@ const mditRendererFenceCustomHighlight = (md, option) => {
     })
   }
 
-  md.renderer.rules.fence = (tokens, idx, options, env, slf) => {
-    const context = prepareFenceRenderContext(tokens, idx, opt)
-    return getFenceHtml(context, md, opt, slf, env)
-  }
+  installFenceRenderer(md, opt, getFenceHtml)
 }
 
 export {

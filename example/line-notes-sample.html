@@ -1,430 +1,288 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>renderer-fence line notes sample</title>
-  <link rel="stylesheet" href="./theme.css">
-  <style>
-    :root {
-      color-scheme: light dark;
-      font-family: sans-serif;
-      --sample-border: var(--rf-code-border);
-      --sample-surface: var(--rf-code-bg);
-      --sample-text: var(--rf-code-fg);
-      --sample-muted: var(--rf-code-muted);
-      --sample-code-padding: 1rem;
-      --sample-code-font-family: ui-monospace, Menlo, Consolas, monospace;
-      --sample-code-font-size: 0.95rem;
-      --sample-code-line-height: 1.5;
-    }
-
-    body {
-      margin: 2rem;
-      color: var(--sample-text);
-      background: Canvas;
-      line-height: 1.5;
-    }
-
-    main {
-      max-width: 90rem;
-      margin: 0 auto;
-    }
-
-    h1 {
-      margin-bottom: 0.5rem;
-    }
-
-    p {
-      margin-top: 0;
-      margin-bottom: 1.5rem;
-    }
-
-    .section-note {
-      color: var(--sample-muted);
-      margin-bottom: 1rem;
-    }
-
-    p code {
-      display: inline;
-      padding: 0.1em 0.35em;
-      background: var(--sample-surface);
-      color: var(--sample-text);
-      font-family: var(--sample-code-font-family);
-      font-size: 0.95em;
-      border-radius: 0.25rem;
-    }
-
-    section + section {
-      margin-top: 2rem;
-    }
-
-    .sample-grid {
-      display: grid;
-      gap: 1rem;
-      grid-template-columns: minmax(18rem, 0.85fr) minmax(0, 1.8fr) minmax(18rem, 0.85fr);
-      align-items: start;
-    }
-
-    .panel {
-      min-width: 0;
-    }
-
-    .panel.preview {
-      overflow: visible;
-    }
-
-    .panel.preview .preview-scroller {
-      overflow-x: auto;
-      overflow-y: hidden;
-      padding-block-end: 0.75rem;
-    }
-
-    .panel h3 {
-      margin: 0 0 0.5rem;
-      font-size: 1rem;
-    }
-
-    .panel pre {
-      margin: 0;
-    }
-
-    .panel pre > code,
-    .panel pre > samp {
-      display: block;
-      overflow-x: auto;
-      overflow-y: hidden;
-      padding: var(--sample-code-padding);
-      background: var(--sample-surface);
-      color: var(--sample-text);
-      font-family: var(--sample-code-font-family);
-      font-size: var(--sample-code-font-size);
-      line-height: var(--sample-code-line-height);
-      border: 1px solid var(--sample-border);
-      box-sizing: border-box;
-    }
-
-    .panel.source pre > code {
-      white-space: pre-wrap;
-      overflow-wrap: break-word;
-      word-break: normal;
-    }
-
-    .panel.preview .pre-wrapper-line-notes {
-      --line-note-inline-gap: 1.25ch;
-      --line-note-font-family: var(--sample-code-font-family);
-      --line-note-font-size: var(--sample-code-font-size);
-      --line-note-line-height: var(--sample-code-line-height);
-      --line-note-anchor-font-size: calc(var(--sample-code-font-size) * 0.92);
-      --line-note-anchor-line-height: 1.15;
-      inline-size: 720px;
-      max-inline-size: none;
-      box-sizing: border-box;
-    }
-
-    .panel.preview .pre-wrapper-line-notes[data-pre-line-notes-layout="anchor"] {
-      padding-block-end: calc(1.25em + (var(--pre-line-note-overflow-lines, 0) * 1.5em));
-    }
-
-    .panel.preview .pre-wrapper-line-notes > pre {
-      margin: 0;
-      border: 1px solid var(--sample-border);
-      background: var(--sample-surface);
-      box-sizing: border-box;
-    }
-
-    .panel.preview .pre-wrapper-line-notes > pre > code,
-    .panel.preview .pre-wrapper-line-notes > pre > samp {
-      padding: var(--sample-code-padding);
-      border: 0;
-      background: transparent;
-      overflow: visible;
-    }
-
-    .panel.preview .sample-force-fallback[data-pre-line-notes-layout="anchor"] {
-      padding-block-end: 0;
-    }
-
-    .panel.preview .sample-force-fallback[data-pre-line-notes-layout="anchor"] .pre-line-note-layer {
-      display: grid;
-      gap: 0.35rem;
-      margin-top: 0.65rem;
-    }
-
-    .panel.preview .sample-force-fallback[data-pre-line-notes-layout="anchor"] .pre-line-note {
-      display: grid;
-      grid-template-columns: max-content minmax(0, 1fr);
-      align-items: start;
-      column-gap: 0.5rem;
-      position: static;
-      inline-size: auto;
-      padding: 0;
-      border: 0;
-      background: transparent;
-    }
-
-    .panel.preview .sample-force-fallback[data-pre-line-notes-layout="anchor"] .pre-line-note::before {
-      content: "line " attr(data-pre-line-note-label) ":";
-      display: inline-block;
-      color: var(--sample-muted);
-      font-weight: 700;
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
-    }
-
-    @media (max-width: 960px) {
-      .sample-grid {
-        grid-template-columns: 1fr;
-      }
-    }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Line notes · Renderer Fence</title>
+<link rel="stylesheet" href="./theme.css">
+<style>
+  :root { color-scheme: light dark; font: 100%/1.6 system-ui, sans-serif; }
+  body { margin: 0; padding: clamp(1rem, 4vw, 3rem); color: var(--rf-code-fg); background: Canvas; }
+  main { max-inline-size: 60rem; margin: auto; }
+  h1, h2 { line-height: 1.25; letter-spacing: -0.02em; }
+  h1 { margin: 0; font-size: 2rem; }
+  h2 { font-size: 1.125rem; margin: 0 0 0.85rem; }
+  p { max-inline-size: 72ch; margin: 0.65rem 0 1rem; }
+  label, summary { color: var(--rf-accent); font-weight: 600; cursor: pointer; }
+  input { accent-color: var(--rf-accent); }
+  section { margin-block-start: 2.25rem; }
+  fieldset { margin: 0; padding: 0; border: 0; min-inline-size: 0; }
+  legend { float: left; margin-inline-end: 0.9rem; font-weight: 600; }
+  fieldset label { margin-inline-end: 0.8rem; }
+  fieldset .preview { margin-block-start: 0.85rem; }
+  #indent:checked ~ div { --line-note-wrap-indent: 4ch; }
+  #shiki:not(:checked) ~ .render-shiki, #hljs:not(:checked) ~ .render-hljs, #plain:not(:checked) ~ .render-plain { display: none; }
+  .preview { font-size: 1rem; margin-block-end: 0.75rem; }
+  .preview pre { font-size: 0.975rem; line-height: 1.7; }
+  #compact:checked ~ section .preview { max-inline-size: 25rem; }
+  summary { width: fit-content; padding: 0.25em 0; font-size: 0.9rem; }
+  details pre { margin-block: 0.5rem 1rem; font-size: 0.875rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+  @media print { input, label, details { display: none; } }
+</style>
 </head>
 <body>
-  <main>
-    <h1>Line Notes Sample</h1>
-    <p>This file shows the Markdown input, preview, and HTML output contract used by <code>line-notes</code> and the short alias <code>notes</code>. The preview column also demonstrates a few suggested CSS presentation patterns.</p>
+<main>
+<h1>Line notes</h1>
+<p>A single line connects to its note after the last word, even when it wraps. Each bracket sits beside the longest line in its own range. In a narrow column, follow a circled number to its note and select the matching number to return.</p>
+<input id="compact" type="checkbox"> <label for="compact">Preview in a narrow column</label>
+<section>
+  <h2>Comments, a range and a named note</h2>
+  <fieldset>
+    <legend>Highlighting</legend>
+    <input type="radio" name="engine" id="shiki" checked> <label for="shiki">Shiki</label>
+    <input type="radio" name="engine" id="hljs"> <label for="hljs">highlight.js</label>
+    <input type="radio" name="engine" id="plain"> <label for="plain">None</label>
+    <input type="checkbox" id="indent"> <label for="indent">Indent wrapped lines (4ch)</label>
+    <div class="render-shiki"><div class="preview" lang="ja"><div class="pre-wrapper-line-notes" data-pre-line-notes-layout="grid" data-pre-row-count="5"><pre class="shiki rf-basic" data-pre-wrap="true" style="background-color:var(--rf-code-bg);color:var(--rf-code-fg)" tabindex="0"><code class="language-typescript" data-pre-start="1" data-pre-emphasis="3-5" data-pre-line-notes="true"><span class="pre-line"><span class="line"><span style="color:var(--rf-syntax-keyword)">function</span><span style="color:var(--rf-syntax-title)"> formatAuthors</span><span style="color:var(--rf-syntax-punctuation)">(</span><span style="color:var(--rf-syntax-variable)">book</span><span style="color:var(--rf-syntax-keyword)">:</span><span style="color:var(--rf-syntax-type)"> Book</span><span style="color:var(--rf-syntax-punctuation)">)</span><span style="color:var(--rf-syntax-punctuation)"> {</span></span>
+</span><span class="pre-line pre-line-has-end-note" data-pre-line-note-from="2" data-pre-line-note-to="2"><span class="pre-line-content" aria-describedby="pre-line-note-1-1-2"><span class="line"><span style="color:var(--rf-syntax-keyword)">  const</span><span style="color:var(--rf-syntax-variable)"> names</span><span style="color:var(--rf-syntax-punctuation)"> =</span><span style="color:var(--rf-syntax-variable)"> book</span><span style="color:var(--rf-syntax-punctuation)">.</span><span style="color:var(--rf-syntax-variable)">authors</span><span style="color:var(--rf-syntax-punctuation)">.</span><span style="color:var(--rf-syntax-title)">map</span><span style="color:var(--rf-syntax-punctuation)">(</span><span style="color:var(--rf-syntax-variable)">author</span><span style="color:var(--rf-syntax-keyword)"> =></span><span style="color:var(--rf-syntax-variable)"> author</span><span style="color:var(--rf-syntax-punctuation)">.</span><span style="color:var(--rf-syntax-variable)">name</span><span style="color:var(--rf-syntax-punctuation)">.</span><span style="color:var(--rf-syntax-title)">trim</span><span style="color:var(--rf-syntax-punctuation)">()).</span><span style="color:var(--rf-syntax-title)">filter</span><span style="color:var(--rf-syntax-punctuation)">(</span><span style="color:var(--rf-syntax-variable)">name</span><span style="color:var(--rf-syntax-keyword)"> =></span><span style="color:var(--rf-syntax-variable)"> name</span><span style="color:var(--rf-syntax-punctuation)">.</span><span style="color:var(--rf-code-fg)">length </span><span style="color:var(--rf-syntax-keyword)">></span><span style="color:var(--rf-syntax-number)"> 0</span><span style="color:var(--rf-syntax-punctuation)">)</span></span></span><a class="pre-line-note-ref" id="pre-line-note-1-1-2-ref" href="#pre-line-note-1-1-2" aria-label="1" aria-describedby="pre-line-note-1-1-2"></a>
+</span><span class="pre-lines-emphasis"><span class="pre-line-range pre-line-has-end-note" data-pre-line-note-from="3" data-pre-line-note-to="5"><span class="pre-line-content" aria-describedby="pre-line-note-1-1-3"><span class="pre-line"><span class="line"><span style="color:var(--rf-syntax-keyword)">  if</span><span style="color:var(--rf-syntax-punctuation)"> (</span><span style="color:var(--rf-syntax-variable)">names</span><span style="color:var(--rf-syntax-punctuation)">.</span><span style="color:var(--rf-code-fg)">length </span><span style="color:var(--rf-syntax-punctuation)">===</span><span style="color:var(--rf-syntax-number)"> 0</span><span style="color:var(--rf-syntax-punctuation)">)</span><span style="color:var(--rf-syntax-punctuation)"> {</span></span>
+</span><span class="pre-line"><span class="line"><span style="color:var(--rf-syntax-keyword)">    return</span><span style="color:var(--rf-syntax-punctuation)"> "</span><span style="color:var(--rf-syntax-string)">著者不明</span><span style="color:var(--rf-syntax-punctuation)">"</span></span>
+</span><span class="pre-line"><span class="line"><span style="color:var(--rf-syntax-punctuation)">  }</span></span>
+</span></span><a class="pre-line-note-ref" id="pre-line-note-1-1-3-ref" href="#pre-line-note-1-1-3" aria-label="2" aria-describedby="pre-line-note-1-1-3"></a></span></span><span class="pre-line pre-line-has-end-note" data-pre-line-note-from="6" data-pre-line-note-to="6"><span class="pre-line-content" aria-describedby="pre-line-note-1-1-6"><span class="line"><span style="color:var(--rf-syntax-keyword)">  return</span><span style="color:var(--rf-syntax-variable)"> names</span><span style="color:var(--rf-syntax-punctuation)">.</span><span style="color:var(--rf-syntax-title)">join</span><span style="color:var(--rf-syntax-punctuation)">(</span><span style="color:var(--rf-syntax-punctuation)">"</span><span style="color:var(--rf-syntax-string)">、</span><span style="color:var(--rf-syntax-punctuation)">"</span><span style="color:var(--rf-syntax-punctuation)">)</span></span></span><a class="pre-line-note-ref" id="pre-line-note-1-1-6-ref" href="#pre-line-note-1-1-6" aria-label="3" aria-describedby="pre-line-note-1-1-6"></a>
+</span><span class="pre-line"><span class="line"><span style="color:var(--rf-syntax-punctuation)">}</span></span>
+</span><span class="line"></span></code></pre><ol class="pre-line-note-layer" role="list"><li class="pre-line-note" data-pre-line-note-from="2" data-pre-line-note-to="2" data-pre-line-note-label="2" data-pre-row="2"><span id="pre-line-note-1-1-2" role="note" tabindex="-1">空の名前を除く。</span><a class="pre-line-note-back" href="#pre-line-note-1-1-2-ref" aria-label="↩ 1">1</a></li><li class="pre-line-note" data-pre-line-note-from="3" data-pre-line-note-to="5" data-pre-line-note-label="3-5" data-pre-row="3"><span id="pre-line-note-1-1-3" role="note" tabindex="-1" data-pre-note-lines="3–5">著者名がひとつも残らなければ、既定の表記を使う。</span><a class="pre-line-note-back" href="#pre-line-note-1-1-3-ref" aria-label="↩ 2">2</a></li><li class="pre-line-note" data-pre-line-note-from="6" data-pre-line-note-to="6" data-pre-line-note-label="6" data-pre-row="4"><span id="pre-line-note-1-1-6" role="note" tabindex="-1">書籍に記載された順に著者名を並べる。</span><a class="pre-line-note-back" href="#pre-line-note-1-1-6-ref" aria-label="↩ 3">3</a></li></ol></div></div>
+  <details><summary>HTML</summary><pre><code>&lt;div class=&quot;pre-wrapper-line-notes&quot; data-pre-line-notes-layout=&quot;grid&quot; data-pre-row-count=&quot;5&quot;&gt;&lt;pre class=&quot;shiki rf-basic&quot; data-pre-wrap=&quot;true&quot; style=&quot;background-color:var(--rf-code-bg);color:var(--rf-code-fg)&quot; tabindex=&quot;0&quot;&gt;&lt;code class=&quot;language-typescript&quot; data-pre-start=&quot;1&quot; data-pre-emphasis=&quot;3-5&quot; data-pre-line-notes=&quot;true&quot;&gt;&lt;span class=&quot;pre-line&quot;&gt;&lt;span class=&quot;line&quot;&gt;&lt;span style=&quot;color:var(--rf-syntax-keyword)&quot;&gt;function&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-title)&quot;&gt; formatAuthors&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;(&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-variable)&quot;&gt;book&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-keyword)&quot;&gt;:&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-type)&quot;&gt; Book&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;)&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt; {&lt;/span&gt;&lt;/span&gt;
+&lt;/span&gt;&lt;span class=&quot;pre-line pre-line-has-end-note&quot; data-pre-line-note-from=&quot;2&quot; data-pre-line-note-to=&quot;2&quot;&gt;&lt;span class=&quot;pre-line-content&quot; aria-describedby=&quot;pre-line-note-1-1-2&quot;&gt;&lt;span class=&quot;line&quot;&gt;&lt;span style=&quot;color:var(--rf-syntax-keyword)&quot;&gt;  const&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-variable)&quot;&gt; names&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt; =&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-variable)&quot;&gt; book&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;.&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-variable)&quot;&gt;authors&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;.&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-title)&quot;&gt;map&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;(&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-variable)&quot;&gt;author&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-keyword)&quot;&gt; =&gt;&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-variable)&quot;&gt; author&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;.&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-variable)&quot;&gt;name&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;.&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-title)&quot;&gt;trim&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;()).&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-title)&quot;&gt;filter&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;(&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-variable)&quot;&gt;name&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-keyword)&quot;&gt; =&gt;&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-variable)&quot;&gt; name&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;.&lt;/span&gt;&lt;span style=&quot;color:var(--rf-code-fg)&quot;&gt;length &lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-keyword)&quot;&gt;&gt;&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-number)&quot;&gt; 0&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;)&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;a class=&quot;pre-line-note-ref&quot; id=&quot;pre-line-note-1-1-2-ref&quot; href=&quot;#pre-line-note-1-1-2&quot; aria-label=&quot;1&quot; aria-describedby=&quot;pre-line-note-1-1-2&quot;&gt;&lt;/a&gt;
+&lt;/span&gt;&lt;span class=&quot;pre-lines-emphasis&quot;&gt;&lt;span class=&quot;pre-line-range pre-line-has-end-note&quot; data-pre-line-note-from=&quot;3&quot; data-pre-line-note-to=&quot;5&quot;&gt;&lt;span class=&quot;pre-line-content&quot; aria-describedby=&quot;pre-line-note-1-1-3&quot;&gt;&lt;span class=&quot;pre-line&quot;&gt;&lt;span class=&quot;line&quot;&gt;&lt;span style=&quot;color:var(--rf-syntax-keyword)&quot;&gt;  if&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt; (&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-variable)&quot;&gt;names&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;.&lt;/span&gt;&lt;span style=&quot;color:var(--rf-code-fg)&quot;&gt;length &lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;===&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-number)&quot;&gt; 0&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;)&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt; {&lt;/span&gt;&lt;/span&gt;
+&lt;/span&gt;&lt;span class=&quot;pre-line&quot;&gt;&lt;span class=&quot;line&quot;&gt;&lt;span style=&quot;color:var(--rf-syntax-keyword)&quot;&gt;    return&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt; &quot;&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-string)&quot;&gt;著者不明&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;&quot;&lt;/span&gt;&lt;/span&gt;
+&lt;/span&gt;&lt;span class=&quot;pre-line&quot;&gt;&lt;span class=&quot;line&quot;&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;  }&lt;/span&gt;&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;a class=&quot;pre-line-note-ref&quot; id=&quot;pre-line-note-1-1-3-ref&quot; href=&quot;#pre-line-note-1-1-3&quot; aria-label=&quot;2&quot; aria-describedby=&quot;pre-line-note-1-1-3&quot;&gt;&lt;/a&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&quot;pre-line pre-line-has-end-note&quot; data-pre-line-note-from=&quot;6&quot; data-pre-line-note-to=&quot;6&quot;&gt;&lt;span class=&quot;pre-line-content&quot; aria-describedby=&quot;pre-line-note-1-1-6&quot;&gt;&lt;span class=&quot;line&quot;&gt;&lt;span style=&quot;color:var(--rf-syntax-keyword)&quot;&gt;  return&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-variable)&quot;&gt; names&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;.&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-title)&quot;&gt;join&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;(&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;&quot;&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-string)&quot;&gt;、&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;&quot;&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;)&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;a class=&quot;pre-line-note-ref&quot; id=&quot;pre-line-note-1-1-6-ref&quot; href=&quot;#pre-line-note-1-1-6&quot; aria-label=&quot;3&quot; aria-describedby=&quot;pre-line-note-1-1-6&quot;&gt;&lt;/a&gt;
+&lt;/span&gt;&lt;span class=&quot;pre-line&quot;&gt;&lt;span class=&quot;line&quot;&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;}&lt;/span&gt;&lt;/span&gt;
+&lt;/span&gt;&lt;span class=&quot;line&quot;&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;ol class=&quot;pre-line-note-layer&quot; role=&quot;list&quot;&gt;&lt;li class=&quot;pre-line-note&quot; data-pre-line-note-from=&quot;2&quot; data-pre-line-note-to=&quot;2&quot; data-pre-line-note-label=&quot;2&quot; data-pre-row=&quot;2&quot;&gt;&lt;span id=&quot;pre-line-note-1-1-2&quot; role=&quot;note&quot; tabindex=&quot;-1&quot;&gt;空の名前を除く。&lt;/span&gt;&lt;a class=&quot;pre-line-note-back&quot; href=&quot;#pre-line-note-1-1-2-ref&quot; aria-label=&quot;↩ 1&quot;&gt;1&lt;/a&gt;&lt;/li&gt;&lt;li class=&quot;pre-line-note&quot; data-pre-line-note-from=&quot;3&quot; data-pre-line-note-to=&quot;5&quot; data-pre-line-note-label=&quot;3-5&quot; data-pre-row=&quot;3&quot;&gt;&lt;span id=&quot;pre-line-note-1-1-3&quot; role=&quot;note&quot; tabindex=&quot;-1&quot; data-pre-note-lines=&quot;3–5&quot;&gt;著者名がひとつも残らなければ、既定の表記を使う。&lt;/span&gt;&lt;a class=&quot;pre-line-note-back&quot; href=&quot;#pre-line-note-1-1-3-ref&quot; aria-label=&quot;↩ 2&quot;&gt;2&lt;/a&gt;&lt;/li&gt;&lt;li class=&quot;pre-line-note&quot; data-pre-line-note-from=&quot;6&quot; data-pre-line-note-to=&quot;6&quot; data-pre-line-note-label=&quot;6&quot; data-pre-row=&quot;4&quot;&gt;&lt;span id=&quot;pre-line-note-1-1-6&quot; role=&quot;note&quot; tabindex=&quot;-1&quot;&gt;書籍に記載された順に著者名を並べる。&lt;/span&gt;&lt;a class=&quot;pre-line-note-back&quot; href=&quot;#pre-line-note-1-1-6-ref&quot; aria-label=&quot;↩ 3&quot;&gt;3&lt;/a&gt;&lt;/li&gt;&lt;/ol&gt;&lt;/div&gt;</code></pre></details></div>
+    <div class="render-hljs"><div class="preview" lang="ja"><div class="pre-wrapper-line-notes" data-pre-line-notes-layout="grid" data-pre-row-count="5"><pre data-pre-wrap="true"><code class="language-typescript" data-pre-start="1" data-pre-emphasis="3-5" data-pre-line-notes="true"><span class="pre-line"><span class="hljs-keyword">function</span> <span class="hljs-title function_">formatAuthors</span>(<span class="hljs-params"><span class="hljs-attr">book</span>: <span class="hljs-title class_">Book</span></span>) {
+</span><span class="pre-line pre-line-has-end-note" data-pre-line-note-from="2" data-pre-line-note-to="2"><span class="pre-line-content" aria-describedby="pre-line-note-1-9-2">  <span class="hljs-keyword">const</span> names = book.<span class="hljs-property">authors</span>.<span class="hljs-title function_">map</span>(<span class="hljs-function"><span class="hljs-params">author</span> =&gt;</span> author.<span class="hljs-property">name</span>.<span class="hljs-title function_">trim</span>()).<span class="hljs-title function_">filter</span>(<span class="hljs-function"><span class="hljs-params">name</span> =&gt;</span> name.<span class="hljs-property">length</span> &gt; <span class="hljs-number">0</span>)</span><a class="pre-line-note-ref" id="pre-line-note-1-9-2-ref" href="#pre-line-note-1-9-2" aria-label="1" aria-describedby="pre-line-note-1-9-2"></a>
+</span><span class="pre-lines-emphasis"><span class="pre-line-range pre-line-has-end-note" data-pre-line-note-from="3" data-pre-line-note-to="5"><span class="pre-line-content" aria-describedby="pre-line-note-1-9-3"><span class="pre-line">  <span class="hljs-keyword">if</span> (names.<span class="hljs-property">length</span> === <span class="hljs-number">0</span>) {
+</span><span class="pre-line">    <span class="hljs-keyword">return</span> <span class="hljs-string">&quot;著者不明&quot;</span>
+</span><span class="pre-line">  }
+</span></span><a class="pre-line-note-ref" id="pre-line-note-1-9-3-ref" href="#pre-line-note-1-9-3" aria-label="2" aria-describedby="pre-line-note-1-9-3"></a></span></span><span class="pre-line pre-line-has-end-note" data-pre-line-note-from="6" data-pre-line-note-to="6"><span class="pre-line-content" aria-describedby="pre-line-note-1-9-6">  <span class="hljs-keyword">return</span> names.<span class="hljs-title function_">join</span>(<span class="hljs-string">&quot;、&quot;</span>)</span><a class="pre-line-note-ref" id="pre-line-note-1-9-6-ref" href="#pre-line-note-1-9-6" aria-label="3" aria-describedby="pre-line-note-1-9-6"></a>
+</span><span class="pre-line">}
+</span></code></pre><ol class="pre-line-note-layer" role="list"><li class="pre-line-note" data-pre-line-note-from="2" data-pre-line-note-to="2" data-pre-line-note-label="2" data-pre-row="2"><span id="pre-line-note-1-9-2" role="note" tabindex="-1">空の名前を除く。</span><a class="pre-line-note-back" href="#pre-line-note-1-9-2-ref" aria-label="↩ 1">1</a></li><li class="pre-line-note" data-pre-line-note-from="3" data-pre-line-note-to="5" data-pre-line-note-label="3-5" data-pre-row="3"><span id="pre-line-note-1-9-3" role="note" tabindex="-1" data-pre-note-lines="3–5">著者名がひとつも残らなければ、既定の表記を使う。</span><a class="pre-line-note-back" href="#pre-line-note-1-9-3-ref" aria-label="↩ 2">2</a></li><li class="pre-line-note" data-pre-line-note-from="6" data-pre-line-note-to="6" data-pre-line-note-label="6" data-pre-row="4"><span id="pre-line-note-1-9-6" role="note" tabindex="-1">書籍に記載された順に著者名を並べる。</span><a class="pre-line-note-back" href="#pre-line-note-1-9-6-ref" aria-label="↩ 3">3</a></li></ol></div></div>
+  <details><summary>HTML</summary><pre><code>&lt;div class=&quot;pre-wrapper-line-notes&quot; data-pre-line-notes-layout=&quot;grid&quot; data-pre-row-count=&quot;5&quot;&gt;&lt;pre data-pre-wrap=&quot;true&quot;&gt;&lt;code class=&quot;language-typescript&quot; data-pre-start=&quot;1&quot; data-pre-emphasis=&quot;3-5&quot; data-pre-line-notes=&quot;true&quot;&gt;&lt;span class=&quot;pre-line&quot;&gt;&lt;span class=&quot;hljs-keyword&quot;&gt;function&lt;/span&gt; &lt;span class=&quot;hljs-title function_&quot;&gt;formatAuthors&lt;/span&gt;(&lt;span class=&quot;hljs-params&quot;&gt;&lt;span class=&quot;hljs-attr&quot;&gt;book&lt;/span&gt;: &lt;span class=&quot;hljs-title class_&quot;&gt;Book&lt;/span&gt;&lt;/span&gt;) {
+&lt;/span&gt;&lt;span class=&quot;pre-line pre-line-has-end-note&quot; data-pre-line-note-from=&quot;2&quot; data-pre-line-note-to=&quot;2&quot;&gt;&lt;span class=&quot;pre-line-content&quot; aria-describedby=&quot;pre-line-note-1-9-2&quot;&gt;  &lt;span class=&quot;hljs-keyword&quot;&gt;const&lt;/span&gt; names = book.&lt;span class=&quot;hljs-property&quot;&gt;authors&lt;/span&gt;.&lt;span class=&quot;hljs-title function_&quot;&gt;map&lt;/span&gt;(&lt;span class=&quot;hljs-function&quot;&gt;&lt;span class=&quot;hljs-params&quot;&gt;author&lt;/span&gt; =&amp;gt;&lt;/span&gt; author.&lt;span class=&quot;hljs-property&quot;&gt;name&lt;/span&gt;.&lt;span class=&quot;hljs-title function_&quot;&gt;trim&lt;/span&gt;()).&lt;span class=&quot;hljs-title function_&quot;&gt;filter&lt;/span&gt;(&lt;span class=&quot;hljs-function&quot;&gt;&lt;span class=&quot;hljs-params&quot;&gt;name&lt;/span&gt; =&amp;gt;&lt;/span&gt; name.&lt;span class=&quot;hljs-property&quot;&gt;length&lt;/span&gt; &amp;gt; &lt;span class=&quot;hljs-number&quot;&gt;0&lt;/span&gt;)&lt;/span&gt;&lt;a class=&quot;pre-line-note-ref&quot; id=&quot;pre-line-note-1-9-2-ref&quot; href=&quot;#pre-line-note-1-9-2&quot; aria-label=&quot;1&quot; aria-describedby=&quot;pre-line-note-1-9-2&quot;&gt;&lt;/a&gt;
+&lt;/span&gt;&lt;span class=&quot;pre-lines-emphasis&quot;&gt;&lt;span class=&quot;pre-line-range pre-line-has-end-note&quot; data-pre-line-note-from=&quot;3&quot; data-pre-line-note-to=&quot;5&quot;&gt;&lt;span class=&quot;pre-line-content&quot; aria-describedby=&quot;pre-line-note-1-9-3&quot;&gt;&lt;span class=&quot;pre-line&quot;&gt;  &lt;span class=&quot;hljs-keyword&quot;&gt;if&lt;/span&gt; (names.&lt;span class=&quot;hljs-property&quot;&gt;length&lt;/span&gt; === &lt;span class=&quot;hljs-number&quot;&gt;0&lt;/span&gt;) {
+&lt;/span&gt;&lt;span class=&quot;pre-line&quot;&gt;    &lt;span class=&quot;hljs-keyword&quot;&gt;return&lt;/span&gt; &lt;span class=&quot;hljs-string&quot;&gt;&amp;quot;著者不明&amp;quot;&lt;/span&gt;
+&lt;/span&gt;&lt;span class=&quot;pre-line&quot;&gt;  }
+&lt;/span&gt;&lt;/span&gt;&lt;a class=&quot;pre-line-note-ref&quot; id=&quot;pre-line-note-1-9-3-ref&quot; href=&quot;#pre-line-note-1-9-3&quot; aria-label=&quot;2&quot; aria-describedby=&quot;pre-line-note-1-9-3&quot;&gt;&lt;/a&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&quot;pre-line pre-line-has-end-note&quot; data-pre-line-note-from=&quot;6&quot; data-pre-line-note-to=&quot;6&quot;&gt;&lt;span class=&quot;pre-line-content&quot; aria-describedby=&quot;pre-line-note-1-9-6&quot;&gt;  &lt;span class=&quot;hljs-keyword&quot;&gt;return&lt;/span&gt; names.&lt;span class=&quot;hljs-title function_&quot;&gt;join&lt;/span&gt;(&lt;span class=&quot;hljs-string&quot;&gt;&amp;quot;、&amp;quot;&lt;/span&gt;)&lt;/span&gt;&lt;a class=&quot;pre-line-note-ref&quot; id=&quot;pre-line-note-1-9-6-ref&quot; href=&quot;#pre-line-note-1-9-6&quot; aria-label=&quot;3&quot; aria-describedby=&quot;pre-line-note-1-9-6&quot;&gt;&lt;/a&gt;
+&lt;/span&gt;&lt;span class=&quot;pre-line&quot;&gt;}
+&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;ol class=&quot;pre-line-note-layer&quot; role=&quot;list&quot;&gt;&lt;li class=&quot;pre-line-note&quot; data-pre-line-note-from=&quot;2&quot; data-pre-line-note-to=&quot;2&quot; data-pre-line-note-label=&quot;2&quot; data-pre-row=&quot;2&quot;&gt;&lt;span id=&quot;pre-line-note-1-9-2&quot; role=&quot;note&quot; tabindex=&quot;-1&quot;&gt;空の名前を除く。&lt;/span&gt;&lt;a class=&quot;pre-line-note-back&quot; href=&quot;#pre-line-note-1-9-2-ref&quot; aria-label=&quot;↩ 1&quot;&gt;1&lt;/a&gt;&lt;/li&gt;&lt;li class=&quot;pre-line-note&quot; data-pre-line-note-from=&quot;3&quot; data-pre-line-note-to=&quot;5&quot; data-pre-line-note-label=&quot;3-5&quot; data-pre-row=&quot;3&quot;&gt;&lt;span id=&quot;pre-line-note-1-9-3&quot; role=&quot;note&quot; tabindex=&quot;-1&quot; data-pre-note-lines=&quot;3–5&quot;&gt;著者名がひとつも残らなければ、既定の表記を使う。&lt;/span&gt;&lt;a class=&quot;pre-line-note-back&quot; href=&quot;#pre-line-note-1-9-3-ref&quot; aria-label=&quot;↩ 2&quot;&gt;2&lt;/a&gt;&lt;/li&gt;&lt;li class=&quot;pre-line-note&quot; data-pre-line-note-from=&quot;6&quot; data-pre-line-note-to=&quot;6&quot; data-pre-line-note-label=&quot;6&quot; data-pre-row=&quot;4&quot;&gt;&lt;span id=&quot;pre-line-note-1-9-6&quot; role=&quot;note&quot; tabindex=&quot;-1&quot;&gt;書籍に記載された順に著者名を並べる。&lt;/span&gt;&lt;a class=&quot;pre-line-note-back&quot; href=&quot;#pre-line-note-1-9-6-ref&quot; aria-label=&quot;↩ 3&quot;&gt;3&lt;/a&gt;&lt;/li&gt;&lt;/ol&gt;&lt;/div&gt;</code></pre></details></div>
+    <div class="render-plain"><div class="preview" lang="ja"><div class="pre-wrapper-line-notes" data-pre-line-notes-layout="grid" data-pre-row-count="5"><pre data-pre-wrap="true"><code class="language-typescript" data-pre-start="1" data-pre-emphasis="3-5" data-pre-line-notes="true"><span class="pre-line">function formatAuthors(book: Book) {
+</span><span class="pre-line pre-line-has-end-note" data-pre-line-note-from="2" data-pre-line-note-to="2"><span class="pre-line-content" aria-describedby="pre-line-note-1-10-2">  const names = book.authors.map(author =&gt; author.name.trim()).filter(name =&gt; name.length &gt; 0)</span><a class="pre-line-note-ref" id="pre-line-note-1-10-2-ref" href="#pre-line-note-1-10-2" aria-label="1" aria-describedby="pre-line-note-1-10-2"></a>
+</span><span class="pre-lines-emphasis"><span class="pre-line-range pre-line-has-end-note" data-pre-line-note-from="3" data-pre-line-note-to="5"><span class="pre-line-content" aria-describedby="pre-line-note-1-10-3"><span class="pre-line">  if (names.length === 0) {
+</span><span class="pre-line">    return &quot;著者不明&quot;
+</span><span class="pre-line">  }
+</span></span><a class="pre-line-note-ref" id="pre-line-note-1-10-3-ref" href="#pre-line-note-1-10-3" aria-label="2" aria-describedby="pre-line-note-1-10-3"></a></span></span><span class="pre-line pre-line-has-end-note" data-pre-line-note-from="6" data-pre-line-note-to="6"><span class="pre-line-content" aria-describedby="pre-line-note-1-10-6">  return names.join(&quot;、&quot;)</span><a class="pre-line-note-ref" id="pre-line-note-1-10-6-ref" href="#pre-line-note-1-10-6" aria-label="3" aria-describedby="pre-line-note-1-10-6"></a>
+</span><span class="pre-line">}
+</span></code></pre><ol class="pre-line-note-layer" role="list"><li class="pre-line-note" data-pre-line-note-from="2" data-pre-line-note-to="2" data-pre-line-note-label="2" data-pre-row="2"><span id="pre-line-note-1-10-2" role="note" tabindex="-1">空の名前を除く。</span><a class="pre-line-note-back" href="#pre-line-note-1-10-2-ref" aria-label="↩ 1">1</a></li><li class="pre-line-note" data-pre-line-note-from="3" data-pre-line-note-to="5" data-pre-line-note-label="3-5" data-pre-row="3"><span id="pre-line-note-1-10-3" role="note" tabindex="-1" data-pre-note-lines="3–5">著者名がひとつも残らなければ、既定の表記を使う。</span><a class="pre-line-note-back" href="#pre-line-note-1-10-3-ref" aria-label="↩ 2">2</a></li><li class="pre-line-note" data-pre-line-note-from="6" data-pre-line-note-to="6" data-pre-line-note-label="6" data-pre-row="4"><span id="pre-line-note-1-10-6" role="note" tabindex="-1">書籍に記載された順に著者名を並べる。</span><a class="pre-line-note-back" href="#pre-line-note-1-10-6-ref" aria-label="↩ 3">3</a></li></ol></div></div>
+  <details><summary>HTML</summary><pre><code>&lt;div class=&quot;pre-wrapper-line-notes&quot; data-pre-line-notes-layout=&quot;grid&quot; data-pre-row-count=&quot;5&quot;&gt;&lt;pre data-pre-wrap=&quot;true&quot;&gt;&lt;code class=&quot;language-typescript&quot; data-pre-start=&quot;1&quot; data-pre-emphasis=&quot;3-5&quot; data-pre-line-notes=&quot;true&quot;&gt;&lt;span class=&quot;pre-line&quot;&gt;function formatAuthors(book: Book) {
+&lt;/span&gt;&lt;span class=&quot;pre-line pre-line-has-end-note&quot; data-pre-line-note-from=&quot;2&quot; data-pre-line-note-to=&quot;2&quot;&gt;&lt;span class=&quot;pre-line-content&quot; aria-describedby=&quot;pre-line-note-1-10-2&quot;&gt;  const names = book.authors.map(author =&amp;gt; author.name.trim()).filter(name =&amp;gt; name.length &amp;gt; 0)&lt;/span&gt;&lt;a class=&quot;pre-line-note-ref&quot; id=&quot;pre-line-note-1-10-2-ref&quot; href=&quot;#pre-line-note-1-10-2&quot; aria-label=&quot;1&quot; aria-describedby=&quot;pre-line-note-1-10-2&quot;&gt;&lt;/a&gt;
+&lt;/span&gt;&lt;span class=&quot;pre-lines-emphasis&quot;&gt;&lt;span class=&quot;pre-line-range pre-line-has-end-note&quot; data-pre-line-note-from=&quot;3&quot; data-pre-line-note-to=&quot;5&quot;&gt;&lt;span class=&quot;pre-line-content&quot; aria-describedby=&quot;pre-line-note-1-10-3&quot;&gt;&lt;span class=&quot;pre-line&quot;&gt;  if (names.length === 0) {
+&lt;/span&gt;&lt;span class=&quot;pre-line&quot;&gt;    return &amp;quot;著者不明&amp;quot;
+&lt;/span&gt;&lt;span class=&quot;pre-line&quot;&gt;  }
+&lt;/span&gt;&lt;/span&gt;&lt;a class=&quot;pre-line-note-ref&quot; id=&quot;pre-line-note-1-10-3-ref&quot; href=&quot;#pre-line-note-1-10-3&quot; aria-label=&quot;2&quot; aria-describedby=&quot;pre-line-note-1-10-3&quot;&gt;&lt;/a&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&quot;pre-line pre-line-has-end-note&quot; data-pre-line-note-from=&quot;6&quot; data-pre-line-note-to=&quot;6&quot;&gt;&lt;span class=&quot;pre-line-content&quot; aria-describedby=&quot;pre-line-note-1-10-6&quot;&gt;  return names.join(&amp;quot;、&amp;quot;)&lt;/span&gt;&lt;a class=&quot;pre-line-note-ref&quot; id=&quot;pre-line-note-1-10-6-ref&quot; href=&quot;#pre-line-note-1-10-6&quot; aria-label=&quot;3&quot; aria-describedby=&quot;pre-line-note-1-10-6&quot;&gt;&lt;/a&gt;
+&lt;/span&gt;&lt;span class=&quot;pre-line&quot;&gt;}
+&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;ol class=&quot;pre-line-note-layer&quot; role=&quot;list&quot;&gt;&lt;li class=&quot;pre-line-note&quot; data-pre-line-note-from=&quot;2&quot; data-pre-line-note-to=&quot;2&quot; data-pre-line-note-label=&quot;2&quot; data-pre-row=&quot;2&quot;&gt;&lt;span id=&quot;pre-line-note-1-10-2&quot; role=&quot;note&quot; tabindex=&quot;-1&quot;&gt;空の名前を除く。&lt;/span&gt;&lt;a class=&quot;pre-line-note-back&quot; href=&quot;#pre-line-note-1-10-2-ref&quot; aria-label=&quot;↩ 1&quot;&gt;1&lt;/a&gt;&lt;/li&gt;&lt;li class=&quot;pre-line-note&quot; data-pre-line-note-from=&quot;3&quot; data-pre-line-note-to=&quot;5&quot; data-pre-line-note-label=&quot;3-5&quot; data-pre-row=&quot;3&quot;&gt;&lt;span id=&quot;pre-line-note-1-10-3&quot; role=&quot;note&quot; tabindex=&quot;-1&quot; data-pre-note-lines=&quot;3–5&quot;&gt;著者名がひとつも残らなければ、既定の表記を使う。&lt;/span&gt;&lt;a class=&quot;pre-line-note-back&quot; href=&quot;#pre-line-note-1-10-3-ref&quot; aria-label=&quot;↩ 2&quot;&gt;2&lt;/a&gt;&lt;/li&gt;&lt;li class=&quot;pre-line-note&quot; data-pre-line-note-from=&quot;6&quot; data-pre-line-note-to=&quot;6&quot; data-pre-line-note-label=&quot;6&quot; data-pre-row=&quot;4&quot;&gt;&lt;span id=&quot;pre-line-note-1-10-6&quot; role=&quot;note&quot; tabindex=&quot;-1&quot;&gt;書籍に記載された順に著者名を並べる。&lt;/span&gt;&lt;a class=&quot;pre-line-note-back&quot; href=&quot;#pre-line-note-1-10-6-ref&quot; aria-label=&quot;↩ 3&quot;&gt;3&lt;/a&gt;&lt;/li&gt;&lt;/ol&gt;&lt;/div&gt;</code></pre></details></div>
+  </fieldset>
+  <details><summary>Markdown</summary><pre><code>~~~typescript {start=1 wrap em-lines=&quot;3-5&quot;}
+function formatAuthors(book: Book) {
+  const names = book.authors.map(author =&gt; author.name.trim()).filter(name =&gt; name.length &gt; 0) // 空の名前を除く。 {note}
+  // 著者名がひとつも残らなければ、既定の表記を使う。 {note-start}
+  if (names.length === 0) {
+    return &quot;著者不明&quot;
+  } // {note-end}
+  return names.join(&quot;、&quot;) // [^order]
+}
+~~~
+~~~line-notes
+[^order]: 書籍に記載された順に著者名を並べる。
+~~~</code></pre></details>
+</section>
+<section>
+  <h2>Standalone comments in Python</h2>
+  <div class="preview"><div class="pre-wrapper-line-notes" data-pre-line-notes-layout="grid" data-pre-row-count="3"><pre class="shiki rf-basic" data-pre-wrap="true" style="background-color:var(--rf-code-bg);color:var(--rf-code-fg)" tabindex="0"><code class="language-python" data-pre-line-notes="true"><span class="pre-line"><span class="line"><span style="color:var(--rf-syntax-keyword)">def</span><span style="color:var(--rf-syntax-title)"> get_title</span><span style="color:var(--rf-syntax-punctuation)">(</span><span style="color:var(--rf-syntax-variable)">book</span><span style="color:var(--rf-syntax-punctuation)">):</span></span>
+</span><span class="pre-line pre-line-has-end-note" data-pre-line-note-from="2" data-pre-line-note-to="2"><span class="pre-line-content" aria-describedby="pre-line-note-15-2-2"><span class="line"><span style="color:var(--rf-code-fg)">    title </span><span style="color:var(--rf-syntax-punctuation)">=</span><span style="color:var(--rf-code-fg)"> book</span><span style="color:var(--rf-syntax-punctuation)">[</span><span style="color:var(--rf-syntax-punctuation)">"</span><span style="color:var(--rf-syntax-string)">title</span><span style="color:var(--rf-syntax-punctuation)">"</span><span style="color:var(--rf-syntax-punctuation)">].</span><span style="color:var(--rf-code-fg)">strip</span><span style="color:var(--rf-syntax-punctuation)">()</span></span></span><a class="pre-line-note-ref" id="pre-line-note-15-2-2-ref" href="#pre-line-note-15-2-2" aria-label="1" aria-describedby="pre-line-note-15-2-2"></a>
+</span><span class="pre-line pre-line-has-end-note" data-pre-line-note-from="3" data-pre-line-note-to="3"><span class="pre-line-content" aria-describedby="pre-line-note-15-2-3"><span class="line"><span style="color:var(--rf-syntax-keyword)">    return</span><span style="color:var(--rf-code-fg)"> title </span><span style="color:var(--rf-syntax-punctuation)">or</span><span style="color:var(--rf-syntax-punctuation)"> "</span><span style="color:var(--rf-syntax-string)">Untitled</span><span style="color:var(--rf-syntax-punctuation)">"</span></span></span><a class="pre-line-note-ref" id="pre-line-note-15-2-3-ref" href="#pre-line-note-15-2-3" aria-label="2" aria-describedby="pre-line-note-15-2-3"></a>
+</span><span class="line"></span></code></pre><ol class="pre-line-note-layer" role="list"><li class="pre-line-note" data-pre-line-note-from="2" data-pre-line-note-to="2" data-pre-line-note-label="2" data-pre-row="2"><span id="pre-line-note-15-2-2" role="note" tabindex="-1">Remove surrounding spaces.</span><a class="pre-line-note-back" href="#pre-line-note-15-2-2-ref" aria-label="↩ 1">1</a></li><li class="pre-line-note" data-pre-line-note-from="3" data-pre-line-note-to="3" data-pre-line-note-label="3" data-pre-row="3"><span id="pre-line-note-15-2-3" role="note" tabindex="-1">Supply a title for a blank field.</span><a class="pre-line-note-back" href="#pre-line-note-15-2-3-ref" aria-label="↩ 2">2</a></li></ol></div></div>
+  <details><summary>HTML</summary><pre><code>&lt;div class=&quot;pre-wrapper-line-notes&quot; data-pre-line-notes-layout=&quot;grid&quot; data-pre-row-count=&quot;3&quot;&gt;&lt;pre class=&quot;shiki rf-basic&quot; data-pre-wrap=&quot;true&quot; style=&quot;background-color:var(--rf-code-bg);color:var(--rf-code-fg)&quot; tabindex=&quot;0&quot;&gt;&lt;code class=&quot;language-python&quot; data-pre-line-notes=&quot;true&quot;&gt;&lt;span class=&quot;pre-line&quot;&gt;&lt;span class=&quot;line&quot;&gt;&lt;span style=&quot;color:var(--rf-syntax-keyword)&quot;&gt;def&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-title)&quot;&gt; get_title&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;(&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-variable)&quot;&gt;book&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;):&lt;/span&gt;&lt;/span&gt;
+&lt;/span&gt;&lt;span class=&quot;pre-line pre-line-has-end-note&quot; data-pre-line-note-from=&quot;2&quot; data-pre-line-note-to=&quot;2&quot;&gt;&lt;span class=&quot;pre-line-content&quot; aria-describedby=&quot;pre-line-note-15-2-2&quot;&gt;&lt;span class=&quot;line&quot;&gt;&lt;span style=&quot;color:var(--rf-code-fg)&quot;&gt;    title &lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;=&lt;/span&gt;&lt;span style=&quot;color:var(--rf-code-fg)&quot;&gt; book&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;[&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;&quot;&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-string)&quot;&gt;title&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;&quot;&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;].&lt;/span&gt;&lt;span style=&quot;color:var(--rf-code-fg)&quot;&gt;strip&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;()&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;a class=&quot;pre-line-note-ref&quot; id=&quot;pre-line-note-15-2-2-ref&quot; href=&quot;#pre-line-note-15-2-2&quot; aria-label=&quot;1&quot; aria-describedby=&quot;pre-line-note-15-2-2&quot;&gt;&lt;/a&gt;
+&lt;/span&gt;&lt;span class=&quot;pre-line pre-line-has-end-note&quot; data-pre-line-note-from=&quot;3&quot; data-pre-line-note-to=&quot;3&quot;&gt;&lt;span class=&quot;pre-line-content&quot; aria-describedby=&quot;pre-line-note-15-2-3&quot;&gt;&lt;span class=&quot;line&quot;&gt;&lt;span style=&quot;color:var(--rf-syntax-keyword)&quot;&gt;    return&lt;/span&gt;&lt;span style=&quot;color:var(--rf-code-fg)&quot;&gt; title &lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;or&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt; &quot;&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-string)&quot;&gt;Untitled&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;&quot;&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;a class=&quot;pre-line-note-ref&quot; id=&quot;pre-line-note-15-2-3-ref&quot; href=&quot;#pre-line-note-15-2-3&quot; aria-label=&quot;2&quot; aria-describedby=&quot;pre-line-note-15-2-3&quot;&gt;&lt;/a&gt;
+&lt;/span&gt;&lt;span class=&quot;line&quot;&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;ol class=&quot;pre-line-note-layer&quot; role=&quot;list&quot;&gt;&lt;li class=&quot;pre-line-note&quot; data-pre-line-note-from=&quot;2&quot; data-pre-line-note-to=&quot;2&quot; data-pre-line-note-label=&quot;2&quot; data-pre-row=&quot;2&quot;&gt;&lt;span id=&quot;pre-line-note-15-2-2&quot; role=&quot;note&quot; tabindex=&quot;-1&quot;&gt;Remove surrounding spaces.&lt;/span&gt;&lt;a class=&quot;pre-line-note-back&quot; href=&quot;#pre-line-note-15-2-2-ref&quot; aria-label=&quot;↩ 1&quot;&gt;1&lt;/a&gt;&lt;/li&gt;&lt;li class=&quot;pre-line-note&quot; data-pre-line-note-from=&quot;3&quot; data-pre-line-note-to=&quot;3&quot; data-pre-line-note-label=&quot;3&quot; data-pre-row=&quot;3&quot;&gt;&lt;span id=&quot;pre-line-note-15-2-3&quot; role=&quot;note&quot; tabindex=&quot;-1&quot;&gt;Supply a title for a blank field.&lt;/span&gt;&lt;a class=&quot;pre-line-note-back&quot; href=&quot;#pre-line-note-15-2-3-ref&quot; aria-label=&quot;↩ 2&quot;&gt;2&lt;/a&gt;&lt;/li&gt;&lt;/ol&gt;&lt;/div&gt;</code></pre></details>
+  <details><summary>Markdown</summary><pre><code>~~~python {wrap}
+def get_title(book):
+    # Remove surrounding spaces. {note}
+    title = book[&quot;title&quot;].strip()
+    return title or &quot;Untitled&quot;  # Supply a title for a blank field. {note}
+~~~</code></pre></details>
+</section>
+<section>
+  <h2>A comment prefix without a language</h2>
+  <div class="preview"><div class="pre-wrapper-line-notes" data-pre-line-notes-layout="grid" data-pre-row-count="2"><pre data-pre-wrap="true"><code data-pre-comment-mark="#" data-pre-line-notes="true"><span class="pre-line"><span class="pre-line-comment"># This comment stays in the file.</span>
+</span><span class="pre-line pre-line-has-end-note" data-pre-line-note-from="2" data-pre-line-note-to="2"><span class="pre-line-content" aria-describedby="pre-line-note-22-3-2">limit = 10</span><a class="pre-line-note-ref" id="pre-line-note-22-3-2-ref" href="#pre-line-note-22-3-2" aria-label="1" aria-describedby="pre-line-note-22-3-2"></a>
+</span></code></pre><ol class="pre-line-note-layer" role="list"><li class="pre-line-note" data-pre-line-note-from="2" data-pre-line-note-to="2" data-pre-line-note-label="2" data-pre-row="2"><span id="pre-line-note-22-3-2" role="note" tabindex="-1">Limit the number of results.</span><a class="pre-line-note-back" href="#pre-line-note-22-3-2-ref" aria-label="↩ 1">1</a></li></ol></div></div>
+  <details><summary>HTML</summary><pre><code>&lt;div class=&quot;pre-wrapper-line-notes&quot; data-pre-line-notes-layout=&quot;grid&quot; data-pre-row-count=&quot;2&quot;&gt;&lt;pre data-pre-wrap=&quot;true&quot;&gt;&lt;code data-pre-comment-mark=&quot;#&quot; data-pre-line-notes=&quot;true&quot;&gt;&lt;span class=&quot;pre-line&quot;&gt;&lt;span class=&quot;pre-line-comment&quot;&gt;# This comment stays in the file.&lt;/span&gt;
+&lt;/span&gt;&lt;span class=&quot;pre-line pre-line-has-end-note&quot; data-pre-line-note-from=&quot;2&quot; data-pre-line-note-to=&quot;2&quot;&gt;&lt;span class=&quot;pre-line-content&quot; aria-describedby=&quot;pre-line-note-22-3-2&quot;&gt;limit = 10&lt;/span&gt;&lt;a class=&quot;pre-line-note-ref&quot; id=&quot;pre-line-note-22-3-2-ref&quot; href=&quot;#pre-line-note-22-3-2&quot; aria-label=&quot;1&quot; aria-describedby=&quot;pre-line-note-22-3-2&quot;&gt;&lt;/a&gt;
+&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;ol class=&quot;pre-line-note-layer&quot; role=&quot;list&quot;&gt;&lt;li class=&quot;pre-line-note&quot; data-pre-line-note-from=&quot;2&quot; data-pre-line-note-to=&quot;2&quot; data-pre-line-note-label=&quot;2&quot; data-pre-row=&quot;2&quot;&gt;&lt;span id=&quot;pre-line-note-22-3-2&quot; role=&quot;note&quot; tabindex=&quot;-1&quot;&gt;Limit the number of results.&lt;/span&gt;&lt;a class=&quot;pre-line-note-back&quot; href=&quot;#pre-line-note-22-3-2-ref&quot; aria-label=&quot;↩ 1&quot;&gt;1&lt;/a&gt;&lt;/li&gt;&lt;/ol&gt;&lt;/div&gt;</code></pre></details>
+  <details><summary>Markdown</summary><pre><code>~~~ {comment-mark=&quot;#&quot; wrap}
+# This comment stays in the file.
+# Limit the number of results. {note}
+limit = 10
+~~~</code></pre></details>
+</section>
+<section>
+  <h2>Notes on individual lines</h2>
+  <div class="preview"><div class="pre-wrapper-line-notes" data-pre-line-notes-layout="grid" data-pre-row-count="8"><pre class="shiki rf-basic" data-pre-wrap="true" style="background-color:var(--rf-code-bg);color:var(--rf-code-fg)" tabindex="0"><code class="language-typescript" data-pre-start="1" data-pre-line-notes="true"><span class="pre-line"><span class="line"><span style="color:var(--rf-syntax-keyword)">function</span><span style="color:var(--rf-syntax-title)"> getTitle</span><span style="color:var(--rf-syntax-punctuation)">(</span><span style="color:var(--rf-syntax-variable)">book</span><span style="color:var(--rf-syntax-keyword)">:</span><span style="color:var(--rf-syntax-type)"> Book</span><span style="color:var(--rf-syntax-punctuation)">)</span><span style="color:var(--rf-syntax-punctuation)"> {</span></span>
+</span><span class="pre-line pre-line-has-end-note" data-pre-line-note-from="2" data-pre-line-note-to="2"><span class="pre-line-content" aria-describedby="pre-line-note-28-4-2"><span class="line"><span style="color:var(--rf-syntax-keyword)">  const</span><span style="color:var(--rf-syntax-variable)"> title</span><span style="color:var(--rf-syntax-punctuation)"> =</span><span style="color:var(--rf-syntax-variable)"> book</span><span style="color:var(--rf-syntax-punctuation)">.</span><span style="color:var(--rf-syntax-variable)">title</span><span style="color:var(--rf-syntax-punctuation)">.</span><span style="color:var(--rf-syntax-title)">trim</span><span style="color:var(--rf-syntax-punctuation)">()</span></span></span><a class="pre-line-note-ref" id="pre-line-note-28-4-2-ref" href="#pre-line-note-28-4-2" aria-label="1" aria-describedby="pre-line-note-28-4-2"></a>
+</span><span class="pre-line"><span class="line"><span style="color:var(--rf-syntax-keyword)">  if</span><span style="color:var(--rf-syntax-punctuation)"> (!</span><span style="color:var(--rf-syntax-variable)">title</span><span style="color:var(--rf-syntax-punctuation)">)</span><span style="color:var(--rf-syntax-punctuation)"> {</span></span>
+</span><span class="pre-line pre-line-has-end-note" data-pre-line-note-from="4" data-pre-line-note-to="4"><span class="pre-line-content" aria-describedby="pre-line-note-28-4-4"><span class="line"><span style="color:var(--rf-syntax-keyword)">    return</span><span style="color:var(--rf-syntax-punctuation)"> "</span><span style="color:var(--rf-syntax-string)">Untitled</span><span style="color:var(--rf-syntax-punctuation)">"</span></span></span><a class="pre-line-note-ref" id="pre-line-note-28-4-4-ref" href="#pre-line-note-28-4-4" aria-label="2" aria-describedby="pre-line-note-28-4-4"></a>
+</span><span class="pre-line"><span class="line"><span style="color:var(--rf-syntax-punctuation)">  }</span></span>
+</span><span class="pre-line"><span class="line"></span>
+</span><span class="pre-line pre-line-has-end-note" data-pre-line-note-from="7" data-pre-line-note-to="7"><span class="pre-line-content" aria-describedby="pre-line-note-28-4-7"><span class="line"><span style="color:var(--rf-syntax-keyword)">  return</span><span style="color:var(--rf-syntax-variable)"> title</span></span></span><a class="pre-line-note-ref" id="pre-line-note-28-4-7-ref" href="#pre-line-note-28-4-7" aria-label="3" aria-describedby="pre-line-note-28-4-7"></a>
+</span><span class="pre-line"><span class="line"><span style="color:var(--rf-syntax-punctuation)">}</span></span>
+</span><span class="line"></span></code></pre><ol class="pre-line-note-layer" role="list"><li class="pre-line-note" data-pre-line-note-from="2" data-pre-line-note-to="2" data-pre-line-note-label="2" data-pre-row="2"><span id="pre-line-note-28-4-2" role="note" tabindex="-1">Remove surrounding spaces.</span><a class="pre-line-note-back" href="#pre-line-note-28-4-2-ref" aria-label="↩ 1">1</a></li><li class="pre-line-note" data-pre-line-note-from="4" data-pre-line-note-to="4" data-pre-line-note-label="4" data-pre-row="4"><span id="pre-line-note-28-4-4" role="note" tabindex="-1">Use a fallback for an empty title.</span><a class="pre-line-note-back" href="#pre-line-note-28-4-4-ref" aria-label="↩ 2">2</a></li><li class="pre-line-note" data-pre-line-note-from="7" data-pre-line-note-to="7" data-pre-line-note-label="7" data-pre-row="7"><span id="pre-line-note-28-4-7" role="note" tabindex="-1">Return the cleaned title.</span><a class="pre-line-note-back" href="#pre-line-note-28-4-7-ref" aria-label="↩ 3">3</a></li></ol></div></div>
+  <details><summary>HTML</summary><pre><code>&lt;div class=&quot;pre-wrapper-line-notes&quot; data-pre-line-notes-layout=&quot;grid&quot; data-pre-row-count=&quot;8&quot;&gt;&lt;pre class=&quot;shiki rf-basic&quot; data-pre-wrap=&quot;true&quot; style=&quot;background-color:var(--rf-code-bg);color:var(--rf-code-fg)&quot; tabindex=&quot;0&quot;&gt;&lt;code class=&quot;language-typescript&quot; data-pre-start=&quot;1&quot; data-pre-line-notes=&quot;true&quot;&gt;&lt;span class=&quot;pre-line&quot;&gt;&lt;span class=&quot;line&quot;&gt;&lt;span style=&quot;color:var(--rf-syntax-keyword)&quot;&gt;function&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-title)&quot;&gt; getTitle&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;(&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-variable)&quot;&gt;book&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-keyword)&quot;&gt;:&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-type)&quot;&gt; Book&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;)&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt; {&lt;/span&gt;&lt;/span&gt;
+&lt;/span&gt;&lt;span class=&quot;pre-line pre-line-has-end-note&quot; data-pre-line-note-from=&quot;2&quot; data-pre-line-note-to=&quot;2&quot;&gt;&lt;span class=&quot;pre-line-content&quot; aria-describedby=&quot;pre-line-note-28-4-2&quot;&gt;&lt;span class=&quot;line&quot;&gt;&lt;span style=&quot;color:var(--rf-syntax-keyword)&quot;&gt;  const&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-variable)&quot;&gt; title&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt; =&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-variable)&quot;&gt; book&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;.&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-variable)&quot;&gt;title&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;.&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-title)&quot;&gt;trim&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;()&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;a class=&quot;pre-line-note-ref&quot; id=&quot;pre-line-note-28-4-2-ref&quot; href=&quot;#pre-line-note-28-4-2&quot; aria-label=&quot;1&quot; aria-describedby=&quot;pre-line-note-28-4-2&quot;&gt;&lt;/a&gt;
+&lt;/span&gt;&lt;span class=&quot;pre-line&quot;&gt;&lt;span class=&quot;line&quot;&gt;&lt;span style=&quot;color:var(--rf-syntax-keyword)&quot;&gt;  if&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt; (!&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-variable)&quot;&gt;title&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;)&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt; {&lt;/span&gt;&lt;/span&gt;
+&lt;/span&gt;&lt;span class=&quot;pre-line pre-line-has-end-note&quot; data-pre-line-note-from=&quot;4&quot; data-pre-line-note-to=&quot;4&quot;&gt;&lt;span class=&quot;pre-line-content&quot; aria-describedby=&quot;pre-line-note-28-4-4&quot;&gt;&lt;span class=&quot;line&quot;&gt;&lt;span style=&quot;color:var(--rf-syntax-keyword)&quot;&gt;    return&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt; &quot;&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-string)&quot;&gt;Untitled&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;&quot;&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;a class=&quot;pre-line-note-ref&quot; id=&quot;pre-line-note-28-4-4-ref&quot; href=&quot;#pre-line-note-28-4-4&quot; aria-label=&quot;2&quot; aria-describedby=&quot;pre-line-note-28-4-4&quot;&gt;&lt;/a&gt;
+&lt;/span&gt;&lt;span class=&quot;pre-line&quot;&gt;&lt;span class=&quot;line&quot;&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;  }&lt;/span&gt;&lt;/span&gt;
+&lt;/span&gt;&lt;span class=&quot;pre-line&quot;&gt;&lt;span class=&quot;line&quot;&gt;&lt;/span&gt;
+&lt;/span&gt;&lt;span class=&quot;pre-line pre-line-has-end-note&quot; data-pre-line-note-from=&quot;7&quot; data-pre-line-note-to=&quot;7&quot;&gt;&lt;span class=&quot;pre-line-content&quot; aria-describedby=&quot;pre-line-note-28-4-7&quot;&gt;&lt;span class=&quot;line&quot;&gt;&lt;span style=&quot;color:var(--rf-syntax-keyword)&quot;&gt;  return&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-variable)&quot;&gt; title&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;a class=&quot;pre-line-note-ref&quot; id=&quot;pre-line-note-28-4-7-ref&quot; href=&quot;#pre-line-note-28-4-7&quot; aria-label=&quot;3&quot; aria-describedby=&quot;pre-line-note-28-4-7&quot;&gt;&lt;/a&gt;
+&lt;/span&gt;&lt;span class=&quot;pre-line&quot;&gt;&lt;span class=&quot;line&quot;&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;}&lt;/span&gt;&lt;/span&gt;
+&lt;/span&gt;&lt;span class=&quot;line&quot;&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;ol class=&quot;pre-line-note-layer&quot; role=&quot;list&quot;&gt;&lt;li class=&quot;pre-line-note&quot; data-pre-line-note-from=&quot;2&quot; data-pre-line-note-to=&quot;2&quot; data-pre-line-note-label=&quot;2&quot; data-pre-row=&quot;2&quot;&gt;&lt;span id=&quot;pre-line-note-28-4-2&quot; role=&quot;note&quot; tabindex=&quot;-1&quot;&gt;Remove surrounding spaces.&lt;/span&gt;&lt;a class=&quot;pre-line-note-back&quot; href=&quot;#pre-line-note-28-4-2-ref&quot; aria-label=&quot;↩ 1&quot;&gt;1&lt;/a&gt;&lt;/li&gt;&lt;li class=&quot;pre-line-note&quot; data-pre-line-note-from=&quot;4&quot; data-pre-line-note-to=&quot;4&quot; data-pre-line-note-label=&quot;4&quot; data-pre-row=&quot;4&quot;&gt;&lt;span id=&quot;pre-line-note-28-4-4&quot; role=&quot;note&quot; tabindex=&quot;-1&quot;&gt;Use a fallback for an empty title.&lt;/span&gt;&lt;a class=&quot;pre-line-note-back&quot; href=&quot;#pre-line-note-28-4-4-ref&quot; aria-label=&quot;↩ 2&quot;&gt;2&lt;/a&gt;&lt;/li&gt;&lt;li class=&quot;pre-line-note&quot; data-pre-line-note-from=&quot;7&quot; data-pre-line-note-to=&quot;7&quot; data-pre-line-note-label=&quot;7&quot; data-pre-row=&quot;7&quot;&gt;&lt;span id=&quot;pre-line-note-28-4-7&quot; role=&quot;note&quot; tabindex=&quot;-1&quot;&gt;Return the cleaned title.&lt;/span&gt;&lt;a class=&quot;pre-line-note-back&quot; href=&quot;#pre-line-note-28-4-7-ref&quot; aria-label=&quot;↩ 3&quot;&gt;3&lt;/a&gt;&lt;/li&gt;&lt;/ol&gt;&lt;/div&gt;</code></pre></details>
+  <details><summary>Markdown</summary><pre><code>~~~typescript {start=1 wrap}
+function getTitle(book: Book) {
+  const title = book.title.trim()
+  if (!title) {
+    return &quot;Untitled&quot;
+  }
 
-    <section>
-      <h2>Multiple short inline notes</h2>
-      <p class="section-note">This uses 10 varied code lines plus several short notes. Most notes use the default width, and one line narrows locally to <code>{width="8rem"}</code>.</p>
-      <div class="sample-grid">
-        <article class="panel source">
-          <h3>Markdown</h3>
-          <pre><code>```txt
-seed = read_primary_seed(config.primaryKey)
-normalized_alpha = normalize_value_alpha(seed, fallback_alpha_01)
-branch_id = select_branch_id(normalized_alpha)
-audit_log.push(branch_id)
-cache_key = build_cache_key(branch_id, normalized_alpha, region_east_1)
-cache.write(cache_key, normalized_alpha)
-dispatch_plan = create_dispatch_plan(cache_key, retry_window_short)
-emit_metric("alpha.normalize.commit")
-return finalize_alpha_result(dispatch_plan, normalized_alpha)
-cleanup_ephemeral_handles(cache_key)
-```
-```line-notes
-2: first normalize pass
-5: cache lookup key {width="8rem"}
-9: final return
-```</code></pre>
-        </article>
-        <article class="panel preview">
-          <h3>Preview</h3>
-          <div class="preview-scroller">
-            <div class="pre-wrapper-line-notes" data-pre-line-notes-layout="anchor"><pre><code class="language-txt" data-pre-line-notes="true"><span class="pre-line">seed = read_primary_seed(config.primaryKey)</span>
-<span class="pre-line pre-line-has-end-note" data-pre-line-note-from="2" data-pre-line-note-to="2"><span class="pre-line-content" style="anchor-name:--pre-line-note-2;" aria-describedby="sample-line-note-1-2">normalized_alpha = normalize_value_alpha(seed, fallback_alpha_01)</span></span>
-<span class="pre-line">branch_id = select_branch_id(normalized_alpha)</span>
-<span class="pre-line">audit_log.push(branch_id)</span>
-<span class="pre-line pre-line-has-end-note" data-pre-line-note-from="5" data-pre-line-note-to="5"><span class="pre-line-content" style="anchor-name:--pre-line-note-5;" aria-describedby="sample-line-note-1-5">cache_key = build_cache_key(branch_id, normalized_alpha, region_east_1)</span></span>
-<span class="pre-line">cache.write(cache_key, normalized_alpha)</span>
-<span class="pre-line">dispatch_plan = create_dispatch_plan(cache_key, retry_window_short)</span>
-<span class="pre-line">emit_metric(&quot;alpha.normalize.commit&quot;)</span>
-<span class="pre-line pre-line-has-end-note" data-pre-line-note-from="9" data-pre-line-note-to="9"><span class="pre-line-content" style="anchor-name:--pre-line-note-9;" aria-describedby="sample-line-note-1-9">return finalize_alpha_result(dispatch_plan, normalized_alpha)</span></span>
-<span class="pre-line">cleanup_ephemeral_handles(cache_key)</span>
-</code></pre><div class="pre-line-note-layer"><div id="sample-line-note-1-2" class="pre-line-note" role="note" data-pre-line-note-from="2" data-pre-line-note-to="2" data-pre-line-note-label="2" style="position-anchor:--pre-line-note-2;">first normalize pass</div><div id="sample-line-note-1-5" class="pre-line-note" role="note" data-pre-line-note-from="5" data-pre-line-note-to="5" data-pre-line-note-label="5" style="position-anchor:--pre-line-note-5; --line-note-width:8rem;">cache lookup key</div><div id="sample-line-note-1-9" class="pre-line-note" role="note" data-pre-line-note-from="9" data-pre-line-note-to="9" data-pre-line-note-label="9" style="position-anchor:--pre-line-note-9;">final return</div></div></div>
-          </div>
-        </article>
-        <article class="panel source">
-          <h3>HTML</h3>
-          <pre><code>&lt;div class=&quot;pre-wrapper-line-notes&quot; data-pre-line-notes-layout=&quot;anchor&quot;&gt;&lt;pre&gt;&lt;code class=&quot;language-txt&quot; data-pre-line-notes=&quot;true&quot;&gt;&lt;span class=&quot;pre-line&quot;&gt;seed = read_primary_seed(config.primaryKey)&lt;/span&gt;
-&lt;span class=&quot;pre-line pre-line-has-end-note&quot; data-pre-line-note-from=&quot;2&quot; data-pre-line-note-to=&quot;2&quot;&gt;&lt;span class=&quot;pre-line-content&quot; style=&quot;anchor-name:--pre-line-note-2;&quot; aria-describedby=&quot;sample-line-note-1-2&quot;&gt;normalized_alpha = normalize_value_alpha(seed, fallback_alpha_01)&lt;/span&gt;&lt;/span&gt;
-&lt;span class=&quot;pre-line&quot;&gt;branch_id = select_branch_id(normalized_alpha)&lt;/span&gt;
-&lt;span class=&quot;pre-line&quot;&gt;audit_log.push(branch_id)&lt;/span&gt;
-&lt;span class=&quot;pre-line pre-line-has-end-note&quot; data-pre-line-note-from=&quot;5&quot; data-pre-line-note-to=&quot;5&quot;&gt;&lt;span class=&quot;pre-line-content&quot; style=&quot;anchor-name:--pre-line-note-5;&quot; aria-describedby=&quot;sample-line-note-1-5&quot;&gt;cache_key = build_cache_key(branch_id, normalized_alpha, region_east_1)&lt;/span&gt;&lt;/span&gt;
-&lt;span class=&quot;pre-line&quot;&gt;cache.write(cache_key, normalized_alpha)&lt;/span&gt;
-&lt;span class=&quot;pre-line&quot;&gt;dispatch_plan = create_dispatch_plan(cache_key, retry_window_short)&lt;/span&gt;
-&lt;span class=&quot;pre-line&quot;&gt;emit_metric(&amp;quot;alpha.normalize.commit&amp;quot;)&lt;/span&gt;
-&lt;span class=&quot;pre-line pre-line-has-end-note&quot; data-pre-line-note-from=&quot;9&quot; data-pre-line-note-to=&quot;9&quot;&gt;&lt;span class=&quot;pre-line-content&quot; style=&quot;anchor-name:--pre-line-note-9;&quot; aria-describedby=&quot;sample-line-note-1-9&quot;&gt;return finalize_alpha_result(dispatch_plan, normalized_alpha)&lt;/span&gt;&lt;/span&gt;
-&lt;span class=&quot;pre-line&quot;&gt;cleanup_ephemeral_handles(cache_key)&lt;/span&gt;
-&lt;/code&gt;&lt;/pre&gt;&lt;div class=&quot;pre-line-note-layer&quot;&gt;&lt;div id=&quot;sample-line-note-1-2&quot; class=&quot;pre-line-note&quot; role=&quot;note&quot; data-pre-line-note-from=&quot;2&quot; data-pre-line-note-to=&quot;2&quot; data-pre-line-note-label=&quot;2&quot; style=&quot;position-anchor:--pre-line-note-2;&quot;&gt;first normalize pass&lt;/div&gt;&lt;div id=&quot;sample-line-note-1-5&quot; class=&quot;pre-line-note&quot; role=&quot;note&quot; data-pre-line-note-from=&quot;5&quot; data-pre-line-note-to=&quot;5&quot; data-pre-line-note-label=&quot;5&quot; style=&quot;position-anchor:--pre-line-note-5; --line-note-width:8rem;&quot;&gt;cache lookup key&lt;/div&gt;&lt;div id=&quot;sample-line-note-1-9&quot; class=&quot;pre-line-note&quot; role=&quot;note&quot; data-pre-line-note-from=&quot;9&quot; data-pre-line-note-to=&quot;9&quot; data-pre-line-note-label=&quot;9&quot; style=&quot;position-anchor:--pre-line-note-9;&quot;&gt;final return&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;</code></pre>
-        </article>
-      </div>
-    </section>
+  return title
+}
+~~~
+~~~line-notes
+2: Remove surrounding spaces.
+4: Use a fallback for an empty title.
+7: Return the cleaned title.
+~~~</code></pre></details>
+</section>
+<section>
+  <h2>Line ranges and wrapped code</h2>
+  <div class="preview"><div class="pre-wrapper-line-notes" data-pre-line-notes-layout="grid" data-pre-row-count="5"><pre class="shiki rf-basic" data-pre-wrap="true" data-pre-wrap-indent="2" style="background-color:var(--rf-code-bg);color:var(--rf-code-fg)" tabindex="0"><code class="language-typescript" data-pre-start="41" data-pre-emphasis="2-4" data-pre-line-notes="true"><span class="pre-line pre-line-has-end-note" data-pre-line-label="41" data-pre-line-note-from="1" data-pre-line-note-to="1"><span class="pre-line-content" aria-describedby="pre-line-note-44-5-1"><span class="line"><span style="color:var(--rf-syntax-keyword)">const</span><span style="color:var(--rf-syntax-variable)"> raw</span><span style="color:var(--rf-syntax-punctuation)"> =</span><span style="color:var(--rf-syntax-title)"> read</span><span style="color:var(--rf-syntax-punctuation)">(</span><span style="color:var(--rf-syntax-variable)">file</span><span style="color:var(--rf-syntax-punctuation)">)</span></span></span><a class="pre-line-note-ref" id="pre-line-note-44-5-1-ref" href="#pre-line-note-44-5-1" aria-label="1" aria-describedby="pre-line-note-44-5-1"></a>
+</span><span class="pre-lines-emphasis" data-pre-row-span="2"><span class="pre-line-range pre-line-has-end-note" data-pre-line-note-from="2" data-pre-line-note-to="3"><span class="pre-line-content" aria-describedby="pre-line-note-44-5-2"><span class="pre-line" data-pre-line-label="42"><span class="line"><span style="color:var(--rf-syntax-keyword)">const</span><span style="color:var(--rf-syntax-variable)"> book</span><span style="color:var(--rf-syntax-keyword)">:</span><span style="color:var(--rf-syntax-type)"> Book </span><span style="color:var(--rf-syntax-punctuation)">=</span><span style="color:var(--rf-syntax-title)"> parseBook</span><span style="color:var(--rf-syntax-punctuation)">(</span><span style="color:var(--rf-syntax-variable)">raw</span><span style="color:var(--rf-syntax-punctuation)">)</span></span>
+</span><span class="pre-line" data-pre-line-label="43"><span class="line"><span style="color:var(--rf-syntax-keyword)">const</span><span style="color:var(--rf-syntax-variable)"> names</span><span style="color:var(--rf-syntax-punctuation)"> =</span><span style="color:var(--rf-syntax-variable)"> book</span><span style="color:var(--rf-syntax-punctuation)">.</span><span style="color:var(--rf-syntax-variable)">authors</span><span style="color:var(--rf-syntax-punctuation)">.</span><span style="color:var(--rf-syntax-title)">map</span><span style="color:var(--rf-syntax-punctuation)">(</span><span style="color:var(--rf-syntax-variable)">name</span><span style="color:var(--rf-syntax-keyword)"> =></span><span style="color:var(--rf-syntax-variable)"> name</span><span style="color:var(--rf-syntax-punctuation)">.</span><span style="color:var(--rf-syntax-title)">trim</span><span style="color:var(--rf-syntax-punctuation)">())</span></span>
+</span></span><a class="pre-line-note-ref" id="pre-line-note-44-5-2-ref" href="#pre-line-note-44-5-2" aria-label="2" aria-describedby="pre-line-note-44-5-2"></a></span><span class="pre-line" data-pre-line-label="44"><span class="line"><span style="color:var(--rf-syntax-keyword)">const</span><span style="color:var(--rf-syntax-variable)"> authors</span><span style="color:var(--rf-syntax-punctuation)"> =</span><span style="color:var(--rf-syntax-variable)"> names</span><span style="color:var(--rf-syntax-punctuation)">.</span><span style="color:var(--rf-syntax-title)">join</span><span style="color:var(--rf-syntax-punctuation)">(</span><span style="color:var(--rf-syntax-punctuation)">"</span><span style="color:var(--rf-syntax-string)">, </span><span style="color:var(--rf-syntax-punctuation)">"</span><span style="color:var(--rf-syntax-punctuation)">)</span></span>
+</span></span><span class="pre-line pre-line-has-end-note" data-pre-line-label="45" data-pre-line-note-from="5" data-pre-line-note-to="5"><span class="pre-line-content" aria-describedby="pre-line-note-44-5-5"><span class="line"><span style="color:var(--rf-syntax-keyword)">const</span><span style="color:var(--rf-syntax-variable)"> title</span><span style="color:var(--rf-syntax-punctuation)"> =</span><span style="color:var(--rf-syntax-title)"> getTitle</span><span style="color:var(--rf-syntax-punctuation)">(</span><span style="color:var(--rf-syntax-variable)">book</span><span style="color:var(--rf-syntax-punctuation)">)</span></span></span><a class="pre-line-note-ref" id="pre-line-note-44-5-5-ref" href="#pre-line-note-44-5-5" aria-label="3" aria-describedby="pre-line-note-44-5-5"></a>
+</span><span class="pre-line pre-line-has-end-note" data-pre-line-label="46" data-pre-line-note-from="6" data-pre-line-note-to="6"><span class="pre-line-content" aria-describedby="pre-line-note-44-5-6"><span class="line"><span style="color:var(--rf-syntax-title)">print</span><span style="color:var(--rf-syntax-punctuation)">(</span><span style="color:var(--rf-syntax-variable)">title</span><span style="color:var(--rf-syntax-punctuation)">,</span><span style="color:var(--rf-syntax-variable)"> authors</span><span style="color:var(--rf-syntax-punctuation)">)</span></span></span><a class="pre-line-note-ref" id="pre-line-note-44-5-6-ref" href="#pre-line-note-44-5-6" aria-label="4" aria-describedby="pre-line-note-44-5-6"></a>
+</span><span class="line"></span></code></pre><ol class="pre-line-note-layer" role="list"><li class="pre-line-note" data-pre-line-note-from="1" data-pre-line-note-to="1" data-pre-line-note-label="1" data-pre-row="1"><span id="pre-line-note-44-5-1" role="note" tabindex="-1">Read the book record.</span><a class="pre-line-note-back" href="#pre-line-note-44-5-1-ref" aria-label="↩ 1">1</a></li><li class="pre-line-note" data-pre-line-note-from="2" data-pre-line-note-to="3" data-pre-line-note-label="2-3" data-pre-row="2"><span id="pre-line-note-44-5-2" role="note" tabindex="-1" data-pre-note-width="13rem" data-pre-note-lines="42–43">Parse the input.
+Trim each author’s name.</span><a class="pre-line-note-back" href="#pre-line-note-44-5-2-ref" aria-label="↩ 2">2</a></li><li class="pre-line-note" data-pre-line-note-from="5" data-pre-line-note-to="5" data-pre-line-note-label="5" data-pre-row="4"><span id="pre-line-note-44-5-5" role="note" tabindex="-1">Fall back to a default title if the book has no name.</span><a class="pre-line-note-back" href="#pre-line-note-44-5-5-ref" aria-label="↩ 3">3</a></li><li class="pre-line-note" data-pre-line-note-from="6" data-pre-line-note-to="6" data-pre-line-note-label="6" data-pre-row="5"><span id="pre-line-note-44-5-6" role="note" tabindex="-1">Print the book and its authors.</span><a class="pre-line-note-back" href="#pre-line-note-44-5-6-ref" aria-label="↩ 4">4</a></li></ol></div></div>
+  <details><summary>HTML</summary><pre><code>&lt;div class=&quot;pre-wrapper-line-notes&quot; data-pre-line-notes-layout=&quot;grid&quot; data-pre-row-count=&quot;5&quot;&gt;&lt;pre class=&quot;shiki rf-basic&quot; data-pre-wrap=&quot;true&quot; data-pre-wrap-indent=&quot;2&quot; style=&quot;background-color:var(--rf-code-bg);color:var(--rf-code-fg)&quot; tabindex=&quot;0&quot;&gt;&lt;code class=&quot;language-typescript&quot; data-pre-start=&quot;41&quot; data-pre-emphasis=&quot;2-4&quot; data-pre-line-notes=&quot;true&quot;&gt;&lt;span class=&quot;pre-line pre-line-has-end-note&quot; data-pre-line-label=&quot;41&quot; data-pre-line-note-from=&quot;1&quot; data-pre-line-note-to=&quot;1&quot;&gt;&lt;span class=&quot;pre-line-content&quot; aria-describedby=&quot;pre-line-note-44-5-1&quot;&gt;&lt;span class=&quot;line&quot;&gt;&lt;span style=&quot;color:var(--rf-syntax-keyword)&quot;&gt;const&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-variable)&quot;&gt; raw&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt; =&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-title)&quot;&gt; read&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;(&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-variable)&quot;&gt;file&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;)&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;a class=&quot;pre-line-note-ref&quot; id=&quot;pre-line-note-44-5-1-ref&quot; href=&quot;#pre-line-note-44-5-1&quot; aria-label=&quot;1&quot; aria-describedby=&quot;pre-line-note-44-5-1&quot;&gt;&lt;/a&gt;
+&lt;/span&gt;&lt;span class=&quot;pre-lines-emphasis&quot; data-pre-row-span=&quot;2&quot;&gt;&lt;span class=&quot;pre-line-range pre-line-has-end-note&quot; data-pre-line-note-from=&quot;2&quot; data-pre-line-note-to=&quot;3&quot;&gt;&lt;span class=&quot;pre-line-content&quot; aria-describedby=&quot;pre-line-note-44-5-2&quot;&gt;&lt;span class=&quot;pre-line&quot; data-pre-line-label=&quot;42&quot;&gt;&lt;span class=&quot;line&quot;&gt;&lt;span style=&quot;color:var(--rf-syntax-keyword)&quot;&gt;const&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-variable)&quot;&gt; book&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-keyword)&quot;&gt;:&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-type)&quot;&gt; Book &lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;=&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-title)&quot;&gt; parseBook&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;(&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-variable)&quot;&gt;raw&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;)&lt;/span&gt;&lt;/span&gt;
+&lt;/span&gt;&lt;span class=&quot;pre-line&quot; data-pre-line-label=&quot;43&quot;&gt;&lt;span class=&quot;line&quot;&gt;&lt;span style=&quot;color:var(--rf-syntax-keyword)&quot;&gt;const&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-variable)&quot;&gt; names&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt; =&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-variable)&quot;&gt; book&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;.&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-variable)&quot;&gt;authors&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;.&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-title)&quot;&gt;map&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;(&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-variable)&quot;&gt;name&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-keyword)&quot;&gt; =&gt;&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-variable)&quot;&gt; name&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;.&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-title)&quot;&gt;trim&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;())&lt;/span&gt;&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;a class=&quot;pre-line-note-ref&quot; id=&quot;pre-line-note-44-5-2-ref&quot; href=&quot;#pre-line-note-44-5-2&quot; aria-label=&quot;2&quot; aria-describedby=&quot;pre-line-note-44-5-2&quot;&gt;&lt;/a&gt;&lt;/span&gt;&lt;span class=&quot;pre-line&quot; data-pre-line-label=&quot;44&quot;&gt;&lt;span class=&quot;line&quot;&gt;&lt;span style=&quot;color:var(--rf-syntax-keyword)&quot;&gt;const&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-variable)&quot;&gt; authors&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt; =&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-variable)&quot;&gt; names&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;.&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-title)&quot;&gt;join&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;(&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;&quot;&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-string)&quot;&gt;, &lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;&quot;&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;)&lt;/span&gt;&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&quot;pre-line pre-line-has-end-note&quot; data-pre-line-label=&quot;45&quot; data-pre-line-note-from=&quot;5&quot; data-pre-line-note-to=&quot;5&quot;&gt;&lt;span class=&quot;pre-line-content&quot; aria-describedby=&quot;pre-line-note-44-5-5&quot;&gt;&lt;span class=&quot;line&quot;&gt;&lt;span style=&quot;color:var(--rf-syntax-keyword)&quot;&gt;const&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-variable)&quot;&gt; title&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt; =&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-title)&quot;&gt; getTitle&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;(&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-variable)&quot;&gt;book&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;)&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;a class=&quot;pre-line-note-ref&quot; id=&quot;pre-line-note-44-5-5-ref&quot; href=&quot;#pre-line-note-44-5-5&quot; aria-label=&quot;3&quot; aria-describedby=&quot;pre-line-note-44-5-5&quot;&gt;&lt;/a&gt;
+&lt;/span&gt;&lt;span class=&quot;pre-line pre-line-has-end-note&quot; data-pre-line-label=&quot;46&quot; data-pre-line-note-from=&quot;6&quot; data-pre-line-note-to=&quot;6&quot;&gt;&lt;span class=&quot;pre-line-content&quot; aria-describedby=&quot;pre-line-note-44-5-6&quot;&gt;&lt;span class=&quot;line&quot;&gt;&lt;span style=&quot;color:var(--rf-syntax-title)&quot;&gt;print&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;(&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-variable)&quot;&gt;title&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;,&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-variable)&quot;&gt; authors&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;)&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;a class=&quot;pre-line-note-ref&quot; id=&quot;pre-line-note-44-5-6-ref&quot; href=&quot;#pre-line-note-44-5-6&quot; aria-label=&quot;4&quot; aria-describedby=&quot;pre-line-note-44-5-6&quot;&gt;&lt;/a&gt;
+&lt;/span&gt;&lt;span class=&quot;line&quot;&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;ol class=&quot;pre-line-note-layer&quot; role=&quot;list&quot;&gt;&lt;li class=&quot;pre-line-note&quot; data-pre-line-note-from=&quot;1&quot; data-pre-line-note-to=&quot;1&quot; data-pre-line-note-label=&quot;1&quot; data-pre-row=&quot;1&quot;&gt;&lt;span id=&quot;pre-line-note-44-5-1&quot; role=&quot;note&quot; tabindex=&quot;-1&quot;&gt;Read the book record.&lt;/span&gt;&lt;a class=&quot;pre-line-note-back&quot; href=&quot;#pre-line-note-44-5-1-ref&quot; aria-label=&quot;↩ 1&quot;&gt;1&lt;/a&gt;&lt;/li&gt;&lt;li class=&quot;pre-line-note&quot; data-pre-line-note-from=&quot;2&quot; data-pre-line-note-to=&quot;3&quot; data-pre-line-note-label=&quot;2-3&quot; data-pre-row=&quot;2&quot;&gt;&lt;span id=&quot;pre-line-note-44-5-2&quot; role=&quot;note&quot; tabindex=&quot;-1&quot; data-pre-note-width=&quot;13rem&quot; data-pre-note-lines=&quot;42–43&quot;&gt;Parse the input.
+Trim each author’s name.&lt;/span&gt;&lt;a class=&quot;pre-line-note-back&quot; href=&quot;#pre-line-note-44-5-2-ref&quot; aria-label=&quot;↩ 2&quot;&gt;2&lt;/a&gt;&lt;/li&gt;&lt;li class=&quot;pre-line-note&quot; data-pre-line-note-from=&quot;5&quot; data-pre-line-note-to=&quot;5&quot; data-pre-line-note-label=&quot;5&quot; data-pre-row=&quot;4&quot;&gt;&lt;span id=&quot;pre-line-note-44-5-5&quot; role=&quot;note&quot; tabindex=&quot;-1&quot;&gt;Fall back to a default title if the book has no name.&lt;/span&gt;&lt;a class=&quot;pre-line-note-back&quot; href=&quot;#pre-line-note-44-5-5-ref&quot; aria-label=&quot;↩ 3&quot;&gt;3&lt;/a&gt;&lt;/li&gt;&lt;li class=&quot;pre-line-note&quot; data-pre-line-note-from=&quot;6&quot; data-pre-line-note-to=&quot;6&quot; data-pre-line-note-label=&quot;6&quot; data-pre-row=&quot;5&quot;&gt;&lt;span id=&quot;pre-line-note-44-5-6&quot; role=&quot;note&quot; tabindex=&quot;-1&quot;&gt;Print the book and its authors.&lt;/span&gt;&lt;a class=&quot;pre-line-note-back&quot; href=&quot;#pre-line-note-44-5-6-ref&quot; aria-label=&quot;↩ 4&quot;&gt;4&lt;/a&gt;&lt;/li&gt;&lt;/ol&gt;&lt;/div&gt;</code></pre></details>
+  <details><summary>Markdown</summary><pre><code>~~~typescript {start=41 wrap wrap-indent=2 em-lines=&quot;2-4&quot;}
+const raw = read(file)
+const book: Book = parseBook(raw)
+const names = book.authors.map(name =&gt; name.trim())
+const authors = names.join(&quot;, &quot;)
+const title = getTitle(book)
+print(title, authors)
+~~~
+~~~line-notes
+1: Read the book record.
+2-3:
+  Parse the input.
+  Trim each author’s name.
+  {width=&quot;13rem&quot;}
+5: Fall back to a default title if the book has no name.
+6: Print the book and its authors.
+~~~</code></pre></details>
+</section>
+<section>
+  <h2>Notes without line numbers</h2>
+  <div class="preview" lang="ja"><div class="pre-wrapper-line-notes" data-pre-line-notes-layout="grid" data-pre-row-count="4"><pre class="shiki rf-basic" data-pre-wrap="true" style="background-color:var(--rf-code-bg);color:var(--rf-code-fg)" tabindex="0"><code class="language-typescript" data-pre-line-notes="true"><span class="pre-line"><span class="line"><span style="color:var(--rf-syntax-keyword)">function</span><span style="color:var(--rf-syntax-title)"> formatDate</span><span style="color:var(--rf-syntax-punctuation)">(</span><span style="color:var(--rf-syntax-variable)">date</span><span style="color:var(--rf-syntax-keyword)">:</span><span style="color:var(--rf-syntax-type)"> Date</span><span style="color:var(--rf-syntax-punctuation)">)</span><span style="color:var(--rf-syntax-punctuation)"> {</span></span>
+</span><span class="pre-line pre-line-has-end-note" data-pre-line-note-from="2" data-pre-line-note-to="2"><span class="pre-line-content" aria-describedby="pre-line-note-62-6-2"><span class="line"><span style="color:var(--rf-syntax-keyword)">  const</span><span style="color:var(--rf-syntax-variable)"> locale</span><span style="color:var(--rf-syntax-punctuation)"> =</span><span style="color:var(--rf-syntax-punctuation)"> "</span><span style="color:var(--rf-syntax-string)">ja-JP</span><span style="color:var(--rf-syntax-punctuation)">"</span></span></span><a class="pre-line-note-ref" id="pre-line-note-62-6-2-ref" href="#pre-line-note-62-6-2" aria-label="1" aria-describedby="pre-line-note-62-6-2"></a>
+</span><span class="pre-line pre-line-has-end-note" data-pre-line-note-from="3" data-pre-line-note-to="3"><span class="pre-line-content" aria-describedby="pre-line-note-62-6-3"><span class="line"><span style="color:var(--rf-syntax-keyword)">  return</span><span style="color:var(--rf-syntax-variable)"> date</span><span style="color:var(--rf-syntax-punctuation)">.</span><span style="color:var(--rf-syntax-title)">toLocaleDateString</span><span style="color:var(--rf-syntax-punctuation)">(</span><span style="color:var(--rf-syntax-variable)">locale</span><span style="color:var(--rf-syntax-punctuation)">)</span></span></span><a class="pre-line-note-ref" id="pre-line-note-62-6-3-ref" href="#pre-line-note-62-6-3" aria-label="2" aria-describedby="pre-line-note-62-6-3"></a>
+</span><span class="pre-line"><span class="line"><span style="color:var(--rf-syntax-punctuation)">}</span></span>
+</span><span class="line"></span></code></pre><ol class="pre-line-note-layer" role="list"><li class="pre-line-note" data-pre-line-note-from="2" data-pre-line-note-to="2" data-pre-line-note-label="2" data-pre-row="2"><span id="pre-line-note-62-6-2" role="note" tabindex="-1">日本語の表記を使う。</span><a class="pre-line-note-back" href="#pre-line-note-62-6-2-ref" aria-label="↩ 1">1</a></li><li class="pre-line-note" data-pre-line-note-from="3" data-pre-line-note-to="3" data-pre-line-note-label="3" data-pre-row="3"><span id="pre-line-note-62-6-3" role="note" tabindex="-1">年、月、日の順に並べた日付を返す。</span><a class="pre-line-note-back" href="#pre-line-note-62-6-3-ref" aria-label="↩ 2">2</a></li></ol></div></div>
+  <details><summary>HTML</summary><pre><code>&lt;div class=&quot;pre-wrapper-line-notes&quot; data-pre-line-notes-layout=&quot;grid&quot; data-pre-row-count=&quot;4&quot;&gt;&lt;pre class=&quot;shiki rf-basic&quot; data-pre-wrap=&quot;true&quot; style=&quot;background-color:var(--rf-code-bg);color:var(--rf-code-fg)&quot; tabindex=&quot;0&quot;&gt;&lt;code class=&quot;language-typescript&quot; data-pre-line-notes=&quot;true&quot;&gt;&lt;span class=&quot;pre-line&quot;&gt;&lt;span class=&quot;line&quot;&gt;&lt;span style=&quot;color:var(--rf-syntax-keyword)&quot;&gt;function&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-title)&quot;&gt; formatDate&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;(&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-variable)&quot;&gt;date&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-keyword)&quot;&gt;:&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-type)&quot;&gt; Date&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;)&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt; {&lt;/span&gt;&lt;/span&gt;
+&lt;/span&gt;&lt;span class=&quot;pre-line pre-line-has-end-note&quot; data-pre-line-note-from=&quot;2&quot; data-pre-line-note-to=&quot;2&quot;&gt;&lt;span class=&quot;pre-line-content&quot; aria-describedby=&quot;pre-line-note-62-6-2&quot;&gt;&lt;span class=&quot;line&quot;&gt;&lt;span style=&quot;color:var(--rf-syntax-keyword)&quot;&gt;  const&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-variable)&quot;&gt; locale&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt; =&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt; &quot;&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-string)&quot;&gt;ja-JP&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;&quot;&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;a class=&quot;pre-line-note-ref&quot; id=&quot;pre-line-note-62-6-2-ref&quot; href=&quot;#pre-line-note-62-6-2&quot; aria-label=&quot;1&quot; aria-describedby=&quot;pre-line-note-62-6-2&quot;&gt;&lt;/a&gt;
+&lt;/span&gt;&lt;span class=&quot;pre-line pre-line-has-end-note&quot; data-pre-line-note-from=&quot;3&quot; data-pre-line-note-to=&quot;3&quot;&gt;&lt;span class=&quot;pre-line-content&quot; aria-describedby=&quot;pre-line-note-62-6-3&quot;&gt;&lt;span class=&quot;line&quot;&gt;&lt;span style=&quot;color:var(--rf-syntax-keyword)&quot;&gt;  return&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-variable)&quot;&gt; date&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;.&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-title)&quot;&gt;toLocaleDateString&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;(&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-variable)&quot;&gt;locale&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;)&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;a class=&quot;pre-line-note-ref&quot; id=&quot;pre-line-note-62-6-3-ref&quot; href=&quot;#pre-line-note-62-6-3&quot; aria-label=&quot;2&quot; aria-describedby=&quot;pre-line-note-62-6-3&quot;&gt;&lt;/a&gt;
+&lt;/span&gt;&lt;span class=&quot;pre-line&quot;&gt;&lt;span class=&quot;line&quot;&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;}&lt;/span&gt;&lt;/span&gt;
+&lt;/span&gt;&lt;span class=&quot;line&quot;&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;ol class=&quot;pre-line-note-layer&quot; role=&quot;list&quot;&gt;&lt;li class=&quot;pre-line-note&quot; data-pre-line-note-from=&quot;2&quot; data-pre-line-note-to=&quot;2&quot; data-pre-line-note-label=&quot;2&quot; data-pre-row=&quot;2&quot;&gt;&lt;span id=&quot;pre-line-note-62-6-2&quot; role=&quot;note&quot; tabindex=&quot;-1&quot;&gt;日本語の表記を使う。&lt;/span&gt;&lt;a class=&quot;pre-line-note-back&quot; href=&quot;#pre-line-note-62-6-2-ref&quot; aria-label=&quot;↩ 1&quot;&gt;1&lt;/a&gt;&lt;/li&gt;&lt;li class=&quot;pre-line-note&quot; data-pre-line-note-from=&quot;3&quot; data-pre-line-note-to=&quot;3&quot; data-pre-line-note-label=&quot;3&quot; data-pre-row=&quot;3&quot;&gt;&lt;span id=&quot;pre-line-note-62-6-3&quot; role=&quot;note&quot; tabindex=&quot;-1&quot;&gt;年、月、日の順に並べた日付を返す。&lt;/span&gt;&lt;a class=&quot;pre-line-note-back&quot; href=&quot;#pre-line-note-62-6-3-ref&quot; aria-label=&quot;↩ 2&quot;&gt;2&lt;/a&gt;&lt;/li&gt;&lt;/ol&gt;&lt;/div&gt;</code></pre></details>
+  <details><summary>Markdown</summary><pre><code>~~~typescript {wrap}
+function formatDate(date: Date) {
+  const locale = &quot;ja-JP&quot;
+  return date.toLocaleDateString(locale)
+}
+~~~
+~~~line-notes
+2：日本語の表記を使う。
+3：年、月、日の順に並べた日付を返す。
+~~~</code></pre></details>
+</section>
+<section>
+  <h2>Terminal output and the notes alias</h2>
+  <div class="preview"><div class="pre-wrapper-line-notes" data-pre-line-notes-layout="grid" data-pre-row-count="3"><pre><samp data-pre-line-notes="true"><span class="pre-line pre-line-has-end-note" data-pre-line-note-from="1" data-pre-line-note-to="1"><span class="pre-line-content" aria-describedby="pre-line-note-73-7-1">$ node build.mjs</span><a class="pre-line-note-ref" id="pre-line-note-73-7-1-ref" href="#pre-line-note-73-7-1" aria-label="1" aria-describedby="pre-line-note-73-7-1"></a>
+</span><span class="pre-line pre-line-has-end-note" data-pre-line-note-from="2" data-pre-line-note-to="2"><span class="pre-line-content" aria-describedby="pre-line-note-73-7-2">Built 42 articles</span><a class="pre-line-note-ref" id="pre-line-note-73-7-2-ref" href="#pre-line-note-73-7-2" aria-label="2" aria-describedby="pre-line-note-73-7-2"></a>
+</span><span class="pre-line">Finished in 1.2s
+</span></samp></pre><ol class="pre-line-note-layer" role="list"><li class="pre-line-note" data-pre-line-note-from="1" data-pre-line-note-to="1" data-pre-line-note-label="1" data-pre-row="1"><span id="pre-line-note-73-7-1" role="note" tabindex="-1">Run the build script.</span><a class="pre-line-note-back" href="#pre-line-note-73-7-1-ref" aria-label="↩ 1">1</a></li><li class="pre-line-note" data-pre-line-note-from="2" data-pre-line-note-to="2" data-pre-line-note-label="2" data-pre-row="2"><span id="pre-line-note-73-7-2" role="note" tabindex="-1">Count of published articles.</span><a class="pre-line-note-back" href="#pre-line-note-73-7-2-ref" aria-label="↩ 2">2</a></li></ol></div></div>
+  <details><summary>HTML</summary><pre><code>&lt;div class=&quot;pre-wrapper-line-notes&quot; data-pre-line-notes-layout=&quot;grid&quot; data-pre-row-count=&quot;3&quot;&gt;&lt;pre&gt;&lt;samp data-pre-line-notes=&quot;true&quot;&gt;&lt;span class=&quot;pre-line pre-line-has-end-note&quot; data-pre-line-note-from=&quot;1&quot; data-pre-line-note-to=&quot;1&quot;&gt;&lt;span class=&quot;pre-line-content&quot; aria-describedby=&quot;pre-line-note-73-7-1&quot;&gt;$ node build.mjs&lt;/span&gt;&lt;a class=&quot;pre-line-note-ref&quot; id=&quot;pre-line-note-73-7-1-ref&quot; href=&quot;#pre-line-note-73-7-1&quot; aria-label=&quot;1&quot; aria-describedby=&quot;pre-line-note-73-7-1&quot;&gt;&lt;/a&gt;
+&lt;/span&gt;&lt;span class=&quot;pre-line pre-line-has-end-note&quot; data-pre-line-note-from=&quot;2&quot; data-pre-line-note-to=&quot;2&quot;&gt;&lt;span class=&quot;pre-line-content&quot; aria-describedby=&quot;pre-line-note-73-7-2&quot;&gt;Built 42 articles&lt;/span&gt;&lt;a class=&quot;pre-line-note-ref&quot; id=&quot;pre-line-note-73-7-2-ref&quot; href=&quot;#pre-line-note-73-7-2&quot; aria-label=&quot;2&quot; aria-describedby=&quot;pre-line-note-73-7-2&quot;&gt;&lt;/a&gt;
+&lt;/span&gt;&lt;span class=&quot;pre-line&quot;&gt;Finished in 1.2s
+&lt;/span&gt;&lt;/samp&gt;&lt;/pre&gt;&lt;ol class=&quot;pre-line-note-layer&quot; role=&quot;list&quot;&gt;&lt;li class=&quot;pre-line-note&quot; data-pre-line-note-from=&quot;1&quot; data-pre-line-note-to=&quot;1&quot; data-pre-line-note-label=&quot;1&quot; data-pre-row=&quot;1&quot;&gt;&lt;span id=&quot;pre-line-note-73-7-1&quot; role=&quot;note&quot; tabindex=&quot;-1&quot;&gt;Run the build script.&lt;/span&gt;&lt;a class=&quot;pre-line-note-back&quot; href=&quot;#pre-line-note-73-7-1-ref&quot; aria-label=&quot;↩ 1&quot;&gt;1&lt;/a&gt;&lt;/li&gt;&lt;li class=&quot;pre-line-note&quot; data-pre-line-note-from=&quot;2&quot; data-pre-line-note-to=&quot;2&quot; data-pre-line-note-label=&quot;2&quot; data-pre-row=&quot;2&quot;&gt;&lt;span id=&quot;pre-line-note-73-7-2&quot; role=&quot;note&quot; tabindex=&quot;-1&quot;&gt;Count of published articles.&lt;/span&gt;&lt;a class=&quot;pre-line-note-back&quot; href=&quot;#pre-line-note-73-7-2-ref&quot; aria-label=&quot;↩ 2&quot;&gt;2&lt;/a&gt;&lt;/li&gt;&lt;/ol&gt;&lt;/div&gt;</code></pre></details>
+  <details><summary>Markdown</summary><pre><code>~~~samp
+$ node build.mjs
+Built 42 articles
+Finished in 1.2s
+~~~
+~~~notes
+1: Run the build script.
+2: Count of published articles.
+~~~</code></pre></details>
+</section>
+<section>
+  <h2>Short and long ranges in one block</h2>
+  <div class="preview" lang="ja"><div class="pre-wrapper-line-notes" data-pre-line-notes-layout="grid" data-pre-row-count="5"><pre class="shiki rf-basic" data-pre-wrap="true" style="background-color:var(--rf-code-bg);color:var(--rf-code-fg)" tabindex="0"><code class="language-typescript" data-pre-start="1" data-pre-line-notes="true"><span class="pre-line"><span class="line"><span style="color:var(--rf-syntax-keyword)">function</span><span style="color:var(--rf-syntax-title)"> formatAuthors</span><span style="color:var(--rf-syntax-punctuation)">(</span><span style="color:var(--rf-syntax-variable)">book</span><span style="color:var(--rf-syntax-punctuation)">?</span><span style="color:var(--rf-syntax-keyword)">:</span><span style="color:var(--rf-syntax-type)"> Book</span><span style="color:var(--rf-syntax-punctuation)">)</span><span style="color:var(--rf-syntax-punctuation)"> {</span></span>
+</span><span class="pre-line-range pre-line-has-end-note" data-pre-line-note-from="2" data-pre-line-note-to="4"><span class="pre-line-content" aria-describedby="pre-line-note-83-8-2"><span class="pre-line"><span class="line"><span style="color:var(--rf-syntax-keyword)">  if</span><span style="color:var(--rf-syntax-punctuation)"> (!</span><span style="color:var(--rf-syntax-variable)">book</span><span style="color:var(--rf-syntax-punctuation)">)</span><span style="color:var(--rf-syntax-punctuation)"> {</span></span>
+</span><span class="pre-line"><span class="line"><span style="color:var(--rf-syntax-keyword)">    return</span><span style="color:var(--rf-syntax-punctuation)"> ""</span></span>
+</span><span class="pre-line"><span class="line"><span style="color:var(--rf-syntax-punctuation)">  }</span></span>
+</span></span><a class="pre-line-note-ref" id="pre-line-note-83-8-2-ref" href="#pre-line-note-83-8-2" aria-label="1" aria-describedby="pre-line-note-83-8-2"></a></span><span class="pre-line"><span class="line"></span>
+</span><span class="pre-line-range pre-line-has-end-note" data-pre-line-note-from="6" data-pre-line-note-to="7"><span class="pre-line-content" aria-describedby="pre-line-note-83-8-6"><span class="pre-line"><span class="line"><span style="color:var(--rf-syntax-keyword)">  const</span><span style="color:var(--rf-syntax-variable)"> names</span><span style="color:var(--rf-syntax-punctuation)"> =</span><span style="color:var(--rf-syntax-variable)"> book</span><span style="color:var(--rf-syntax-punctuation)">.</span><span style="color:var(--rf-syntax-variable)">authors</span><span style="color:var(--rf-syntax-punctuation)">.</span><span style="color:var(--rf-syntax-title)">map</span><span style="color:var(--rf-syntax-punctuation)">(</span><span style="color:var(--rf-syntax-variable)">author</span><span style="color:var(--rf-syntax-keyword)"> =></span><span style="color:var(--rf-syntax-variable)"> author</span><span style="color:var(--rf-syntax-punctuation)">.</span><span style="color:var(--rf-syntax-variable)">name</span><span style="color:var(--rf-syntax-punctuation)">.</span><span style="color:var(--rf-syntax-title)">trim</span><span style="color:var(--rf-syntax-punctuation)">()).</span><span style="color:var(--rf-syntax-title)">filter</span><span style="color:var(--rf-syntax-punctuation)">(</span><span style="color:var(--rf-syntax-variable)">name</span><span style="color:var(--rf-syntax-keyword)"> =></span><span style="color:var(--rf-syntax-variable)"> name</span><span style="color:var(--rf-syntax-punctuation)">.</span><span style="color:var(--rf-code-fg)">length </span><span style="color:var(--rf-syntax-keyword)">></span><span style="color:var(--rf-syntax-number)"> 0</span><span style="color:var(--rf-syntax-punctuation)">)</span></span>
+</span><span class="pre-line"><span class="line"><span style="color:var(--rf-syntax-keyword)">  return</span><span style="color:var(--rf-syntax-variable)"> names</span><span style="color:var(--rf-syntax-punctuation)">.</span><span style="color:var(--rf-syntax-title)">join</span><span style="color:var(--rf-syntax-punctuation)">(</span><span style="color:var(--rf-syntax-punctuation)">"</span><span style="color:var(--rf-syntax-string)">、</span><span style="color:var(--rf-syntax-punctuation)">"</span><span style="color:var(--rf-syntax-punctuation)">)</span></span>
+</span></span><a class="pre-line-note-ref" id="pre-line-note-83-8-6-ref" href="#pre-line-note-83-8-6" aria-label="2" aria-describedby="pre-line-note-83-8-6"></a></span><span class="pre-line"><span class="line"><span style="color:var(--rf-syntax-punctuation)">}</span></span>
+</span><span class="line"></span></code></pre><ol class="pre-line-note-layer" role="list"><li class="pre-line-note" data-pre-line-note-from="2" data-pre-line-note-to="4" data-pre-line-note-label="2-4" data-pre-row="2"><span id="pre-line-note-83-8-2" role="note" tabindex="-1" data-pre-note-lines="2–4">書籍が未指定なら空文字列を返す。</span><a class="pre-line-note-back" href="#pre-line-note-83-8-2-ref" aria-label="↩ 1">1</a></li><li class="pre-line-note" data-pre-line-note-from="6" data-pre-line-note-to="7" data-pre-line-note-label="6-7" data-pre-row="4"><span id="pre-line-note-83-8-6" role="note" tabindex="-1" data-pre-note-lines="6–7">前後の空白を取り、空の名前を除いて読点でつなぐ。</span><a class="pre-line-note-back" href="#pre-line-note-83-8-6-ref" aria-label="↩ 2">2</a></li></ol></div></div>
+  <details><summary>HTML</summary><pre><code>&lt;div class=&quot;pre-wrapper-line-notes&quot; data-pre-line-notes-layout=&quot;grid&quot; data-pre-row-count=&quot;5&quot;&gt;&lt;pre class=&quot;shiki rf-basic&quot; data-pre-wrap=&quot;true&quot; style=&quot;background-color:var(--rf-code-bg);color:var(--rf-code-fg)&quot; tabindex=&quot;0&quot;&gt;&lt;code class=&quot;language-typescript&quot; data-pre-start=&quot;1&quot; data-pre-line-notes=&quot;true&quot;&gt;&lt;span class=&quot;pre-line&quot;&gt;&lt;span class=&quot;line&quot;&gt;&lt;span style=&quot;color:var(--rf-syntax-keyword)&quot;&gt;function&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-title)&quot;&gt; formatAuthors&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;(&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-variable)&quot;&gt;book&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;?&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-keyword)&quot;&gt;:&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-type)&quot;&gt; Book&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;)&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt; {&lt;/span&gt;&lt;/span&gt;
+&lt;/span&gt;&lt;span class=&quot;pre-line-range pre-line-has-end-note&quot; data-pre-line-note-from=&quot;2&quot; data-pre-line-note-to=&quot;4&quot;&gt;&lt;span class=&quot;pre-line-content&quot; aria-describedby=&quot;pre-line-note-83-8-2&quot;&gt;&lt;span class=&quot;pre-line&quot;&gt;&lt;span class=&quot;line&quot;&gt;&lt;span style=&quot;color:var(--rf-syntax-keyword)&quot;&gt;  if&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt; (!&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-variable)&quot;&gt;book&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;)&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt; {&lt;/span&gt;&lt;/span&gt;
+&lt;/span&gt;&lt;span class=&quot;pre-line&quot;&gt;&lt;span class=&quot;line&quot;&gt;&lt;span style=&quot;color:var(--rf-syntax-keyword)&quot;&gt;    return&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt; &quot;&quot;&lt;/span&gt;&lt;/span&gt;
+&lt;/span&gt;&lt;span class=&quot;pre-line&quot;&gt;&lt;span class=&quot;line&quot;&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;  }&lt;/span&gt;&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;a class=&quot;pre-line-note-ref&quot; id=&quot;pre-line-note-83-8-2-ref&quot; href=&quot;#pre-line-note-83-8-2&quot; aria-label=&quot;1&quot; aria-describedby=&quot;pre-line-note-83-8-2&quot;&gt;&lt;/a&gt;&lt;/span&gt;&lt;span class=&quot;pre-line&quot;&gt;&lt;span class=&quot;line&quot;&gt;&lt;/span&gt;
+&lt;/span&gt;&lt;span class=&quot;pre-line-range pre-line-has-end-note&quot; data-pre-line-note-from=&quot;6&quot; data-pre-line-note-to=&quot;7&quot;&gt;&lt;span class=&quot;pre-line-content&quot; aria-describedby=&quot;pre-line-note-83-8-6&quot;&gt;&lt;span class=&quot;pre-line&quot;&gt;&lt;span class=&quot;line&quot;&gt;&lt;span style=&quot;color:var(--rf-syntax-keyword)&quot;&gt;  const&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-variable)&quot;&gt; names&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt; =&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-variable)&quot;&gt; book&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;.&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-variable)&quot;&gt;authors&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;.&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-title)&quot;&gt;map&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;(&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-variable)&quot;&gt;author&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-keyword)&quot;&gt; =&gt;&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-variable)&quot;&gt; author&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;.&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-variable)&quot;&gt;name&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;.&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-title)&quot;&gt;trim&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;()).&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-title)&quot;&gt;filter&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;(&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-variable)&quot;&gt;name&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-keyword)&quot;&gt; =&gt;&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-variable)&quot;&gt; name&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;.&lt;/span&gt;&lt;span style=&quot;color:var(--rf-code-fg)&quot;&gt;length &lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-keyword)&quot;&gt;&gt;&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-number)&quot;&gt; 0&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;)&lt;/span&gt;&lt;/span&gt;
+&lt;/span&gt;&lt;span class=&quot;pre-line&quot;&gt;&lt;span class=&quot;line&quot;&gt;&lt;span style=&quot;color:var(--rf-syntax-keyword)&quot;&gt;  return&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-variable)&quot;&gt; names&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;.&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-title)&quot;&gt;join&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;(&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;&quot;&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-string)&quot;&gt;、&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;&quot;&lt;/span&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;)&lt;/span&gt;&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;a class=&quot;pre-line-note-ref&quot; id=&quot;pre-line-note-83-8-6-ref&quot; href=&quot;#pre-line-note-83-8-6&quot; aria-label=&quot;2&quot; aria-describedby=&quot;pre-line-note-83-8-6&quot;&gt;&lt;/a&gt;&lt;/span&gt;&lt;span class=&quot;pre-line&quot;&gt;&lt;span class=&quot;line&quot;&gt;&lt;span style=&quot;color:var(--rf-syntax-punctuation)&quot;&gt;}&lt;/span&gt;&lt;/span&gt;
+&lt;/span&gt;&lt;span class=&quot;line&quot;&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;ol class=&quot;pre-line-note-layer&quot; role=&quot;list&quot;&gt;&lt;li class=&quot;pre-line-note&quot; data-pre-line-note-from=&quot;2&quot; data-pre-line-note-to=&quot;4&quot; data-pre-line-note-label=&quot;2-4&quot; data-pre-row=&quot;2&quot;&gt;&lt;span id=&quot;pre-line-note-83-8-2&quot; role=&quot;note&quot; tabindex=&quot;-1&quot; data-pre-note-lines=&quot;2–4&quot;&gt;書籍が未指定なら空文字列を返す。&lt;/span&gt;&lt;a class=&quot;pre-line-note-back&quot; href=&quot;#pre-line-note-83-8-2-ref&quot; aria-label=&quot;↩ 1&quot;&gt;1&lt;/a&gt;&lt;/li&gt;&lt;li class=&quot;pre-line-note&quot; data-pre-line-note-from=&quot;6&quot; data-pre-line-note-to=&quot;7&quot; data-pre-line-note-label=&quot;6-7&quot; data-pre-row=&quot;4&quot;&gt;&lt;span id=&quot;pre-line-note-83-8-6&quot; role=&quot;note&quot; tabindex=&quot;-1&quot; data-pre-note-lines=&quot;6–7&quot;&gt;前後の空白を取り、空の名前を除いて読点でつなぐ。&lt;/span&gt;&lt;a class=&quot;pre-line-note-back&quot; href=&quot;#pre-line-note-83-8-6-ref&quot; aria-label=&quot;↩ 2&quot;&gt;2&lt;/a&gt;&lt;/li&gt;&lt;/ol&gt;&lt;/div&gt;</code></pre></details>
+  <details><summary>Markdown</summary><pre><code>~~~typescript {start=1 wrap}
+function formatAuthors(book?: Book) {
+  if (!book) { // 書籍が未指定なら空文字列を返す。 {note-start}
+    return &quot;&quot;
+  } // {note-end}
 
-    <section>
-      <h2>Multiline and range note</h2>
-      <p class="section-note">This uses longer lines plus multiline notes. For multiline notes, prefer a trailing attrs-only continuation line so the note body stays readable. The second note intentionally wraps because it is capped to <code>13rem</code>.</p>
-      <div class="sample-grid">
-        <article class="panel source">
-          <h3>Markdown</h3>
-          <pre><code>```txt {start="41"}
-record_41 = normalize_payload_alpha_41(item_41)
-record_42 = normalize_payload_alpha_42(item_42)
-record_43 = normalize_payload_alpha_43(item_43)
-record_44 = normalize_payload_alpha_44(item_44)
-record_45 = normalize_payload_alpha_45(item_45)
-record_46 = normalize_payload_alpha_46(item_46)
-record_47 = normalize_payload_alpha_47(item_47)
-record_48 = normalize_payload_alpha_48(item_48)
-record_49 = normalize_payload_alpha_49(item_49)
-record_50 = normalize_payload_alpha_50(item_50)
-```
-```line-notes
-3-4:
-  setup window
-  keep paired steps
-  {width="11rem"}
-8：commit result and emit cache update {width="13rem"}
-```</code></pre>
-        </article>
-        <article class="panel preview">
-          <h3>Preview</h3>
-          <div class="preview-scroller">
-            <div class="pre-wrapper-line-notes" data-pre-line-notes-layout="anchor"><pre><code class="language-txt" data-pre-start="41" data-pre-line-notes="true" style="counter-set:pre-line-number 41;"><span class="pre-line">record_41 = normalize_payload_alpha_41(item_41)</span>
-<span class="pre-line">record_42 = normalize_payload_alpha_42(item_42)</span>
-<span class="pre-line pre-line-has-end-note" data-pre-line-note-from="3" data-pre-line-note-to="4"><span class="pre-line-content" style="anchor-name:--pre-line-note-3;" aria-describedby="sample-line-note-2-3">record_43 = normalize_payload_alpha_43(item_43)</span></span>
-<span class="pre-line">record_44 = normalize_payload_alpha_44(item_44)</span>
-<span class="pre-line">record_45 = normalize_payload_alpha_45(item_45)</span>
-<span class="pre-line">record_46 = normalize_payload_alpha_46(item_46)</span>
-<span class="pre-line">record_47 = normalize_payload_alpha_47(item_47)</span>
-<span class="pre-line pre-line-has-end-note" data-pre-line-note-from="8" data-pre-line-note-to="8"><span class="pre-line-content" style="anchor-name:--pre-line-note-8;" aria-describedby="sample-line-note-2-8">record_48 = normalize_payload_alpha_48(item_48)</span></span>
-<span class="pre-line">record_49 = normalize_payload_alpha_49(item_49)</span>
-<span class="pre-line">record_50 = normalize_payload_alpha_50(item_50)</span>
-</code></pre><div class="pre-line-note-layer"><div id="sample-line-note-2-3" class="pre-line-note" role="note" data-pre-line-note-from="3" data-pre-line-note-to="4" data-pre-line-note-label="3-4" style="position-anchor:--pre-line-note-3; --line-note-width:11rem;">setup window
-keep paired steps</div><div id="sample-line-note-2-8" class="pre-line-note" role="note" data-pre-line-note-from="8" data-pre-line-note-to="8" data-pre-line-note-label="8" style="position-anchor:--pre-line-note-8; --line-note-width:13rem;">commit result and emit cache update</div></div></div>
-          </div>
-        </article>
-        <article class="panel source">
-          <h3>HTML</h3>
-          <pre><code>&lt;div class=&quot;pre-wrapper-line-notes&quot; data-pre-line-notes-layout=&quot;anchor&quot;&gt;&lt;pre&gt;&lt;code class=&quot;language-txt&quot; data-pre-start=&quot;41&quot; data-pre-line-notes=&quot;true&quot; style=&quot;counter-set:pre-line-number 41;&quot;&gt;&lt;span class=&quot;pre-line&quot;&gt;record_41 = normalize_payload_alpha_41(item_41)&lt;/span&gt;
-&lt;span class=&quot;pre-line&quot;&gt;record_42 = normalize_payload_alpha_42(item_42)&lt;/span&gt;
-&lt;span class=&quot;pre-line pre-line-has-end-note&quot; data-pre-line-note-from=&quot;3&quot; data-pre-line-note-to=&quot;4&quot;&gt;&lt;span class=&quot;pre-line-content&quot; style=&quot;anchor-name:--pre-line-note-3;&quot; aria-describedby=&quot;sample-line-note-2-3&quot;&gt;record_43 = normalize_payload_alpha_43(item_43)&lt;/span&gt;&lt;/span&gt;
-&lt;span class=&quot;pre-line&quot;&gt;record_44 = normalize_payload_alpha_44(item_44)&lt;/span&gt;
-&lt;span class=&quot;pre-line&quot;&gt;record_45 = normalize_payload_alpha_45(item_45)&lt;/span&gt;
-&lt;span class=&quot;pre-line&quot;&gt;record_46 = normalize_payload_alpha_46(item_46)&lt;/span&gt;
-&lt;span class=&quot;pre-line&quot;&gt;record_47 = normalize_payload_alpha_47(item_47)&lt;/span&gt;
-&lt;span class=&quot;pre-line pre-line-has-end-note&quot; data-pre-line-note-from=&quot;8&quot; data-pre-line-note-to=&quot;8&quot;&gt;&lt;span class=&quot;pre-line-content&quot; style=&quot;anchor-name:--pre-line-note-8;&quot; aria-describedby=&quot;sample-line-note-2-8&quot;&gt;record_48 = normalize_payload_alpha_48(item_48)&lt;/span&gt;&lt;/span&gt;
-&lt;span class=&quot;pre-line&quot;&gt;record_49 = normalize_payload_alpha_49(item_49)&lt;/span&gt;
-&lt;span class=&quot;pre-line&quot;&gt;record_50 = normalize_payload_alpha_50(item_50)&lt;/span&gt;
-&lt;/code&gt;&lt;/pre&gt;&lt;div class=&quot;pre-line-note-layer&quot;&gt;&lt;div id=&quot;sample-line-note-2-3&quot; class=&quot;pre-line-note&quot; role=&quot;note&quot; data-pre-line-note-from=&quot;3&quot; data-pre-line-note-to=&quot;4&quot; data-pre-line-note-label=&quot;3-4&quot; style=&quot;position-anchor:--pre-line-note-3; --line-note-width:11rem;&quot;&gt;setup window
-keep paired steps&lt;/div&gt;&lt;div id=&quot;sample-line-note-2-8&quot; class=&quot;pre-line-note&quot; role=&quot;note&quot; data-pre-line-note-from=&quot;8&quot; data-pre-line-note-to=&quot;8&quot; data-pre-line-note-label=&quot;8&quot; style=&quot;position-anchor:--pre-line-note-8; --line-note-width:13rem;&quot;&gt;commit result and emit cache update&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;</code></pre>
-        </article>
-      </div>
-    </section>
-
-    <section>
-      <h2>Long code lines (suggested fallback)</h2>
-      <p class="section-note">This block uses 10 long code lines plus several notes. The preview intentionally forces the below-block fallback so the long code stays legible; in that mode the notes use a compact bold line label instead of boxed callouts. The emitted HTML still keeps the anchor metadata.</p>
-      <div class="sample-grid">
-        <article class="panel source">
-          <h3>Markdown</h3>
-          <pre><code>```txt
-const requestKey = buildCompositeKey(accountId, region, featureFlags, retryBudget)
-const preparedInput = mergePrimaryAndShadowInputs(primaryInput, shadowInput, defaultsMap)
-const snapshot = checkpoint_store.begin_snapshot(requestKey, preparedInput)
-const normalizedBundle = normalize_bundle_for_transport(preparedInput, schema_version, locale_hint)
-const dispatchResult = dispatch_bundle_through_pipeline(normalizedBundle, retry_plan_compact, observer_hooks)
-const cacheToken = write_expanded_snapshot_cache(snapshot, normalizedBundle, dispatchResult.timeline)
-publish_bundle_summary(accountId, requestKey, cacheToken, dispatchResult.timeline, observer_hooks)
-release_snapshot(snapshot, cacheToken, dispatchResult.timeline, metrics_collector)
-return finalize_published_bundle(dispatchResult, cacheToken, metrics_collector, observer_hooks)
-cleanup_observer_handles(observer_hooks, cacheToken)
-```
-```line-notes
-2: merge incoming inputs before snapshot
-5: main latency hotspot
-7: publish visible summary
-9: final response assembly
-```</code></pre>
-        </article>
-        <article class="panel preview">
-          <h3>Preview</h3>
-          <div class="preview-scroller">
-            <div class="pre-wrapper-line-notes sample-force-fallback" data-pre-line-notes-layout="anchor"><pre><code class="language-txt" data-pre-line-notes="true"><span class="pre-line">const requestKey = buildCompositeKey(accountId, region, featureFlags, retryBudget)</span>
-<span class="pre-line pre-line-has-end-note" data-pre-line-note-from="2" data-pre-line-note-to="2"><span class="pre-line-content" style="anchor-name:--pre-line-note-2;" aria-describedby="sample-line-note-3-2">const preparedInput = mergePrimaryAndShadowInputs(primaryInput, shadowInput, defaultsMap)</span></span>
-<span class="pre-line">const snapshot = checkpoint_store.begin_snapshot(requestKey, preparedInput)</span>
-<span class="pre-line">const normalizedBundle = normalize_bundle_for_transport(preparedInput, schema_version, locale_hint)</span>
-<span class="pre-line pre-line-has-end-note" data-pre-line-note-from="5" data-pre-line-note-to="5"><span class="pre-line-content" style="anchor-name:--pre-line-note-5;" aria-describedby="sample-line-note-3-5">const dispatchResult = dispatch_bundle_through_pipeline(normalizedBundle, retry_plan_compact, observer_hooks)</span></span>
-<span class="pre-line">const cacheToken = write_expanded_snapshot_cache(snapshot, normalizedBundle, dispatchResult.timeline)</span>
-<span class="pre-line pre-line-has-end-note" data-pre-line-note-from="7" data-pre-line-note-to="7"><span class="pre-line-content" style="anchor-name:--pre-line-note-7;" aria-describedby="sample-line-note-3-7">publish_bundle_summary(accountId, requestKey, cacheToken, dispatchResult.timeline, observer_hooks)</span></span>
-<span class="pre-line">release_snapshot(snapshot, cacheToken, dispatchResult.timeline, metrics_collector)</span>
-<span class="pre-line pre-line-has-end-note" data-pre-line-note-from="9" data-pre-line-note-to="9"><span class="pre-line-content" style="anchor-name:--pre-line-note-9;" aria-describedby="sample-line-note-3-9">return finalize_published_bundle(dispatchResult, cacheToken, metrics_collector, observer_hooks)</span></span>
-<span class="pre-line">cleanup_observer_handles(observer_hooks, cacheToken)</span>
-</code></pre><div class="pre-line-note-layer"><div id="sample-line-note-3-2" class="pre-line-note" role="note" data-pre-line-note-from="2" data-pre-line-note-to="2" data-pre-line-note-label="2" style="position-anchor:--pre-line-note-2;">merge incoming inputs before snapshot</div><div id="sample-line-note-3-5" class="pre-line-note" role="note" data-pre-line-note-from="5" data-pre-line-note-to="5" data-pre-line-note-label="5" style="position-anchor:--pre-line-note-5;">main latency hotspot</div><div id="sample-line-note-3-7" class="pre-line-note" role="note" data-pre-line-note-from="7" data-pre-line-note-to="7" data-pre-line-note-label="7" style="position-anchor:--pre-line-note-7;">publish visible summary</div><div id="sample-line-note-3-9" class="pre-line-note" role="note" data-pre-line-note-from="9" data-pre-line-note-to="9" data-pre-line-note-label="9" style="position-anchor:--pre-line-note-9;">final response assembly</div></div></div>
-          </div>
-        </article>
-        <article class="panel source">
-          <h3>HTML</h3>
-          <pre><code>&lt;div class=&quot;pre-wrapper-line-notes&quot; data-pre-line-notes-layout=&quot;anchor&quot;&gt;&lt;pre&gt;&lt;code class=&quot;language-txt&quot; data-pre-line-notes=&quot;true&quot;&gt;&lt;span class=&quot;pre-line&quot;&gt;const requestKey = buildCompositeKey(accountId, region, featureFlags, retryBudget)&lt;/span&gt;
-&lt;span class=&quot;pre-line pre-line-has-end-note&quot; data-pre-line-note-from=&quot;2&quot; data-pre-line-note-to=&quot;2&quot;&gt;&lt;span class=&quot;pre-line-content&quot; style=&quot;anchor-name:--pre-line-note-2;&quot; aria-describedby=&quot;sample-line-note-3-2&quot;&gt;const preparedInput = mergePrimaryAndShadowInputs(primaryInput, shadowInput, defaultsMap)&lt;/span&gt;&lt;/span&gt;
-&lt;span class=&quot;pre-line&quot;&gt;const snapshot = checkpoint_store.begin_snapshot(requestKey, preparedInput)&lt;/span&gt;
-&lt;span class=&quot;pre-line&quot;&gt;const normalizedBundle = normalize_bundle_for_transport(preparedInput, schema_version, locale_hint)&lt;/span&gt;
-&lt;span class=&quot;pre-line pre-line-has-end-note&quot; data-pre-line-note-from=&quot;5&quot; data-pre-line-note-to=&quot;5&quot;&gt;&lt;span class=&quot;pre-line-content&quot; style=&quot;anchor-name:--pre-line-note-5;&quot; aria-describedby=&quot;sample-line-note-3-5&quot;&gt;const dispatchResult = dispatch_bundle_through_pipeline(normalizedBundle, retry_plan_compact, observer_hooks)&lt;/span&gt;&lt;/span&gt;
-&lt;span class=&quot;pre-line&quot;&gt;const cacheToken = write_expanded_snapshot_cache(snapshot, normalizedBundle, dispatchResult.timeline)&lt;/span&gt;
-&lt;span class=&quot;pre-line pre-line-has-end-note&quot; data-pre-line-note-from=&quot;7&quot; data-pre-line-note-to=&quot;7&quot;&gt;&lt;span class=&quot;pre-line-content&quot; style=&quot;anchor-name:--pre-line-note-7;&quot; aria-describedby=&quot;sample-line-note-3-7&quot;&gt;publish_bundle_summary(accountId, requestKey, cacheToken, dispatchResult.timeline, observer_hooks)&lt;/span&gt;&lt;/span&gt;
-&lt;span class=&quot;pre-line&quot;&gt;release_snapshot(snapshot, cacheToken, dispatchResult.timeline, metrics_collector)&lt;/span&gt;
-&lt;span class=&quot;pre-line pre-line-has-end-note&quot; data-pre-line-note-from=&quot;9&quot; data-pre-line-note-to=&quot;9&quot;&gt;&lt;span class=&quot;pre-line-content&quot; style=&quot;anchor-name:--pre-line-note-9;&quot; aria-describedby=&quot;sample-line-note-3-9&quot;&gt;return finalize_published_bundle(dispatchResult, cacheToken, metrics_collector, observer_hooks)&lt;/span&gt;&lt;/span&gt;
-&lt;span class=&quot;pre-line&quot;&gt;cleanup_observer_handles(observer_hooks, cacheToken)&lt;/span&gt;
-&lt;/code&gt;&lt;/pre&gt;&lt;div class=&quot;pre-line-note-layer&quot;&gt;&lt;div id=&quot;sample-line-note-3-2&quot; class=&quot;pre-line-note&quot; role=&quot;note&quot; data-pre-line-note-from=&quot;2&quot; data-pre-line-note-to=&quot;2&quot; data-pre-line-note-label=&quot;2&quot; style=&quot;position-anchor:--pre-line-note-2;&quot;&gt;merge incoming inputs before snapshot&lt;/div&gt;&lt;div id=&quot;sample-line-note-3-5&quot; class=&quot;pre-line-note&quot; role=&quot;note&quot; data-pre-line-note-from=&quot;5&quot; data-pre-line-note-to=&quot;5&quot; data-pre-line-note-label=&quot;5&quot; style=&quot;position-anchor:--pre-line-note-5;&quot;&gt;main latency hotspot&lt;/div&gt;&lt;div id=&quot;sample-line-note-3-7&quot; class=&quot;pre-line-note&quot; role=&quot;note&quot; data-pre-line-note-from=&quot;7&quot; data-pre-line-note-to=&quot;7&quot; data-pre-line-note-label=&quot;7&quot; style=&quot;position-anchor:--pre-line-note-7;&quot;&gt;publish visible summary&lt;/div&gt;&lt;div id=&quot;sample-line-note-3-9&quot; class=&quot;pre-line-note&quot; role=&quot;note&quot; data-pre-line-note-from=&quot;9&quot; data-pre-line-note-to=&quot;9&quot; data-pre-line-note-label=&quot;9&quot; style=&quot;position-anchor:--pre-line-note-9;&quot;&gt;final response assembly&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;</code></pre>
-        </article>
-      </div>
-    </section>
-
-    <section>
-      <h2>Long note width tuning</h2>
-      <p class="section-note">Long notes should wrap inside a bounded note box. Per-note width such as <code>{width="10rem"}</code> is still the main control; the anchor layout keeps only a modest default reserve so ordinary code blocks do not grow unnecessarily.</p>
-      <div class="sample-grid">
-        <article class="panel source">
-          <h3>Markdown</h3>
-          <pre><code>```txt
-a
-b
-```
-```line-notes
-2: This note is intentionally long so you can see how width tuning and wrapping behave in the inline note column. {width="10rem"}
-```</code></pre>
-        </article>
-        <article class="panel preview">
-          <h3>Preview</h3>
-          <div class="preview-scroller">
-            <div class="pre-wrapper-line-notes" data-pre-line-notes-layout="anchor"><pre><code class="language-txt" data-pre-line-notes="true"><span class="pre-line">a</span>
-<span class="pre-line pre-line-has-end-note" data-pre-line-note-from="2" data-pre-line-note-to="2"><span class="pre-line-content" style="anchor-name:--pre-line-note-2;" aria-describedby="sample-line-note-4-2">b</span></span>
-</code></pre><div class="pre-line-note-layer"><div id="sample-line-note-4-2" class="pre-line-note" role="note" data-pre-line-note-from="2" data-pre-line-note-to="2" style="position-anchor:--pre-line-note-2; --line-note-width:10rem;">This note is intentionally long so you can see how width tuning and wrapping behave in the inline note column.</div></div></div>
-          </div>
-        </article>
-        <article class="panel source">
-          <h3>HTML</h3>
-          <pre><code>&lt;div class="pre-wrapper-line-notes" data-pre-line-notes-layout="anchor"&gt;&lt;pre&gt;&lt;code class="language-txt" data-pre-line-notes="true"&gt;&lt;span class="pre-line"&gt;a&lt;/span&gt;
-&lt;span class="pre-line pre-line-has-end-note" data-pre-line-note-from="2" data-pre-line-note-to="2"&gt;&lt;span class="pre-line-content" style="anchor-name:--pre-line-note-2;" aria-describedby="sample-line-note-4-2"&gt;b&lt;/span&gt;&lt;/span&gt;
-&lt;/code&gt;&lt;/pre&gt;&lt;div class="pre-line-note-layer"&gt;&lt;div id="sample-line-note-4-2" class="pre-line-note" role="note" data-pre-line-note-from="2" data-pre-line-note-to="2" style="position-anchor:--pre-line-note-2; --line-note-width:10rem;"&gt;This note is intentionally long so you can see how width tuning and wrapping behave in the inline note column.&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;</code></pre>
-        </article>
-      </div>
-    </section>
-
-    <section>
-      <h2>Alias on samp (fallback)</h2>
-      <div class="sample-grid">
-        <article class="panel source">
-          <h3>Markdown</h3>
-          <pre><code>```samp
-$ pwd
-/home/user
-```
-```notes
-1：
-  command
-  shell builtin
-2：output
-```</code></pre>
-        </article>
-        <article class="panel preview">
-          <h3>Preview</h3>
-          <div class="preview-scroller">
-            <div class="pre-wrapper-line-notes"><pre><samp data-pre-line-notes="true"><span class="pre-line pre-line-has-end-note" data-pre-line-note-from="1" data-pre-line-note-to="1"><span class="pre-line-content" style="anchor-name:--pre-line-note-1;" aria-describedby="sample-line-note-5-1">$ pwd</span></span>
-<span class="pre-line pre-line-has-end-note" data-pre-line-note-from="2" data-pre-line-note-to="2"><span class="pre-line-content" style="anchor-name:--pre-line-note-2;" aria-describedby="sample-line-note-5-2">/home/user</span></span>
-</samp></pre><div class="pre-line-note-layer"><div id="sample-line-note-5-1" class="pre-line-note" role="note" data-pre-line-note-from="1" data-pre-line-note-to="1" data-pre-line-note-label="1" style="position-anchor:--pre-line-note-1;">command
-shell builtin</div><div id="sample-line-note-5-2" class="pre-line-note" role="note" data-pre-line-note-from="2" data-pre-line-note-to="2" data-pre-line-note-label="2" style="position-anchor:--pre-line-note-2;">output</div></div></div>
-          </div>
-        </article>
-        <article class="panel source">
-          <h3>HTML</h3>
-          <pre><code>&lt;div class="pre-wrapper-line-notes"&gt;&lt;pre&gt;&lt;samp data-pre-line-notes="true"&gt;&lt;span class="pre-line pre-line-has-end-note" data-pre-line-note-from="1" data-pre-line-note-to="1"&gt;&lt;span class="pre-line-content" style="anchor-name:--pre-line-note-1;" aria-describedby="sample-line-note-5-1"&gt;$ pwd&lt;/span&gt;&lt;/span&gt;
-&lt;span class="pre-line pre-line-has-end-note" data-pre-line-note-from="2" data-pre-line-note-to="2"&gt;&lt;span class="pre-line-content" style="anchor-name:--pre-line-note-2;" aria-describedby="sample-line-note-5-2"&gt;/home/user&lt;/span&gt;&lt;/span&gt;
-&lt;/samp&gt;&lt;/pre&gt;&lt;div class="pre-line-note-layer"&gt;&lt;div id="sample-line-note-5-1" class="pre-line-note" role="note" data-pre-line-note-from="1" data-pre-line-note-to="1" data-pre-line-note-label="1" style="position-anchor:--pre-line-note-1;"&gt;command
-shell builtin&lt;/div&gt;&lt;div id="sample-line-note-5-2" class="pre-line-note" role="note" data-pre-line-note-from="2" data-pre-line-note-to="2" data-pre-line-note-label="2" style="position-anchor:--pre-line-note-2;"&gt;output&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;</code></pre>
-        </article>
-      </div>
-    </section>
-  </main>
+  const names = book.authors.map(author =&gt; author.name.trim()).filter(name =&gt; name.length &gt; 0) // 前後の空白を取り、空の名前を除いて読点でつなぐ。 {note-start}
+  return names.join(&quot;、&quot;) // {note-end}
+}
+~~~</code></pre></details>
+</section>
+</main>
 </body>
 </html>

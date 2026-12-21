@@ -98,6 +98,19 @@ If the Shiki theme uses CSS variables, the payload stays small and can follow li
 - scope name is plugin bucket name
 - best for long-term CSS-managed theming
 
+For large blocks that use the default rf-basic text color on spaces, you can omit standalone ASCII spaces and tabs from the highlight ranges.
+
+```js
+const customHighlight = createRfBasicShikiRoleCustomHighlightOptions({
+  highlighter,
+  shikiRoleSkipWhitespace: true,
+})
+```
+
+The option defaults to `false`. It takes effect only with the Shiki provider, `shikiScopeMode: 'role'`, `includeScopeStyles: false` and the built-in classifier. The renderer retains the original text, UTF-16 offsets, mixed tokens, non-breaking spaces and line features. The v1 payload format and browser runtime stay the same.
+
+Omitted spaces inherit the surrounding code style. Leave the option off if you use backgrounds, underlines or other custom styling on `::highlight(hl-shiki-role-text)` that must cover whitespace. An explicit `shikiRoleClassifier` always receives the original tokens.
+
 ## 5. Light/Dark Behavior (Important)
 
 ### Initial apply
@@ -120,7 +133,15 @@ const lazy = observeCustomHighlights(document, {
 })
 ```
 
-With `watchColorScheme: true`, after the first apply, `prefers-color-scheme` changes trigger re-apply.
+With `watchColorScheme: true`, changes to `prefers-color-scheme` trigger reapplication after the first apply. If you supply a custom media query function, the watcher and renderer both prefer `applyOptions.matchMedia` over the observer's `matchMedia` option.
+
+### Updating code in place
+
+Call `applyCustomHighlights(root, { incremental: true })` after updating the DOM and its payloads. Use the same root for each call. The runtime uses a `MutationObserver` on the highlighted code and sample elements to invalidate cached ranges. The observer does not trigger rendering. Without it, the runtime compares the text and the first and last child nodes.
+
+For aggregate and inline JSON scripts, incremental apply retains the script text and parsed data to avoid parsing unchanged JSON on each call. This costs extra memory while the cache is active. The runtime checks script IDs, order and text on every call. If you pass a `payloadMap` directly, it checks the contents of each active payload even when the map is the same object.
+
+Reapply after removing the last block, or call `clearCustomHighlights(root)` when unmounting. Either operation releases the registered names and the cache and disconnects the content observer.
 
 ## 6. Theme Option Shapes
 
@@ -131,7 +152,8 @@ With `watchColorScheme: true`, after the first apply, `prefers-color-scheme` cha
 
 Notes:
 
-- object form runs Shiki tokenization twice (`light` + `dark`)
+- With `includeScopeStyles: true`, a pair of themes runs Shiki once per distinct theme name. The payload keeps both variant keys even when the names match.
+- With `includeScopeStyles: false`, Shiki tokenizes once with the default theme (`light` unless `default: 'dark'` is set). CSS controls the colors. The payload omits both `scopeStyles` and `variants`.
 - payload size can grow (especially in `shikiScopeMode: 'color'`)
 - a single CSS-variable Shiki theme can be a simpler alternative when your CSS variables already switch between light/dark values.
 
@@ -140,7 +162,7 @@ Notes:
 Use one canonical runtime root per document, normally `document`. Custom highlight names are shared by scope and the browser's `CSS.highlights` registry is document-global, so applying two disjoint roots independently can replace same-named ranges registered by the other root. A subtree root is suitable when it is the only root managed by this runtime in that document.
 
 `::highlight(...)` reliably supports only a subset of properties.
-This plugin emits/uses:
+Custom payload styles can use these properties.
 
 - `color`
 - `background-color`
@@ -152,15 +174,25 @@ Do not expect full token-span parity for properties like:
 - `font-style`
 - `font-weight`
 
+For `em-lines`, put borders and optional background colors on `.pre-lines-emphasis`. Markup and hybrid API mode share this wrapper. The preset draws the rule in CSS without changing token colors or adding a text shadow. The API still registers `hl-pre-lines-emphasis` for custom styles, so applying a translucent background to both selectors can darken the same text twice.
+
 ## 8. highlight.js Provider Notes
 
-For `customHighlight.provider: 'hljs'`:
+With `customHighlight.provider: 'hljs'`, return the full `hljs.highlight(code, { language })` result when available. The standard `.value` HTML string and `{ value }` also work. Preserve the supplied code exactly. Calling `trimStart()` can move every range. If the provider cannot recover matching text it follows `fallbackOn` and `fallback`.
 
-- scope names are hljs-derived (`hl-hljs-*`)
-- `scopeStyles` is typically not emitted
-- external `::highlight(...)` CSS is the standard approach
+The `rf-basic` helper selects CSS-managed scopes. The preset's [highlight.js CSS](../theme/rf-basic/api/highlightjs.css) covers the default `hl-hljs-` prefix. For custom CSS, list the compound names you intend to color. A generic `::highlight(hl-hljs-title)` rule only matches that exact name.
 
-For normal markup highlighting with highlight.js, continue using highlight.js theme CSS.
+```css
+::highlight(hl-hljs-title),
+::highlight(hl-hljs-title-function),
+::highlight(hl-hljs-title-function-invoke),
+::highlight(hl-hljs-title-class),
+::highlight(hl-hljs-title-class-inherited) {
+  color: var(--rf-syntax-title);
+}
+```
+
+When upgrading an HTML-based API callback, update the preset or custom rules together with the generated payloads. Standard compound classes now retain their detailed names, just like the full result. Normal markup still uses highlight.js class selectors.
 
 ## 9. Preset Theme
 
