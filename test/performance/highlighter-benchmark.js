@@ -105,8 +105,8 @@ const main = async () => {
   runTimed('shiki classic', cfg.warmup, cfg.loops, () => shikiClassicHighlight(code, 'javascript'))
   console.log('')
   console.log('markdown-it render:')
-  runTimed('hljs + rf-basic', cfg.warmup, cfg.loops, () => mdHljs.render(markdown))
-  runTimed('shiki inline + rf-basic', cfg.warmup, cfg.loops, () => mdShikiInline.render(markdown))
+  runTimed('hljs + rf-color', cfg.warmup, cfg.loops, () => mdHljs.render(markdown))
+  runTimed('shiki inline + rf-color', cfg.warmup, cfg.loops, () => mdShikiInline.render(markdown))
   runTimed('shiki classic + useHighlightPre', cfg.warmup, cfg.loops, () => mdShikiClassicPass.render(markdown))
 }
 

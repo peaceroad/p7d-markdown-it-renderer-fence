@@ -33,12 +33,25 @@ import { rfMonochromeShikiTheme } from '@peaceroad/markdown-it-renderer-fence/th
 @import "@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome/markup/shiki.css";
 ```
 
-`markup/shiki.css` maps Shiki's inline `currentColor` / transparent surface back to the shared code and `samp` surfaces; the main Shiki token styling comes from `rfMonochromeShikiTheme`.
+Shiki writes inline styles. The factory includes `--rf-monochrome-bg` and `--rf-monochrome-comment` in those styles so the CSS can identify the surface and comments even under a custom theme name. Register and select the same name when using `createRfMonochromeShikiTheme({ name: 'book-mono' })`. Keep the inline styles in the rendered markup.
+
+## Comment tone and background
+
+Comments use the same ink as code by default. To soften them on screen, set `data-rf-comments="muted"` on a container around the rendered Markdown. This affects both highlighters and leaves terminal output and print at one ink. The background is independent. Choose `gray`, `plain` or omit `data-rf-background` for the standard surface.
+
+```html
+<article data-rf-comments="muted" data-rf-background="gray">
+  <!-- Rendered Markdown -->
+</article>
+```
+
+[Compare the highlighters](../../example/monochrome-highlight-compare.html?comments=muted) on the same samples, or check the [long TypeScript example](../../example/index.html?case=reading&mode=shiki-mono). Run `npm run test:theme:contrast` for the screen text and muted comment APCA checks.
 
 ## Design notes
 
 - No underline by default; underline makes code harder to scan and can look like links.
-- Keywords, type/class/tag-like structural tokens use bold.
+- Keywords, type names, tags, JSON and YAML keys and CSS property names use bold. Values and punctuation generally stay regular. The highlight.js selectors for keys and properties use the default `language-` prefix. A custom prefix requires matching selectors.
+- Shiki keeps TypeScript annotation colons and arrows, comparison symbols, CSS units and selected Rust delimiters regular. Scope differences between grammars can still affect the precise boundaries.
 - Comments use italic by default. Shiki keeps a shebang upright when the grammar identifies it explicitly. A grammar that only reports a comment uses the ordinary comment style.
 - Doc tags and ordinary function/method titles stay normal weight so they do not compete with structural keywords. Shiki may classify constructor-like tokens as `storage.type`; keeping those bold avoids a broader override that would also neutralize `const` / `let` / `var` declarations inside method bodies.
 - Terminal-like `<samp>` blocks suppress token-level bold/italic so prompts, commands, and output do not look inconsistently emphasized.
@@ -46,7 +59,7 @@ import { rfMonochromeShikiTheme } from '@peaceroad/markdown-it-renderer-fence/th
 
 Italic comments are only a default. When the rendered code inherits `lang="ja"`, `lang="zh"`, or `lang="ko"` from the document or a nearer container, the preset automatically renders comment tokens upright. CSS `:lang()` matching also covers subtags such as `ja-JP`.
 
-You can still disable comment italics explicitly for another language or a specific container:
+For highlight.js, disable comment italics on a specific container with this setting.
 
 ```css
 /* Global or scoped to the container that owns rendered Markdown. */
@@ -72,7 +85,7 @@ Metadata is normal by default. Sites that prefer italic preprocessor or metadata
 - `index.css`: complete monochrome markup preset.
 - `base.css`: public base import; it loads shared renderer-fence block/layout CSS plus package-owned line-number and line-notes layout.
 - `markup/highlightjs.css`: highlight.js monochrome class rules.
-- `markup/shiki.css`: Shiki markup `samp` override.
+- `markup/shiki.css` handles Shiki surfaces, terminal typography and CJK comments.
 - `index.js`: Shiki monochrome theme object and factory.
 
 The private `theme/_shared/rf-core.css` file is an internal source file used to avoid

@@ -19,20 +19,25 @@ const getPayloadMapFromScript = (root, scriptId = 'pre-highlight-data', cache) =
     }
     // Only incremental callers retain private JSON. Recheck IDs and document
     // order on every pass, even for unchanged script contents.
-    const cached = cache?.get(script)
-    let parsed
-    if (cached?.text === text) {
-      parsed = cached.parsed
-    } else {
+    let entry = cache?.get(script)
+    if (entry?.text !== text) {
       try {
-        parsed = JSON.parse(text)
+        entry = { text, parsed: JSON.parse(text) }
       } catch {
         cache?.delete(script)
         continue
       }
-      cache?.set(script, { text, parsed })
+      cache?.set(script, entry)
     }
-    if (isAggregate && parsed && typeof parsed === 'object') Object.assign(map, parsed)
+    const { parsed } = entry
+    if (isAggregate && parsed && typeof parsed === 'object') {
+      // With no other script to merge the null-prototype map is immutable.
+      // Recheck the element ID and inline attribute before reusing it.
+      if (!inlineId && scripts.length === 1 && cache) {
+        return entry.aggregate ??= Object.assign(map, parsed)
+      }
+      Object.assign(map, parsed)
+    }
     if (inlineId) map[inlineId] = parsed
   }
   return map
@@ -80,12 +85,12 @@ const styleValueSafe = (val) => {
 
 const styleToHighlightCss = (style) => {
   if (!style || typeof style !== 'object') return ''
-  const parts = []
-  if (styleValueSafe(style.color)) parts.push(`color:${style.color}`)
-  if (styleValueSafe(style.backgroundColor)) parts.push(`background-color:${style.backgroundColor}`)
-  if (styleValueSafe(style.textDecoration)) parts.push(`text-decoration:${style.textDecoration}`)
-  if (styleValueSafe(style.textShadow)) parts.push(`text-shadow:${style.textShadow}`)
-  return parts.join(';')
+  const { color, backgroundColor, textDecoration, textShadow } = style
+  let css = styleValueSafe(color) ? 'color:' + color : ''
+  if (styleValueSafe(backgroundColor)) css += (css && ';') + 'background-color:' + backgroundColor
+  if (styleValueSafe(textDecoration)) css += (css && ';') + 'text-decoration:' + textDecoration
+  if (styleValueSafe(textShadow)) css += (css && ';') + 'text-shadow:' + textShadow
+  return css
 }
 
 export {

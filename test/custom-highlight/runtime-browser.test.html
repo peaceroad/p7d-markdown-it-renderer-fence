@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <title>Custom Highlight API runtime regression test</title>
-<link rel="stylesheet" href="../../theme/rf-basic/index.css">
+<link rel="stylesheet" href="../../theme/rf-color/index.css">
 <main><pre data-pre-highlight="a"><code data-pre-emphasis="2">one
 <span class="pre-lines-emphasis">two
 </span>three</code></pre></main>
@@ -31,7 +31,9 @@
   const code = root.querySelector('code')
   const emphasis = root.querySelector('.pre-lines-emphasis')
   check(code.innerText === 'one\ntwo\nthree', 'no extra line breaks around emphasis')
-  check(getComputedStyle(emphasis).borderInlineStartWidth === '2px', 'margin rule before runtime apply')
+  // Browsers snap borders to device pixels at fractional display scales.
+  const ruleWidth = parseFloat(getComputedStyle(emphasis).borderInlineStartWidth)
+  check(ruleWidth > 0 && Math.abs(ruleWidth - 2) * devicePixelRatio < 1, 'margin rule before runtime apply')
   checkRange('initial apply')
   check(getComputedStyle(code, '::highlight(' + scope + ')').textShadow === 'none', 'no emphasis shadow')
   check(apply().skipped, 'unchanged content')
@@ -72,7 +74,33 @@
   root.replaceChildren()
   apply()
   check(!CSS.highlights.has(scope), 'last block removed')
+  const styled = {
+    a: { v: 1, scopes: ['tone'], scopeStyles: [{ color: 'red' }], ranges: [[0, 0, 1]] },
+    b: { v: 1, scopes: ['tone'], scopeStyles: [{ color: 'blue' }], ranges: [[0, 0, 1]] },
+  }
+  root.innerHTML = '<pre data-pre-highlight="a"><code>a</code></pre><pre data-pre-highlight="b"><samp>b</samp></pre>'
+  const targets = root.querySelectorAll('code, samp')
+  const paint = incremental => applyCustomHighlights(root, { payloadMap: styled, incremental })
+  const style = () => document.getElementById('pre-highlight-style')
+  const name = i => targets[i].parentElement.dataset.preHighlightApplied
+  const color = i => getComputedStyle(targets[i], '::highlight(' + name(i) + ')').color
+  for (const incremental of [false, false, true, true]) {
+    paint(incremental)
+    check(style().sheet.cssRules.length === 2, 'one rule per color')
+    check(name(0) !== name(1), 'separate names for conflicting styles')
+    check(color(0) === 'rgb(255, 0, 0)' && color(1) === 'rgb(0, 0, 255)', 'distinct computed colors')
+    check([...CSS.highlights.get(name(1))][0].toString() === 'b', 'styled terminal range')
+  }
+  styled.a.scopeStyles = []
+  paint(true)
+  check(name(0) === 'tone' && name(1) !== 'tone' && style().sheet.cssRules.length === 1, 'free external scope')
+  styled.b.scopeStyles = []
+  paint(true)
+  check(!style() && CSS.highlights.get('tone').size === 2, 'return both blocks to CSS')
+  styled.b.scopeStyles = [{ color: 'blue' }]
+  paint(true)
   clearCustomHighlights(root)
+  check(!style() && !CSS.highlights.has('tone'), 'remove runtime styles on clear')
   output.textContent = 'Passed'
 </script>
 </html>

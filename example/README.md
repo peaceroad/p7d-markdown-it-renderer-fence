@@ -1,37 +1,47 @@
-# Example
+# Renderer Fence examples
 
-Build the unified provider comparison page:
+Open [index.html](./index.html) in a browser. The examples are pre-rendered by markdown-it and renderer-fence. They work directly from a checkout, without a local server or a dependency installation. Keep the directory structure intact. The examples are outside the npm package.
+
+Press `/` to find an option by name, alias or topic in English or Japanese. Press Enter to open the first match. Pick a variant and compare the Markdown, setup and generated HTML. API examples also show the JSON data when a payload exists. **Copy code** reads the rendered code or sample element’s `textContent`, preserving blank lines and excluding note labels. **Copy link** includes the topic, variant, renderer, inspector tab, palette, background, monochrome comment tone, appearance, language and preview width. Local links point to the current checkout.
+
+## What to try
+
+- [Line notes (Experimental)](./index.html?case=notes) compares `[note]`, `[note:name]` and numbered definitions. Try [summaries and details](./index.html?case=notes&v=4), [blank lines with ordinary comments](./index.html?case=notes&v=5) and [notes below the block](./index.html?case=notes&v=6). Switch to the 390 px column and compare the copied code.
+- [Long code](./index.html?case=reading) uses a 67-line TypeScript module with Japanese comments and blank lines. Keep a passage in view and switch themes, light and dark, or line numbers. Monochrome uses weight and italic styles, so it is available in Markup only.
+- [Code and terminal](./index.html?case=terminal) distinguishes a Bash script from a terminal transcript. [Terminal features](./index.html?case=output) shows comment styles, numbering and numeric notes.
+- [Terminal notes](./index.html?case=terminal-notes) starts with a plain `samp` fence. Compare `# … [note]`, standalone comments, ranges and named references in `shell`, `console` and `samp`. The same syntax works without Shiki or a `comment-mark` setting.
+- [Inline styles](./index.html?case=styles&tab=html) shows what the renderer can omit. Shiki can supply inline styles independently. For a style-free comparison, select **None** or **highlight.js**.
+- [Shiki whitespace](./index.html?case=whitespace&tab=payload) compares range counts and the UTF-8 size of the compact JSON for one block. The count uses the active variant. Size includes every variant and excludes transport wrappers. [Provider errors](./index.html?case=fallback) deliberately throws to show how each policy behaves.
+
+**Setup** contains the imports, options, source and render call for the selected case. Run it as an ES module with the corresponding dependencies. Load the preset CSS separately. The durations in **Decision** are represented by field names to keep builds reproducible. The renderer is synchronous after Shiki initialization.
+
+For browser runtime checks, serve the repository root over HTTP and visit `/example/index.html`. The viewer uses the package runtime over HTTP. For direct `file:` access it uses the same classic preview helper as the provider matrix, selecting the active payload variant first. The API preview needs a browser with the CSS Custom Highlight API. Use the public package entry points in applications.
+
+## Rebuilding
+
+Edit the sources in [recipes.js](./recipes.js) and the renderer setup in [build-explorer.js](./build-explorer.js). Do not edit `explorer-data.js` or `appearance.css` directly. The latter is derived from the package screen palettes so the viewer can override system appearance.
 
 ```bash
-npm run build:example:custom-highlight
-npm run build:example:monochrome-highlight
+npm run build:example
+npm run test:example
 ```
 
-Generated files:
+`build:example` regenerates the examples. To regenerate the option explorer and both theme galleries together, run `npm run build:example:explorer`. `test:example` renders every supported combination, checks the basic output contracts and compares `explorer-data.js`, `appearance.css`, `palettes.html` and `monochrome-highlight-compare.html` with the checkout.
 
-- `example/custom-highlight-provider-matrix.html`
-- `example/monochrome-highlight-compare.html`
-- `example/theme.css` (local wrapper for `theme/rf-basic/index.css`)
-- `example/line-number.css` (local wrapper for `theme/line-number.css`)
-- `example/line-number-sample.html`
-- `example/line-notes.css` (local wrapper for `theme/line-notes.css`)
-- `example/line-notes-sample.html`
-- `example/samp-sample.html`
-- `example/pre-highlight.js`
+The build uses only the bundled examples. `build-shiki.js` lifts the per-line tokenizer time limit for this fixed input so a busy build machine can finish each line. The plugin and the setup snippets keep Shiki’s normal limits.
 
-This page compares the same language samples across:
+For a layout check, serve the repository root over HTTP and open `/test/example-browser.test.html`. Expect **Passed**. It checks the long sample’s blank lines, code and terminal tags, terminal notes, inline data, narrow notes, palette and background switching, and API range reuse.
 
-- API: Shiki (`color`)
-- API: Shiki (`semantic`)
-- API: Shiki (`role`)
-- API: highlight.js provider
-- Markup: shiki-inside
-- Markup: highlight.js
-- Markup monochrome: highlight.js and Shiki default color output compared against one-color output
+## Detailed comparisons
+
+- [Palettes](./palettes.html) shows [朱 (`rf-color-syu`), 琥珀 (`rf-color-kohaku`) and 瑠璃 (`rf-color-ruri`)](../theme/rf-color/README.md#color-design) side by side. Choose one in the option explorer to copy its CSS import path from Setup. Compare both highlighters or select just [highlight.js](./palettes.html?engine=hljs&scheme=light&background=gray) or [Shiki](./palettes.html?engine=shiki&scheme=dark&background=gray). HCL is available only for Shiki here. Try the same colors with the standard background, soft gray, or pure white and black. The gallery starts on gray. The [option explorer](./index.html?case=reading&mode=hljs&palette=kohaku&background=gray) keeps the standard defaults and also supports API output. Edit `build-palettes.js` for the short samples and `provider-samples.js` for the full examples.
+- [Monochrome](./monochrome-highlight-compare.html) compares highlight.js and Shiki using the same code and stylesheet. Try [Japanese comments with a softer tone](./monochrome-highlight-compare.html?sample=comments&comments=muted), [English comments](./monochrome-highlight-compare.html?sample=latin), [JSON keys](./monochrome-highlight-compare.html?sample=json) and [terminal output](./monochrome-highlight-compare.html?sample=shell). Check [line emphasis on a long sample](./index.html?case=reading&mode=shiki-mono&comments=muted). The gallery is included in `npm run build:example:explorer`.
+- [Line notes](./line-notes-sample.html) shows folded leaders, summaries, details, long tokens and independent range brackets. Serve over HTTP for the automatic placement switch. Compare the same short line with and without automatic placement. Try the 4ch continuation indent and the narrow column with all three highlighter choices. The wide layout needs at least `42.5rem` of block width (680px with a 16px root font), row subgrids, container queries and typed `attr()`. Rebuild with `npm run build:example:line-notes`.
+- [Provider matrix](./custom-highlight-provider-matrix.html) compares Shiki color, semantic and role modes and the highlight.js bridge against the corresponding markup. Rebuild with `npm run build:example:custom-highlight`.
 
 ## Reading the provider matrix
 
-Open [the comparison page](./custom-highlight-provider-matrix.html) after rebuilding it. The table compares foreground color variables in the rf-basic preset. Each language contributes equally to the mean. A dash excludes an unsupported language or an inapplicable comparison, such as highlight.js in the Shiki-only check.
+Open [the comparison page](./custom-highlight-provider-matrix.html) after rebuilding it. The table compares foreground color variables in the rf-color preset. Each language contributes equally to the mean. A dash excludes an unsupported language or an inapplicable comparison, such as highlight.js in the Shiki-only check.
 
 - **Non-whitespace** is the default. It compares the foreground of non-whitespace UTF-16 code units.
 - **All characters** includes spaces and line breaks. Shiki can merge whitespace into the next colored span in its default HTML.
@@ -40,17 +50,3 @@ Open [the comparison page](./custom-highlight-provider-matrix.html) after rebuil
 An underlined percentage links to a card with differences outside whitespace. Select a dotted token or expand its line entry to inspect the original scope, the assigned role or API scope, and the two colors. Line and column numbers start at one. The controls also work from the keyboard.
 
 Run `npm run test:provider:matrix` to check the generated page against the preset CSS and Shiki tokens. Run `npm run test:provider:role:holdout` for independent samples, including embedded languages, nested expressions and a complete source module. Color agreement measures one theme. The holdout suite also checks specific roles directly.
-
-## Other examples and assets
-
-- `theme.css` is a local wrapper for the distributed preset theme CSS at `theme/rf-basic/index.css`. The complete preset already imports the package-owned line-number and line-notes layouts; the plugin does not auto-load theme CSS.
-- The matrix generator imports the public package entrypoints (`@peaceroad/markdown-it-renderer-fence` and `@peaceroad/markdown-it-renderer-fence/theme/rf-basic`) so examples stay on the consumer side of the implementation boundary.
-- [The markup theme comparison](./monochrome-highlight-compare.html) shows `rf-basic` and `rf-monochrome` with highlight.js and Shiki. Check English and Japanese comments, numbered lines with overlapping emphasis and comment marks, and terminal output. Switch system appearance to compare light and dark surfaces. Print preview shows both themes with dark text on light paper.
-- API `highlight.js provider` and `Shiki role` CSS-managed styles use the preset theme so the provider matrix is independent from third-party CSS theme files.
-- `line-number-sample.html` is a small static sample for the line-number contract and shows Markdown input, rendered preview, and emitted HTML side by side.
-- [Line notes](./line-notes-sample.html) uses the public markup renderer with `omitInlineStyles: true`. The plain and highlight.js previews contain no `style` attributes. Shiki supplies its own styles. Switch between **Shiki**, **highlight.js** and **None** on the first example to inspect the same TypeScript source and its notes. Toggle **Indent wrapped lines (4ch)** to preview a continuation indent. The default adds no space. The range sample below uses `wrap-indent=2` in the fence. Toggle **Preview in a narrow column** to compare the same notes as margin notes and linked footnotes. Expand each Markdown or HTML panel to inspect the input or the rendered structure. Rebuild it with `npm run build:example:line-notes`.
-- `samp-sample.html` is a static visual sample for terminal-style `samp` blocks, including plain output, `comment-mark`, line numbers, and sidecar notes in light/dark mode.
-- `pre-highlight.js` applies payload `scopeStyles` and can be re-run safely for dynamic previews.
-- `line-number.css` is a local wrapper for the packaged theme-neutral line-number layout. The package CSS follows the renderer counter contract (`counter-set` is the displayed value, increment runs in `.pre-line::after`).
-- `line-notes.css` imports the package layout. The default is a numbered list below the block. With container queries, row subgrids and typed `attr()`, a block at least `46rem` wide gets a shared note column with horizontal leaders. A leader starts at the end of the last visual line. `--line-note-wrap-indent` sets a CSS default for soft wraps in browsers with `text-indent: hanging each-line` support. A bracket and a centered leader connect each range to its note. Longer notes expand the rows. The final example pairs two ranges of very different widths. Each bracket follows the width of its own code. `--line-note-range-gap` controls the space reserved for a bracket and its leader and `--line-note-inline-gap` controls the space next to the note.
-- Use `--line-note-column-width` for the wide layout and `--line-note-width` to cap a single note. The Markdown form `5: cache lookup key {width="10rem"}` is optional. A multiline note can put the attribute on its own indented line. These caps do not restrict the footnote list.

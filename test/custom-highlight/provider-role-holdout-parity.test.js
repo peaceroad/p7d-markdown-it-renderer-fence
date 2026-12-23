@@ -6,10 +6,10 @@ import { createHighlighter } from 'shiki'
 
 import mditRendererFence from '../../index.js'
 import {
-  rfBasicShikiRoleScopeColorVars,
-  rfBasicShikiTheme,
-  rfBasicShikiThemeName,
-} from '@peaceroad/markdown-it-renderer-fence/theme/rf-basic'
+  rfColorShikiRoleScopeColorVars,
+  rfColorShikiTheme,
+  rfColorShikiThemeName,
+} from '@peaceroad/markdown-it-renderer-fence/theme/rf-color'
 import { prewarmShikiHighlighter } from './shiki-prewarm.js'
 import { compareColors, readPayload } from '../../example/provider-parity.js'
 
@@ -27,16 +27,16 @@ fixtures.push({
   code: fs.readFileSync(new URL('../../src/custom-highlight/option-validator.js', import.meta.url), 'utf8').replace(/\r\n?/g, '\n'),
 })
 
-const roleColors = new Map(Object.entries(rfBasicShikiRoleScopeColorVars))
+const roleColors = new Map(Object.entries(rfColorShikiRoleScopeColorVars))
 
 const baseline = process.argv.includes('--compare') ? await import('./shiki-role-baseline.js') : null
 const cases = baseline ? [...fixtures, ...baseline.matrix] : fixtures
 const langs = Array.from(new Set(cases.map(f => f.lang)))
 const shikiHighlighter = await createHighlighter({
-  themes: [rfBasicShikiTheme],
+  themes: [rfColorShikiTheme],
   langs,
 })
-prewarmShikiHighlighter(shikiHighlighter, cases, rfBasicShikiThemeName, { includeExplanation: true })
+prewarmShikiHighlighter(shikiHighlighter, cases, rfColorShikiThemeName, { includeExplanation: true })
 
 const createMd = (shikiScopeMode, includeScopeStyles) => {
   return mdit({ html: true, langPrefix: 'language-' })
@@ -46,7 +46,7 @@ const createMd = (shikiScopeMode, includeScopeStyles) => {
       customHighlight: {
         provider: 'shiki',
         highlighter: shikiHighlighter,
-        theme: rfBasicShikiThemeName,
+        theme: rfColorShikiThemeName,
         includeScopeStyles,
         shikiScopeMode,
       },

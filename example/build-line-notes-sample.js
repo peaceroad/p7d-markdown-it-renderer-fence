@@ -1,9 +1,11 @@
+import { comparisonNav } from './comparison-nav.js'
+import { articleNotes } from './recipes.js'
 import { writeFileSync } from 'node:fs'
 import MarkdownIt from 'markdown-it'
 import hljs from 'highlight.js'
-import { createHighlighter } from 'shiki'
+import { createExampleHighlighter } from './build-shiki.js'
 import rendererFence from '@peaceroad/markdown-it-renderer-fence/markup-highlight'
-import { rfBasicShikiTheme } from '@peaceroad/markdown-it-renderer-fence/theme/rf-basic'
+import { rfColorShikiTheme } from '@peaceroad/markdown-it-renderer-fence/theme/rf-color'
 
 const samples = [
   {
@@ -11,32 +13,76 @@ const samples = [
     lang: 'ja',
     source: `~~~typescript {start=1 wrap em-lines="3-5"}
 function formatAuthors(book: Book) {
-  const names = book.authors.map(author => author.name.trim()).filter(name => name.length > 0) // 空の名前を除く。 {note}
-  // 著者名がひとつも残らなければ、既定の表記を使う。 {note-start}
+  const names = book.authors.map(author => author.name.trim()).filter(name => name.length > 0) // 空の名前を除く。 [note]
+  // 著者名がひとつも残らなければ、既定の表記を使う。 [note-start]
   if (names.length === 0) {
     return "著者不明"
-  } // {note-end}
-  return names.join("、") // [^order]
+  } // [note-end]
+  return names.join("、") // [note:order]
 }
 ~~~
-~~~line-notes
-[^order]: 書籍に記載された順に著者名を並べる。
+~~~notes
+order: 書籍に記載された順に著者名を並べる。
+~~~`,
+  },
+  {
+    title: 'Short summaries and details below the code',
+    lang: 'ja',
+    source: articleNotes,
+  },
+  {
+    title: 'A range with a summary and an ordinary comment',
+    lang: 'ja',
+    source: `~~~typescript {start=1 wrap}
+const articles = loadArticles()
+
+// 公開済みの記事を選ぶ。 [note-start:filter]
+const published = articles
+  .filter(article => article.published) // [note-end]
+// [note:count]
+const count = published.length // 下書きはここまでに除外済み。
+~~~
+~~~notes
+count: 公開記事の数。
+filter: 下書きのまま保存された記事も含む一覧から、公開済みの記事だけを取り出す。
+~~~`,
+  },
+  {
+    id: 'wrapped-note',
+    title: 'A wrapped line with a multiline note',
+    lang: 'ja',
+    source: `~~~typescript {start=1 wrap}
+const titles = articles.filter(article => article.published).map(article => article.title.trim()).filter(title => title.length > 0) // 公開済みの記事に絞り込み、前後の空白を除いたタイトルを集める。空のタイトルは一覧に含めない。 [note]
+const count = titles.length // 記事数を数える。 [note]
+~~~`,
+  },
+  {
+    id: 'long-note',
+    title: 'One long note on a short line',
+    lang: 'ja',
+    source: `~~~typescript {start=1 wrap}
+const articles = loadArticles()
+const count = articles.length // [note:count]
+print(count)
+~~~
+~~~notes
+count: ここでは公開中の記事も下書きも数える。日付や公開状態で絞り込んだ一覧の件数とは一致しない場合がある。
 ~~~`,
   },
   {
     title: 'Standalone comments in Python',
     source: `~~~python {wrap}
 def get_title(book):
-    # Remove surrounding spaces. {note}
+    # Remove surrounding spaces. [note]
     title = book["title"].strip()
-    return title or "Untitled"  # Supply a title for a blank field. {note}
+    return title or "Untitled"  # Supply a title for a blank field. [note]
 ~~~`,
   },
   {
     title: 'A comment prefix without a language',
     source: `~~~ {comment-mark="#" wrap}
 # This comment stays in the file.
-# Limit the number of results. {note}
+# Limit the number of results. [note]
 limit = 10
 ~~~`,
   },
@@ -52,7 +98,7 @@ function getTitle(book: Book) {
   return title
 }
 ~~~
-~~~line-notes
+~~~notes
 2: Remove surrounding spaces.
 4: Use a fallback for an empty title.
 7: Return the cleaned title.
@@ -68,7 +114,7 @@ const authors = names.join(", ")
 const title = getTitle(book)
 print(title, authors)
 ~~~
-~~~line-notes
+~~~notes
 1: Read the book record.
 2-3:
   Parse the input.
@@ -87,13 +133,13 @@ function formatDate(date: Date) {
   return date.toLocaleDateString(locale)
 }
 ~~~
-~~~line-notes
+~~~notes
 2：日本語の表記を使う。
 3：年、月、日の順に並べた日付を返す。
 ~~~`,
   },
   {
-    title: 'Terminal output and the notes alias',
+    title: 'Notes by line number on terminal output',
     source: `~~~samp
 $ node build.mjs
 Built 42 articles
@@ -109,20 +155,31 @@ Finished in 1.2s
     lang: 'ja',
     source: `~~~typescript {start=1 wrap}
 function formatAuthors(book?: Book) {
-  if (!book) { // 書籍が未指定なら空文字列を返す。 {note-start}
+  if (!book) { // 書籍が未指定なら空文字列を返す。 [note-start]
     return ""
-  } // {note-end}
+  } // [note-end]
 
-  const names = book.authors.map(author => author.name.trim()).filter(name => name.length > 0) // 前後の空白を取り、空の名前を除いて読点でつなぐ。 {note-start}
-  return names.join("、") // {note-end}
+  const names = book.authors.map(author => author.name.trim()).filter(name => name.length > 0) // 前後の空白を取り、空の名前を除いて読点でつなぐ。 [note-start]
+  return names.join("、") // [note-end]
 }
+~~~`,
+  },
+  {
+    title: 'Comments on plain sample output',
+    lang: 'ja',
+    source: `~~~samp
+Built 42 articles  # 下書きは件数に含めない。 [note]
+dist/index.html  # 配信するファイル。 [note-start]
+dist/assets/book.css  # [note-end]
+# 記事の変換とファイルの書き出しにかかった時間。 [note]
+Finished in 1.2s
 ~~~`,
   },
 ]
 
-const shiki = await createHighlighter({ langs: ['typescript', 'python'], themes: [rfBasicShikiTheme] })
+const shiki = await createExampleHighlighter({ langs: ['typescript', 'python'], themes: [rfColorShikiTheme] })
 const md = MarkdownIt({
-  highlight: (code, lang) => shiki.codeToHtml(code, { lang, theme: rfBasicShikiTheme.name }),
+  highlight: (code, lang) => shiki.codeToHtml(code, { lang, theme: rfColorShikiTheme.name }),
 }).use(rendererFence, { omitInlineStyles: true, lineNoteComments: { highlighter: shiki } })
 
 const withHljs = MarkdownIt({
@@ -138,7 +195,7 @@ const renderPreview = (renderer, i, lang) => {
   return `<div class="preview"${lang ? ` lang="${lang}"` : ''}>${html}</div>
   <details><summary>HTML</summary><pre><code>${md.utils.escapeHtml(html)}</code></pre></details>`
 }
-const sections = samples.map(({ title, lang, source }, i) => {
+const sections = samples.map(({ id, title, lang, source }, i) => {
   let preview = renderPreview(md, i, lang)
   if (i === 0) {
     const compare = renderer => {
@@ -157,7 +214,7 @@ const sections = samples.map(({ title, lang, source }, i) => {
     <div class="render-plain">${compare(plain)}</div>
   </fieldset>`
   }
-  return `<section>
+  return `<section${id ? ` id="${id}"` : ''}>
   <h2>${title}</h2>
   ${preview}
   <details><summary>Markdown</summary><pre><code>${md.utils.escapeHtml(source)}</code></pre></details>
@@ -196,14 +253,32 @@ const page = `<!doctype html>
   details pre { margin-block: 0.5rem 1rem; font-size: 0.875rem; white-space: pre-wrap; overflow-wrap: anywhere; }
   @media print { input, label, details { display: none; } }
 </style>
+<link rel="stylesheet" href="./comparison-nav.css">
 </head>
 <body>
 <main>
-<h1>Line notes</h1>
-<p>A single line connects to its note after the last word, even when it wraps. Each bracket sits beside the longest line in its own range. In a narrow column, follow a circled number to its note and select the matching number to return.</p>
+${comparisonNav('notes')}
+<h1>Line notes (Experimental)</h1>
+<p>Follow a leader to its note. A number beside a summary links to the full explanation below the code. In a narrow column, the same list keeps each summary with its detail. Select the matching number to return.</p>
 <input id="compact" type="checkbox"> <label for="compact">Preview in a narrow column</label>
+<label hidden><input id="fit" type="checkbox"> Move notes below when they would add space between lines</label>
 ${sections.join('\n')}
 </main>
+<script>
+  if (location.protocol !== 'file:') {
+    window.notesReady = import('../src/entry/line-notes-runtime.js').then(({ observeLineNotes }) => {
+      const fit = document.getElementById('fit')
+      fit.parentNode.hidden = false
+      let stop
+      fit.onchange = () => {
+        stop?.()
+        stop = fit.checked ? observeLineNotes(document) : null
+      }
+      fit.checked = true
+      fit.onchange()
+    })
+  }
+</script>
 </body>
 </html>
 `

@@ -108,7 +108,7 @@ Supported Shiki scope modes:
 
 - `color`: derive scope names from Shiki theme colors; closest to theme-owned visual output
 - `semantic`: use more semantic Shiki explanation scopes; useful when users want scope-like names
-- `role`: map Shiki scopes and token text to stable rf-basic role buckets
+- `role`: map Shiki scopes and token text to stable rf-color role buckets
 
 `role` mode is a CSS-managed role adapter, not a full replacement for Shiki's token taxonomy.
 It should be judged by practical visual role parity, not by one-to-one upstream scope identity.
@@ -179,21 +179,26 @@ The built-in role classifier reuses a result within a single fence when the trim
 
 ## 7. Theme Policy
 
-The optional preset theme is a convenience layer, not an implicit dependency.
+The package provides three color presets for both renderers and one monochrome preset for Markup. Load the stylesheet for the chosen preset explicitly.
 
-Exports:
+### Theme exports
 
-- `@peaceroad/markdown-it-renderer-fence/theme/rf-basic`
-- `@peaceroad/markdown-it-renderer-fence/theme/rf-basic.css`
+- `@peaceroad/markdown-it-renderer-fence/theme/rf-color`
+- `@peaceroad/markdown-it-renderer-fence/theme/rf-color-syu.css`
+- `@peaceroad/markdown-it-renderer-fence/theme/rf-color-kohaku.css`
+- `@peaceroad/markdown-it-renderer-fence/theme/rf-color-ruri.css`
 - `@peaceroad/markdown-it-renderer-fence/theme/line-number.css`
 - `@peaceroad/markdown-it-renderer-fence/theme/line-notes.css`
-- `@peaceroad/markdown-it-renderer-fence/theme/rf-basic/base.css`
-- `@peaceroad/markdown-it-renderer-fence/theme/rf-basic/api/shiki.css`
-- `@peaceroad/markdown-it-renderer-fence/theme/rf-basic/api/highlightjs.css`
-- `@peaceroad/markdown-it-renderer-fence/theme/rf-basic/markup/shiki.css`
-- `@peaceroad/markdown-it-renderer-fence/theme/rf-basic/markup/highlightjs.css`
+- `@peaceroad/markdown-it-renderer-fence/theme/rf-color/base.css`
+- `@peaceroad/markdown-it-renderer-fence/theme/rf-color/api/shiki.css`
+- `@peaceroad/markdown-it-renderer-fence/theme/rf-color/api/highlightjs.css`
+- `@peaceroad/markdown-it-renderer-fence/theme/rf-color/markup/shiki.css`
+- `@peaceroad/markdown-it-renderer-fence/theme/rf-color/markup/highlightjs.css`
 - `@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome`
 - `@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome.css`
+- `@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome/base.css`
+- `@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome/markup/highlightjs.css`
+- `@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome/markup/shiki.css`
 
 The theme should cover:
 
@@ -222,7 +227,7 @@ Design rules:
 - Theme-neutral structural line CSS should have one package-owned source of truth and be imported by complete presets; examples may wrap those public files but must not become the implementation source.
 - An internal shared CSS source under `theme/_shared/` is acceptable when public theme files
   import it and package dry-runs verify it is shipped. Consumers should import public theme
-  paths such as `theme/rf-basic/base.css`, not private shared files.
+  paths such as `theme/rf-color/base.css`, not private shared files.
 - Header comments should identify the package/theme and license briefly; deeper rationale belongs in docs.
 
 The theme JS helper is a render-side helper for provider options and Shiki theme data.
@@ -232,21 +237,28 @@ It does not replace the browser runtime apply step for API mode.
 
 Line features must preserve safe mapping from source lines to rendered lines.
 
-Important behavior:
+[Line notes](../README.md#line-notes-experimental) are experimental. Their authoring syntax, markup and layout may change. The renderer keeps the following data separate.
 
-- `line-notes` / `notes` are immediate sidecar fences. Numeric entries address the original lines. Named entries belong to a single fence with `lineNoteComments` enabled.
-- For comment notes the core rule records the display source in token metadata. Plain code and highlight.js use a built-in comment scanner. A supplied Shiki grammar takes precedence. Both paths track state within the fence and stop at the last candidate and its possible target. The renderer only calls the highlighter on the resulting code. The original `token.content` and source map remain available to other rules. Rendering uses a separate token for the cleaned code, including the provider callback, emphasis ranges and line numbering.
+- Only a fence named `notes` immediately after a code or terminal fence can supply definitions. Numeric entries address the original lines. Named entries require `lineNoteComments` and are local to that block.
+- `comment-notes.js` recognizes `[note]`, `[note:name]`, `[note-start]`, `[note-start:name]` and `[note-end]` at the end of a real comment. A named marker resolves one local `name:` definition. Text before the marker is an explicit summary. A bare reference uses the definition itself. Successful extraction removes standalone instructions including their line break. It preserves explicit blank lines and ordinary comments. A blank before the target makes the instruction ambiguous.
+- Discovery requires a possible comment delimiter on the same line as a trailing marker for known languages. Expressions such as `items[note]` and `items [note]` alone need no grammar lookup. A lookalike such as `[note-other]` does not extend the scan.
+- `comment-syntax.js` checks comment boundaries and carries lexical state through the last possible marker and its standalone target. It uses `comment-scanner.js` for plain code, highlight.js and terminal transcripts. A supplied Shiki grammar takes precedence for code. If the scanned prefix contains ambiguous syntax such as a JavaScript Unicode line separator or a switch from PHP into HTML, the source stays intact. The built-in shell scanner also stops at a command substitution inside double quotes. Numeric definitions bypass detection.
+- Use numeric definitions for mixed-language code. Explicit `jsx` and `tsx` fences skip comment extraction before resolving any grammar alias. In `js` and `ts`, a possible JSX tag in the scanned code can cancel extraction for the whole fence. A TypeScript grammar can interpret a tag as a type assertion and give its visible text a comment scope. The check is conservative around ambiguous casts. Strings, template text and real comments can contain literal angle brackets.
+- In HTML and XML the built-in scanner tracks attribute quotes across lines. A backslash before a closing quote is literal. Both HTML paths protect the contents of text elements such as `title`, `textarea`, `script` and `style`. A matching end tag allows a later outer HTML comment to supply a note. For ambiguous script escapes the renderer keeps the source.
+- The core rule keeps the original `token.content` and stores the display source in token metadata. The map extends through a folded definition fence. The renderer passes a separate token with the cleaned code to the provider and line features. If a later rule changes the source, language, terminal mode or effective comment prefix, the renderer checks extraction again. A failed match leaves the edited code and any folded definitions visible.
 - A single `ol.pre-line-note-layer` follows `pre`. Each `li` contains the escaped text in a target with `role="note"` and a link back to the source. The `.pre-line-content` span points to that target through `aria-describedby`. It encloses the entire annotated range when the ranges are disjoint. The adjacent `.pre-line-note-ref` is a link with no text nodes. CSS draws the leader or the circled index.
 - Use `code.textContent` or `samp.textContent` for a copy button. This preserves the UTF-16 offsets and blank lines of the displayed code. Selection and `innerText` depend on how the browser lays out block rows. Each annotated block keeps the original newline inside its `.pre-line` span, after the empty reference if present. This preserves blank rows and avoids collapse to spaces during selection in Firefox.
 - The note index follows source order within each fence. Source coordinates in `data-pre-line-note-from` and `data-pre-line-note-to` stay independent of visible counters. IDs use the source map and token position within a document. When assembling independent renders, keep their fragment identifiers distinct.
-- With the supplied CSS, the default is a list below the block. With container queries, subgrid and typed `attr()` support, blocks at least `46rem` wide share row heights between wrapped code and notes. The final visual row of a single line shares a baseline with the start of its note. A `.pre-line-range` and its note share one grid row. Inside each range, a local grid fits the code and reserves space for a bracket and its leader. CSS draws both on the empty reference link. Overlapping numeric ranges keep the list layout with links on their starting lines.
+- With the supplied CSS, the default is a list below the block. With container queries, subgrid and typed `attr()` support, blocks at least `42.5rem` wide share row heights between wrapped code and notes. With a 16px root font that leaves 456px for the code track and 224px for notes at the 680px threshold, before padding and line numbers. The same container query controls the color scheme of the return link. End alignment lets a multiline note use the height of the wrapped code. A rule at the column edge turns up toward the first line of the note. A `.pre-line-range` and its note share one grid row. Inside each range, a local grid fits the code and reserves space for a bracket and its leader. CSS draws both on the empty reference link. Overlapping numeric ranges keep the list layout with links on their starting lines.
+- A summary and its detail share one list item. In wide layouts, `data-pre-detail-count` extends the list grid below the code. Each `data-pre-detail` selects the full-width row for one explanation. Its link returns to the summary, whose backlink returns to the code. Narrow layouts show the same nodes in order with one return link. The detail index determines placement, while the link shows the original note number.
+- `{notes=below}` requests the list even on a wide page. The renderer omits grid row and detail positions for that list. With the optional `observeLineNotes` helper, a tall note or summary can move all notes below the code. Measure the visible annotation beside its own code line or range, excluding any detail. Re-evaluate after fonts load or the container width changes. Ignore height-only notifications. The helper changes only the layout attribute, keeping the DOM and API ranges intact.
 - `data-pre-row-count` on the wrapper counts layout rows. Each `li` uses `data-pre-row`, and multi-row emphasis uses `data-pre-row-span`. All three use `attr(... type(<integer>))`. An explicit `width` sets `data-pre-note-width` on the note body, read as `<length-percentage>`. `--line-note-width` remains the CSS default. The renderer emits no layout styles, horizontal coordinates or leader lengths.
 - Keep the ordered list exposed to accessibility tools with `role="list"` when markers are hidden. Following a wide leader reveals the note’s return link. Both directions work without scripting.
 - A soft wrap adds no indentation by default. `wrap-indent` overrides `wrapIndent` for a single fence. With explicit wrapping or an active note layout, a valid value adds `data-pre-wrap-indent` on `pre`. The preset uses `attr(data-pre-wrap-indent ch)` for the continuation indent. `setPreWrapStyle: false` suppresses only wrapping and indentation styles. `omitInlineStyles: true` also suppresses counter styles. Non-default starts or resets then use explicit `data-pre-line-label` values. The renderer preserves author and highlighter styles.
 - The grid layout replaces `position-anchor` and the old line-count estimate. Update custom selectors targeting the old `div` note items. Regenerate the HTML together with the CSS.
 - Markup and hybrid API output use one `.pre-lines-emphasis` wrapper per merged run unless a boundary cuts through a group of lines. Split the wrapper at that boundary and count whole groups as one grid row. API payloads retain the corresponding non-empty UTF-16 ranges for custom styles. A single blank line can have a visible rule even though it has no text to register.
-- Malformed sidecar fences fail closed and remain literal code blocks.
-- When the highlighter changes the line count, skip line-number overrides, comment marks and notes. With extracted comments, restore the escaped source and any folded definitions so the explanation stays visible. A trailing fragment without a corresponding source line cannot start an emphasis wrapper.
+- Malformed sidecars stay as separate fence tokens. A folded numeric sidecar retains its raw definitions for recovery. With `lineFeatureStrategy: 'disable'`, the same recovery applies on API success and both provider fallbacks. If any start is out of bounds or no layout is possible, render the whole sidecar once as escaped text after the block and omit the layout attributes. When the start is valid, clip the end to the final line.
+- When the highlighter changes the line count, skip line-number overrides, comment marks, spacers and notes. With extracted comments, restore the current source and any folded definitions. A trailing fragment without a corresponding source line cannot start an emphasis wrapper.
 - A highlighter may return LF, CRLF or CR, including mixed line endings. Preserve these separators when adding line wrappers.
 - `useHighlightPre` passthrough disables structural line splitting by design.
 - `comment-mark` should avoid extra scans unless the feature is enabled and line splitting is safe.
@@ -290,7 +302,7 @@ Use these entry points:
 - markup with highlight.js: README quick start
 - markup with Shiki HTML: README Shiki example
 - API mode profiles and runtime behavior: [Custom Highlight Styling Guide](custom-highlight-styling-guide.md)
-- concrete preset theme imports and color rationale: [rf-basic Theme README](../theme/rf-basic/README.md)
+- concrete preset theme imports and color rationale: [rf-color Theme README](../theme/rf-color/README.md)
 
 When adding a new recipe, place it where the reader expects to copy it:
 
@@ -344,7 +356,7 @@ The best long-term direction is:
 
 1. keep markup mode simple and stable
 2. keep API mode explicit about runtime responsibilities
-3. make the optional theme good enough to stand beside common Shiki/highlight.js themes for rf-basic use cases
+3. make the optional theme good enough to stand beside common Shiki/highlight.js themes for typical publishing workflows
 4. improve Shiki role parity through measured, role-level rules rather than unbounded keyword growth
 5. maintain provider contract tests and holdout fixtures as the source of truth for practical compatibility
 

@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import { createHighlighter } from 'shiki'
+import { createExampleHighlighter } from '../../example/build-shiki.js'
 import highlightjs from 'highlight.js'
-import { rfBasicShikiTheme, rfBasicShikiRoleScopeColorVars } from '@peaceroad/markdown-it-renderer-fence/theme/rf-basic'
+import { rfColorShikiTheme, rfColorShikiRoleScopeColorVars } from '@peaceroad/markdown-it-renderer-fence/theme/rf-color'
 import { compareColors, decodeText, readMarkup, readPayload, readPresetColors } from '../../example/provider-parity.js'
 
 const matrixPath = process.argv[2] || new URL('../../example/custom-highlight-provider-matrix.html', import.meta.url)
 const html = fs.readFileSync(matrixPath, 'utf8').replace(/\r\n?/g, '\n')
 const payloads = JSON.parse(html.match(/<script type="application\/json" id="pre-highlight-data">([\s\S]*?)<\/script>/)[1])
 const preset = readPresetColors(html.match(/<style>([\s\S]*?)<\/style>/)[1])
-for (const [name, color] of Object.entries(rfBasicShikiRoleScopeColorVars)) {
+for (const [name, color] of Object.entries(rfColorShikiRoleScopeColorVars)) {
   assert.equal(preset.api.get(name), color, `Missing or inconsistent role style for ${name}`)
 }
 
@@ -18,7 +18,7 @@ const langs = sections.map(([, lang]) => lang)
 assert.equal(new Set(langs).size, 18, 'Expected the full provider matrix')
 const modes = ['shiki-color', 'shiki-semantic', 'shiki-role', 'hljs']
 assert.equal(Object.keys(payloads).length, modes.length * sections.length)
-const shiki = await createHighlighter({ themes: [rfBasicShikiTheme], langs })
+const shiki = await createExampleHighlighter({ themes: [rfColorShikiTheme], langs })
 
 // The table, payloads, and inspector must all agree with the source positions.
 const fmt = value => value == null ? '—' : (value * 100).toFixed(2) + '%'
@@ -34,7 +34,7 @@ for (const [, lang, section] of sections) {
   const { text } = shikiRef
   assert.equal(hljsRef.text, text, lang)
   // Use raw tokens as an independent oracle for the extra codeToHtml pass.
-  const raw = shiki.codeToTokens(text, { lang, theme: rfBasicShikiTheme.name, includeExplanation: 'scopeName' })
+  const raw = shiki.codeToTokens(text, { lang, theme: rfColorShikiTheme.name, includeExplanation: 'scopeName' })
   const colors = new Array(text.length).fill('var(--rf-code-fg)')
   const sourceScopes = []
   for (const line of raw.tokens) {

@@ -1,5 +1,3 @@
-const attrReg = /^(?:([.#])(.+)|(.+?)(?:=(["'])?(.*?)\1)?)$/
-const interAttrsSpaceReg = / +/
 const htmlAttrReg = /([^\s=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g
 
 const attrOrderRankCacheMaxSize = 256
@@ -57,14 +55,19 @@ const escapeHtmlAttr = (value) => {
     .replace(/>/g, '&gt;')
 }
 
-const parseHtmlAttrs = (attrText) => {
+const parseHtmlAttrs = (attrText, decodeEntity) => {
   const attrs = []
   if (!attrText) return attrs
   htmlAttrReg.lastIndex = 0
   let match
   while ((match = htmlAttrReg.exec(attrText)) !== null) {
     const name = match[1]
-    const val = match[2] ?? match[3] ?? match[4] ?? ''
+    let val = match[2] ?? match[3] ?? match[4] ?? ''
+    // renderAttrs escapes again. Decode only entities from HTML wrappers,
+    // leaving Markdown backslashes and raw fence attribute values alone.
+    if (decodeEntity && val.includes('&')) {
+      val = val.replace(/&(?:#(?:[xX][\da-fA-F]+|\d+)|[a-zA-Z][a-zA-Z0-9]*);/g, decodeEntity)
+    }
     attrs.push([name, val])
   }
   return attrs
@@ -88,21 +91,17 @@ const mergeAttrSets = (target, source) => {
   }
 }
 
+// Fences accept the same quoted values as wrapper attributes, plus .class and #id.
 const getInfoAttr = (infoAttr) => {
-  const attrSets = infoAttr.trim().split(interAttrsSpaceReg)
-  const out = []
-  for (let attrSet of attrSets) {
-    const str = attrReg.exec(attrSet)
-    if (!str) continue
-    if (str[1] === '.') str[1] = 'class'
-    if (str[1] === '#') str[1] = 'id'
-    if (str[3]) {
-      str[1] = str[3]
-      str[2] = str[5] ? str[5].replace(/^['"]/, '').replace(/['"]$/, '') : ''
+  const attrs = parseHtmlAttrs(infoAttr)
+  for (const pair of attrs) {
+    const name = pair[0]
+    if (name.length > 1 && (name[0] === '.' || name[0] === '#')) {
+      pair[0] = name[0] === '.' ? 'class' : 'id'
+      pair[1] = name.slice(1)
     }
-    out.push([str[1], str[2]])
   }
-  return out
+  return attrs
 }
 
 const getLangFromClassAttr = (classText, langPrefix) => {

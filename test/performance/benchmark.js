@@ -49,6 +49,23 @@ const advancedLines = [
   '',
 ].join('\n')
 
+const noteCase = (name, lang, count, line, batch = 10) => ({
+  name,
+  mode: 'plain',
+  opt: { lineNoteComments: true },
+  batch,
+  source: [
+    '~~~' + lang,
+    ...Array.from({ length: count }, (_, i) => line(i)),
+    '~~~', '',
+  ].join('\n'),
+})
+
+const jsLine = (i, index = i) => `const value${i} = fetchData(data[${index}])`
+const jsNote = ' // check result [note]'
+const htmlNote = ' <!-- paragraph [note] -->'
+const htmlText = '表示用のテキスト。'.repeat(16)
+
 const cases = [
   {
     name: 'plain-short',
@@ -95,18 +112,12 @@ const cases = [
     batch: 10,
     source: advancedLines,
   },
-  {
-    name: 'comment-notes',
-    mode: 'plain',
-    opt: { lineNoteComments: true },
-    batch: 10,
-    source: [
-      '~~~js',
-      ...Array.from({ length: 240 }, (_, i) =>
-        `const value${i} = fetchData(data[${i}])${i % 6 === 5 ? ' // check result {note}' : ''}`),
-      '~~~', '',
-    ].join('\n'),
-  },
+  noteCase('note-index', 'js', 240, i => jsLine(i, 'note')),
+  noteCase('late-comment-note', 'js', 240, i => jsLine(i) + (i === 239 ? jsNote : '')),
+  noteCase('comment-notes', 'js', 240, i => jsLine(i) + (i % 6 === 5 ? jsNote : '')),
+  noteCase('dense-comment-notes', 'js', 240, i => jsLine(i) + jsNote, 3),
+  noteCase('dense-html-notes', 'html', 120, i => `<p title="info ${i}">Hello &amp; welcome</p>${htmlNote}`, 3),
+  noteCase('html-text-notes', 'html', 120, i => `<p>${htmlText}</p>` + (i % 6 === 5 ? htmlNote : ''), 3),
   {
     name: 'range-notes',
     mode: 'plain',
@@ -114,7 +125,7 @@ const cases = [
     batch: 10,
     source: [
       '~~~js {start=21 em-lines="3-10,56-78"}', longCode, '~~~',
-      '~~~line-notes',
+      '~~~notes',
       ...Array.from({ length: 36 }, (_, i) => `${i * 6 + 1}-${i * 6 + 4}: range ${i}`),
       '~~~', '',
     ].join('\n'),

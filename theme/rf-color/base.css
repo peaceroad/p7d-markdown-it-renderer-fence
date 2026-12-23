@@ -1,5 +1,6 @@
-/*! rf-basic base | MIT License */
+/*! rf-color base | MIT License */
 
 @import "../_shared/rf-core.css";
 @import "../line-number.css";
 @import "../line-notes.css";
+@import "./palettes.css";

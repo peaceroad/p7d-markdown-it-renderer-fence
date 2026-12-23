@@ -9,7 +9,7 @@ import highlightjs from 'highlight.js'
 import { createHighlighter } from 'shiki'
 
 import mditRendererFence from '../../index.js'
-import { rfBasicShikiTheme } from '@peaceroad/markdown-it-renderer-fence/theme/rf-basic'
+import { rfColorShikiTheme } from '@peaceroad/markdown-it-renderer-fence/theme/rf-color'
 
 const parseArgs = (argv) => {
   const out = {
@@ -180,14 +180,14 @@ const main = async () => {
   const markdownBlocks = selected.map((f) => toMarkdownBlock(f.lang, f.code))
 
   const shiki = await createHighlighter({
-    themes: [cfg.large ? rfBasicShikiTheme : 'github-light'],
+    themes: [cfg.large ? rfColorShikiTheme : 'github-light'],
     langs,
   })
 
   const targets = cfg.large ? [false, true].map(shikiRoleSkipWhitespace => ({
     id: shikiRoleSkipWhitespace ? 'compact' : 'default',
     label: shikiRoleSkipWhitespace ? 'Shiki role (skip spaces)' : 'Shiki role (default)',
-    md: createApiShiki(shiki, 'role', { theme: rfBasicShikiTheme.name, shikiRoleSkipWhitespace }),
+    md: createApiShiki(shiki, 'role', { theme: rfColorShikiTheme.name, shikiRoleSkipWhitespace }),
   })) : [
     { id: 'markup-shiki-inside', label: 'Markup / shiki-inside', md: createMarkupShikiInside(shiki) },
     { id: 'api-shiki-color', label: 'API / Shiki / color', md: createApiShiki(shiki, 'color') },

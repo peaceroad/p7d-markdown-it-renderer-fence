@@ -2,11 +2,8 @@ import {
   collectTextSegments,
   findTextPosition,
   getPayloadMapFromScript,
-  styleToHighlightCss,
 } from '../custom-highlight/runtime-utils.js'
-import {
-  sanitizeHighlightName,
-} from '../custom-highlight/scope-name.js'
+import { getRuntimeScopeName, renderScopeRules, resolveScopeStyles, sameArray } from '../custom-highlight/scope-styles.js'
 import {
   customHighlightAppliedAttr,
   customHighlightAppliedSelector,
@@ -18,8 +15,6 @@ import {
   customHighlightStyleTagId,
 } from './render-api-constants.js'
 
-const globalRuntimeInsertedScopeStyles = new Map()
-const runtimeInsertedScopeStylesByDoc = new WeakMap()
 const runtimeApplyStateByRoot = new WeakMap()
 const strictPayloadVersionSet = new Set(customHighlightPayloadSupportedVersions)
 
@@ -36,31 +31,30 @@ const getCustomHighlightBlockId = (node) => {
   return node.getAttribute(customHighlightPreAttr)
 }
 
-const getRuntimeInsertedScopeStyles = (doc) => {
-  if (!doc || typeof doc !== 'object') return globalRuntimeInsertedScopeStyles
-  let map = runtimeInsertedScopeStylesByDoc.get(doc)
-  if (!map) {
-    map = new Map()
-    runtimeInsertedScopeStylesByDoc.set(doc, map)
+// Replace only our own rules. Leave unrelated styles and server-authored tags intact.
+const syncScopeStyles = (doc, tag, css) => {
+  if (!css) {
+    if (tag) {
+      tag.textContent = ''
+      tag.remove?.()
+    }
+    return null
   }
-  return map
+  if (!tag || tag.isConnected === false) {
+    const parent = doc.head || doc.documentElement
+    if (!parent || !doc.createElement) return null
+    tag = doc.createElement('style')
+    if (!doc.getElementById?.(customHighlightStyleTagId)) tag.id = customHighlightStyleTagId
+    parent.appendChild(tag)
+  }
+  if (tag.textContent !== css) tag.textContent = css
+  return tag
 }
 
-const ensureHighlightStyleTag = (doc) => {
-  if (!doc || typeof doc.getElementById !== 'function' || typeof doc.createElement !== 'function') return null
-  let styleTag = doc.getElementById(customHighlightStyleTagId)
-  if (styleTag) return styleTag
-  styleTag = doc.createElement('style')
-  styleTag.id = customHighlightStyleTagId
-  if (doc.head) doc.head.appendChild(styleTag)
-  else if (doc.documentElement) doc.documentElement.appendChild(styleTag)
-  else return null
-  return styleTag
-}
-
-const clearAppliedHighlightNames = (queryRoot) => {
+const clearAppliedHighlightNames = (queryRoot, keepStyles = false) => {
   const state = runtimeApplyStateByRoot.get(queryRoot)
   state?.observer?.disconnect()
+  if (!keepStyles && state?.styleTag) syncScopeStyles(null, state.styleTag, '')
   runtimeApplyStateByRoot.delete(queryRoot)
   // A removed <pre> no longer carries the names we need to unregister.
   const names = new Set(state?.scopeRanges?.keys() ?? state?.names)
@@ -106,14 +100,6 @@ const updateBlockObserver = (state, blocks, Observer) => {
   state.observer ??= new Observer(records => invalidateChangedBlocks(state.blocks, records))
   const options = { childList: true, characterData: true, subtree: true }
   for (const code of blocks.keys()) state.observer.observe(code, options)
-}
-
-const sameRanges = (previous, current) => {
-  if (!previous || previous.length !== current.length) return false
-  for (let i = 0; i < current.length; i++) {
-    if (previous[i] !== current[i]) return false
-  }
-  return true
 }
 
 const collectScopeRanges = (blocks) => {
@@ -199,13 +185,6 @@ const selectVariantKey = (variants, colorScheme, defaultVariant) => {
   return Object.keys(variants)[0] || ''
 }
 
-const getRuntimeScopeName = (scopeName, variantKey) => {
-  const base = sanitizeHighlightName(scopeName)
-  if (!variantKey) return base
-  const suffix = sanitizeHighlightName(variantKey)
-  return `${base}-v-${suffix}`
-}
-
 const createSegmentPositionResolver = (segments) => {
   const count = Array.isArray(segments) ? segments.length : 0
   let hint = 0
@@ -273,14 +252,18 @@ const applyCustomHighlights = (root, options = {}) => {
     invalidateChangedBlocks(prevBlocks, prevState.observer.takeRecords())
   }
   let reusedBlocks = 0
-  let styleTag = null
-  let insertedScopeStyleMap = null
-  if (!incremental || prevState?.names) clearAppliedHighlightNames(queryRoot)
+  let stylePlan
+  const activeVariant = payload => {
+    if (supportedVersions && !supportedVersions.has(payload.v)) return null
+    if (!payload.variants || typeof payload.variants !== 'object') return ''
+    resolvedColorScheme ??= resolveRuntimeColorScheme(options, doc)
+    return selectVariantKey(payload.variants, resolvedColorScheme, payload.defaultVariant)
+  }
+  if (!incremental || prevState?.names) clearAppliedHighlightNames(queryRoot, true)
   let allScopeRanges = incremental ? null : new Map()
   const runtimeScopeNamesByVariant = new Map()
   let appliedBlocks = 0
   let appliedRanges = 0
-  let pendingCss = ''
 
   for (const codeEl of codeNodes) {
     const pre = codeEl.parentElement
@@ -296,25 +279,26 @@ const applyCustomHighlights = (root, options = {}) => {
       if (emitDiag) emitDiag({ type: 'block-skip', blockId, reason: 'missing-payload' })
       continue
     }
-    if (supportedVersions && !supportedVersions.has(payload.v)) {
+    const variantKey = activeVariant(payload)
+    if (variantKey === null) {
       pre.removeAttribute(customHighlightAppliedAttr)
       if (emitDiag) emitDiag({ type: 'block-skip', blockId, reason: 'unsupported-version', version: payload.v })
       continue
     }
-    const variants = payload.variants
-    let variantKey = ''
-    let variant
-    if (variants && typeof variants === 'object') {
-      resolvedColorScheme ??= resolveRuntimeColorScheme(options, doc)
-      variantKey = selectVariantKey(variants, resolvedColorScheme, payload.defaultVariant)
-      variant = variants[variantKey]
-    }
+    const variant = variantKey && payload.variants[variantKey]
     const scopes = Array.isArray(variant?.scopes) ? variant.scopes : payload.scopes
     const tuples = Array.isArray(variant?.ranges) ? variant.ranges : payload.ranges
     if (tuples.length === 0 || scopes.length === 0) {
       pre.removeAttribute(customHighlightAppliedAttr)
       if (emitDiag) emitDiag({ type: 'block-skip', blockId, reason: 'empty-payload' })
       continue
+    }
+
+    const styles = Array.isArray(variant?.scopeStyles) ? variant.scopeStyles : payload.scopeStyles
+    let styleNames
+    if (Array.isArray(styles) && styles.length) {
+      stylePlan ??= resolveScopeStyles(payloadMap, activeVariant, scriptCache && prevState?.stylePlan)
+      styleNames = stylePlan.names.get(payload)
     }
 
     // A private parse is immutable until its script text changes. Caller-owned
@@ -331,6 +315,7 @@ const applyCustomHighlights = (root, options = {}) => {
     // Moving an entire <pre> collapses all its live ranges without a mutation inside <code>.
     if (cached && !cached.dirty && !cached.firstRange?.collapsed && cached.pre === pre && cached.blockId === blockId &&
       cached.payloadDigest === payloadDigest && cached.variantKey === variantKey &&
+      sameArray(cached.styleNames, styleNames) &&
       cached.textSnapshot === textSnapshot && cached.firstRef === firstRef && cached.lastRef === lastRef) {
       cached.scriptPayload = scriptPayload
       nextBlocks.set(codeEl, cached)
@@ -363,9 +348,6 @@ const applyCustomHighlights = (root, options = {}) => {
       runtimeScopeNameCache = new Map()
       runtimeScopeNamesByVariant.set(variantKey, runtimeScopeNameCache)
     }
-    const scopeStyles = Array.isArray(variant?.scopeStyles)
-      ? variant.scopeStyles
-      : (Array.isArray(payload.scopeStyles) ? payload.scopeStyles : null)
     const blockScopeRanges = nextBlocks ? new Map() : allScopeRanges
     const rangeCountBeforeBlock = appliedRanges
 
@@ -397,13 +379,12 @@ const applyCustomHighlights = (root, options = {}) => {
         if (emitDiag) emitDiag({ type: 'range-skip', blockId, reason: 'range-out-of-bounds', tupleIndex: tupleIdx, start, end })
         continue
       }
-      let runtimeName = scopeRuntimeNames[scopeIdx]
+      let runtimeName = scopeRuntimeNames[scopeIdx] || styleNames?.[scopeIdx]
       if (!runtimeName) {
-        const scopeCacheKey = String(scopeName)
-        runtimeName = runtimeScopeNameCache.get(scopeCacheKey)
+        runtimeName = runtimeScopeNameCache.get(scopeName)
         if (!runtimeName) {
-          runtimeName = getRuntimeScopeName(scopeCacheKey, variantKey)
-          runtimeScopeNameCache.set(scopeCacheKey, runtimeName)
+          runtimeName = getRuntimeScopeName(scopeName, variantKey)
+          runtimeScopeNameCache.set(scopeName, runtimeName)
         }
       }
       let ranges = blockScopeRanges.get(runtimeName)
@@ -423,19 +404,6 @@ const applyCustomHighlights = (root, options = {}) => {
       if (!scopeRuntimeNames[scopeIdx]) {
         scopeRuntimeNames[scopeIdx] = runtimeName
         appliedNames?.add(runtimeName)
-        if (scopeStyles) {
-          const css = styleToHighlightCss(scopeStyles[scopeIdx])
-          if (css) {
-            if (!insertedScopeStyleMap) insertedScopeStyleMap = getRuntimeInsertedScopeStyles(doc)
-            if (insertedScopeStyleMap.get(runtimeName) !== css) {
-              if (!styleTag) styleTag = ensureHighlightStyleTag(doc)
-              if (styleTag) {
-                pendingCss += `\n::highlight(${runtimeName}){${css};}`
-                insertedScopeStyleMap.set(runtimeName, css)
-              }
-            }
-          }
-        }
       }
       if (!ranges) {
         ranges = []
@@ -459,6 +427,7 @@ const applyCustomHighlights = (root, options = {}) => {
         blockId,
         variantKey,
         payloadDigest,
+        styleNames,
         scriptPayload,
         textSnapshot,
         firstRef,
@@ -474,6 +443,7 @@ const applyCustomHighlights = (root, options = {}) => {
     if (reusedBlocks === codeNodes.length && prevBlocks.size === reusedBlocks &&
       prevState.colorScheme === resolvedColorScheme && prevState.payloadDigest === options.payloadDigest) {
       prevState.scriptCache = scriptCache
+      prevState.stylePlan = scriptCache && stylePlan
       if (emitDiag) emitDiag({ type: 'runtime-skip', reason: 'unchanged' })
       return { appliedBlocks: 0, appliedRanges: 0, skipped: true, reason: 'unchanged' }
     }
@@ -485,20 +455,23 @@ const applyCustomHighlights = (root, options = {}) => {
     }
   }
   for (const [name, ranges] of allScopeRanges) {
-    if (incremental && sameRanges(prevState?.scopeRanges?.get(name), ranges)) continue
+    if (incremental && sameArray(prevState?.scopeRanges?.get(name), ranges)) continue
     CSS.highlights.set(name, new Highlight(...ranges))
   }
-  if (pendingCss && styleTag) styleTag.textContent += pendingCss
+  const css = stylePlan ? renderScopeRules(stylePlan.rules, allScopeRanges) : ''
+  const styleTag = syncScopeStyles(doc, prevState?.styleTag, css)
   if (incremental) {
     const state = prevBlocks ? prevState : {}
+    state.styleTag = styleTag
     updateBlockObserver(state, nextBlocks, Observer)
     state.scriptCache = scriptCache
+    state.stylePlan = scriptCache && stylePlan
     state.scopeRanges = allScopeRanges
     state.colorScheme = resolvedColorScheme
     state.payloadDigest = options.payloadDigest
     runtimeApplyStateByRoot.set(queryRoot, state)
   } else {
-    runtimeApplyStateByRoot.set(queryRoot, { names: Array.from(allScopeRanges.keys()) })
+    runtimeApplyStateByRoot.set(queryRoot, { styleTag, names: Array.from(allScopeRanges.keys()) })
   }
   return { appliedBlocks, appliedRanges }
 }

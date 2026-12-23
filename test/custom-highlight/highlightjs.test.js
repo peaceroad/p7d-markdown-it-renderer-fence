@@ -3,16 +3,16 @@ import fs from 'node:fs'
 import hljs from 'highlight.js'
 import MarkdownIt from 'markdown-it'
 import rendererFence from '../../index.js'
-import { createRfBasicHighlightjsCustomHighlightOptions } from '../../theme/rf-basic/index.js'
+import { createRfColorHighlightjsCustomHighlightOptions } from '../../theme/rf-color/index.js'
 import { readMarkup, readPayload, readPresetColors } from '../../example/provider-parity.js'
 
 const read = name => fs.readFileSync(new URL(name, import.meta.url), 'utf8')
 const preset = readPresetColors(['api', 'markup'].map(mode =>
-  read(`../../theme/rf-basic/${mode}/highlightjs.css`)).join('\n'))
+  read(`../../theme/rf-color/${mode}/highlightjs.css`)).join('\n'))
 
 const createMd = (highlight, options = {}) => MarkdownIt().use(rendererFence, {
   highlightRenderer: 'api',
-  customHighlight: createRfBasicHighlightjsCustomHighlightOptions({
+  customHighlight: createRfColorHighlightjsCustomHighlightOptions({
     hljs, hljsHighlight: highlight, fallbackOn: [], ...options,
   }),
 })

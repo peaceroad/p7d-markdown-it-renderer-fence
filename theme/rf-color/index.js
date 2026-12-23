@@ -1,9 +1,9 @@
 import { rendererFenceShikiThemeScopeGroups } from '../../src/custom-highlight/shiki-theme-role.js'
 
-const rfBasicThemeName = 'rf-basic'
-const rfBasicShikiThemeName = rfBasicThemeName
+const rfColorThemeName = 'rf-color'
+const rfColorShikiThemeName = rfColorThemeName
 
-const rfBasicSyntaxCssVars = Object.freeze({
+const rfColorSyntaxCssVars = Object.freeze({
   background: 'var(--rf-code-bg)',
   text: 'var(--rf-code-fg)',
   keyword: 'var(--rf-syntax-keyword)',
@@ -25,16 +25,16 @@ const rfBasicSyntaxCssVars = Object.freeze({
 })
 
 const mergePalette = (palette) => palette
-  ? Object.assign({}, rfBasicSyntaxCssVars, palette)
-  : rfBasicSyntaxCssVars
+  ? Object.assign({}, rfColorSyntaxCssVars, palette)
+  : rfColorSyntaxCssVars
 
 const createTokenColor = (scope, foreground) => ({
   scope: Array.isArray(scope) ? scope.slice() : scope,
   settings: { foreground },
 })
 
-const createRfBasicShikiTheme = ({
-  name = rfBasicShikiThemeName,
+const createRfColorShikiTheme = ({
+  name = rfColorShikiThemeName,
   palette = null,
 } = {}) => {
   const p = mergePalette(palette)
@@ -62,9 +62,9 @@ const createRfBasicShikiTheme = ({
   }
 }
 
-const rfBasicShikiTheme = createRfBasicShikiTheme()
+const rfColorShikiTheme = createRfColorShikiTheme()
 
-const createRfBasicShikiRoleScopeColorVars = (palette = null) => {
+const createRfColorShikiRoleScopeColorVars = (palette = null) => {
   const p = mergePalette(palette)
   return {
     'hl-shiki-role-keyword': p.keyword,
@@ -97,8 +97,8 @@ const createRfBasicShikiRoleScopeColorVars = (palette = null) => {
   }
 }
 
-const rfBasicShikiRoleScopeColorVars = Object.freeze(
-  createRfBasicShikiRoleScopeColorVars(),
+const rfColorShikiRoleScopeColorVars = Object.freeze(
+  createRfColorShikiRoleScopeColorVars(),
 )
 
 const createHighlightjsHighlightFn = (hljs) => {
@@ -111,9 +111,9 @@ const createHighlightjsHighlightFn = (hljs) => {
   }
 }
 
-const createRfBasicShikiCustomHighlightOptions = ({
+const createRfColorShikiCustomHighlightOptions = ({
   highlighter,
-  theme = rfBasicShikiThemeName,
+  theme = rfColorShikiThemeName,
   shikiScopeMode = 'semantic',
   includeScopeStyles = shikiScopeMode !== 'role',
   ...overrides
@@ -126,15 +126,15 @@ const createRfBasicShikiCustomHighlightOptions = ({
   includeScopeStyles,
 })
 
-const createRfBasicShikiRoleCustomHighlightOptions = (options = {}) => {
-  return createRfBasicShikiCustomHighlightOptions({
+const createRfColorShikiRoleCustomHighlightOptions = (options = {}) => {
+  return createRfColorShikiCustomHighlightOptions({
     ...options,
     shikiScopeMode: 'role',
     includeScopeStyles: false,
   })
 }
 
-const createRfBasicHighlightjsCustomHighlightOptions = ({
+const createRfColorHighlightjsCustomHighlightOptions = ({
   hljs,
   hljsHighlight,
   highlight,
@@ -147,18 +147,18 @@ const createRfBasicHighlightjsCustomHighlightOptions = ({
   hljsHighlight: hljsHighlight || highlight || createHighlightjsHighlightFn(hljs),
 })
 
-const rfBasicShikiThemeScopeGroups = rendererFenceShikiThemeScopeGroups
+const rfColorShikiThemeScopeGroups = rendererFenceShikiThemeScopeGroups
 
 export {
-  createRfBasicHighlightjsCustomHighlightOptions,
-  createRfBasicShikiCustomHighlightOptions,
-  createRfBasicShikiRoleCustomHighlightOptions,
-  createRfBasicShikiRoleScopeColorVars,
-  createRfBasicShikiTheme,
-  rfBasicShikiRoleScopeColorVars,
-  rfBasicShikiTheme,
-  rfBasicShikiThemeName,
-  rfBasicShikiThemeScopeGroups,
-  rfBasicSyntaxCssVars,
-  rfBasicThemeName,
+  createRfColorHighlightjsCustomHighlightOptions,
+  createRfColorShikiCustomHighlightOptions,
+  createRfColorShikiRoleCustomHighlightOptions,
+  createRfColorShikiRoleScopeColorVars,
+  createRfColorShikiTheme,
+  rfColorShikiRoleScopeColorVars,
+  rfColorShikiTheme,
+  rfColorShikiThemeName,
+  rfColorShikiThemeScopeGroups,
+  rfColorSyntaxCssVars,
+  rfColorThemeName,
 }

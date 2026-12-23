@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Examples · Renderer Fence</title>
+  <link rel="stylesheet" id="color" href="../theme/rf-color-syu.css">
+  <link rel="stylesheet" id="mono" href="../theme/rf-monochrome/index.css" media="not all">
+  <link rel="stylesheet" href="appearance.css" media="screen">
+  <link rel="stylesheet" href="explorer.css">
+  <script defer src="explorer-data.js"></script>
+  <script defer src="pre-highlight.js"></script>
+  <script defer src="explorer.js"></script>
+</head>
+<body>
+  <header class="mast">
+    <div class="mast-inner">
+      <a class="brand" href="./index.html">
+        <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="9" fill="#6248dc"/>
+          <path d="m8 21 3-11m3 11 3-11m3 11 3-11" stroke="#fff" stroke-width="2.8" stroke-linecap="round"/>
+        </svg>
+        Renderer Fence
+      </a>
+      <nav id="pages">
+        <a href="index.html" aria-current="page" data-t="examples"></a>
+        <a href="palettes.html" data-t="palettes"></a>
+        <a href="monochrome-highlight-compare.html" data-t="themes"></a>
+        <a href="custom-highlight-provider-matrix.html" data-t="matrix"></a>
+        <a href="line-notes-sample.html" data-t="notes"></a>
+      </nav>
+      <div class="head-tools">
+        <button id="locale" type="button"></button>
+        <div class="switch" id="appearance" role="group" data-title="appearance">
+          <button data-icon="sun" data-value="light" data-title="light"></button>
+          <button data-icon="moon" data-value="dark" data-title="dark"></button>
+          <button data-icon="monitor" data-value="auto" data-title="auto"></button>
+        </div>
+      </div>
+    </div>
+  </header>
+  <div class="layout">
+    <button id="browse" aria-controls="sidebar" aria-expanded="false">
+      <span data-icon="menu"></span><span data-t="browse"></span><span data-icon="down"></span>
+    </button>
+    <aside id="sidebar">
+      <label class="search">
+        <span data-icon="search"></span>
+        <input type="search" id="search" autocomplete="off">
+        <kbd>/</kbd>
+      </label>
+      <nav id="catalog"></nav>
+      <p id="empty" data-t="empty" hidden></p>
+    </aside>
+    <main>
+      <noscript>Enable JavaScript to view examples.</noscript>
+      <div class="heading">
+        <h1 id="title"></h1>
+        <button id="share" class="copy"><span data-icon="link"></span><span data-t="share"></span></button>
+      </div>
+      <p id="about"></p>
+      <div class="bar">
+        <div class="field">
+          <span id="mode-label" data-t="renderer"></span>
+          <div class="switch" id="renderer" role="group" aria-labelledby="mode-label">
+            <button data-value="markup">Markup</button>
+            <button data-value="api">API</button>
+          </div>
+        </div>
+        <label class="field"><span data-t="engine"></span>
+          <span class="select"><select id="engine"></select><span data-icon="down"></span></span>
+        </label>
+        <label class="field"><span data-t="theme"></span>
+          <span class="select"><select id="theme">
+            <option value="syu">朱 · syu</option>
+            <option value="kohaku">琥珀 · kohaku</option>
+            <option value="ruri">瑠璃 · ruri</option>
+            <option value="mono">rf-monochrome</option>
+            <option value="github" hidden>GitHub</option>
+          </select><span data-icon="down"></span></span>
+        </label>
+        <label class="field"><span data-t="background"></span>
+          <span class="select"><select id="background">
+            <option value="standard" data-t="standard"></option>
+            <option value="gray" data-t="gray"></option>
+            <option value="plain" data-t="pure"></option>
+          </select><span data-icon="down"></span></span>
+        </label>
+        <label class="field" id="comment-field" hidden><span data-t="comments"></span>
+          <span class="select"><select id="comments">
+            <option value="ink" data-t="ink"></option>
+            <option value="muted" data-t="muted"></option>
+          </select><span data-icon="down"></span></span>
+        </label>
+        <div class="field device">
+          <span id="size-label" data-t="width"></span>
+          <div class="switch" id="width" role="group" aria-labelledby="size-label">
+            <button data-icon="monitor" data-value="full" data-title="full"></button>
+            <button data-icon="phone" data-value="narrow" data-title="narrow"></button>
+          </div>
+        </div>
+      </div>
+      <div class="choices-bar">
+        <div id="choices" class="tabs" role="group" data-title="variants"></div>
+        <code id="setting"></code>
+      </div>
+      <section id="stage" data-title="result">
+        <div id="preview"></div>
+        <p id="warning" role="status" hidden></p>
+        <div class="metadata">
+          <div id="facts"></div>
+          <button id="copy-code" class="copy"><span data-icon="copy"></span><span data-t="copyCode"></span></button>
+        </div>
+      </section>
+      <section class="inspector" data-title="inspector">
+        <div class="inspector-bar">
+          <div id="inspect" class="tabs" role="group" data-title="inspector"></div>
+          <button id="copy" class="copy"><span data-icon="copy"></span><span data-t="copy"></span></button>
+        </div>
+        <div class="source" tabindex="0" dir="ltr"><code id="source"></code></div>
+      </section>
+      <div id="keys"></div>
+      <div id="status" role="status"></div>
+    </main>
+  </div>
+</body>
+</html>

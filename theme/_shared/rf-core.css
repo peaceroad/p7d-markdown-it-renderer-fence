@@ -11,38 +11,13 @@
 
   --rf-samp-bg: oklch(20% 0 0);
   --rf-samp-fg: oklch(93% 0 0);
-  --rf-samp-muted: oklch(73% 0.015 260);
+  --rf-samp-muted: oklch(87% 0.015 260);
   --rf-samp-border: oklch(41% 0 0);
-  --rf-samp-prompt: oklch(78% 0.108 285);
+  --rf-samp-prompt: oklch(87% 0.063 285);
 
   --rf-accent: oklch(46% 0.17 285);
   --rf-accent-soft: oklch(91% 0.043 285);
   --rf-accent-border: oklch(82% 0.08 285);
-
-  --rf-syntax-keyword: oklch(43% 0.167 23);
-  --rf-syntax-string: oklch(41% 0.107 249);
-  --rf-syntax-number: oklch(43% 0.17 269);
-  --rf-syntax-comment: oklch(45% 0.025 242);
-  --rf-syntax-type: oklch(42% 0.16 301);
-  --rf-syntax-title: oklch(43% 0.153 337);
-  --rf-syntax-variable: oklch(40% 0.083 65);
-  --rf-syntax-literal: oklch(43% 0.17 269);
-  --rf-syntax-tag: oklch(40% 0.085 161);
-  --rf-syntax-attribute: oklch(40% 0.083 65);
-  --rf-syntax-punctuation: oklch(32% 0.015 260);
-  --rf-syntax-meta: oklch(32% 0.015 260);
-
-  --rf-samp-syntax-keyword: oklch(78% 0.115 24);
-  --rf-samp-syntax-string: oklch(81% 0.085 233);
-  --rf-samp-syntax-number: oklch(80% 0.098 270);
-  --rf-samp-syntax-comment: oklch(73% 0.022 225);
-  --rf-samp-syntax-type: oklch(81% 0.096 302);
-  --rf-samp-syntax-title: oklch(81% 0.097 339);
-  --rf-samp-syntax-variable: oklch(85% 0.077 79);
-  --rf-samp-syntax-literal: oklch(80% 0.098 270);
-  --rf-samp-syntax-tag: oklch(82% 0.099 161);
-  --rf-samp-syntax-attribute: oklch(85% 0.077 79);
-  --rf-samp-syntax-punctuation: oklch(84% 0.014 260);
 
   --rf-line-emphasis-bg: transparent;
   --rf-line-number-fg: var(--rf-code-muted);
@@ -60,7 +35,7 @@
 
     --rf-code-bg: oklch(20% 0 0);
     --rf-code-fg: oklch(93% 0 0);
-    --rf-code-muted: oklch(73% 0.015 260);
+    --rf-code-muted: oklch(87% 0.015 260);
     --rf-code-border: oklch(38% 0 0);
 
     --rf-samp-bg: oklch(98.6% 0 0);
@@ -69,34 +44,9 @@
     --rf-samp-border: oklch(86% 0 0);
     --rf-samp-prompt: oklch(46% 0.17 285);
 
-    --rf-accent: oklch(78% 0.108 285);
+    --rf-accent: oklch(87% 0.063 285);
     --rf-accent-soft: oklch(32% 0.07 285);
     --rf-accent-border: oklch(48% 0.11 285);
-
-    --rf-syntax-keyword: oklch(78% 0.115 24);
-    --rf-syntax-string: oklch(81% 0.085 233);
-    --rf-syntax-number: oklch(80% 0.098 270);
-    --rf-syntax-comment: oklch(73% 0.022 225);
-    --rf-syntax-type: oklch(81% 0.096 302);
-    --rf-syntax-title: oklch(81% 0.097 339);
-    --rf-syntax-variable: oklch(85% 0.077 79);
-    --rf-syntax-literal: oklch(80% 0.098 270);
-    --rf-syntax-tag: oklch(82% 0.099 161);
-    --rf-syntax-attribute: oklch(85% 0.077 79);
-    --rf-syntax-punctuation: oklch(84% 0.014 260);
-    --rf-syntax-meta: oklch(84% 0.014 260);
-
-    --rf-samp-syntax-keyword: oklch(43% 0.167 23);
-    --rf-samp-syntax-string: oklch(41% 0.107 249);
-    --rf-samp-syntax-number: oklch(43% 0.17 269);
-    --rf-samp-syntax-comment: oklch(45% 0.025 242);
-    --rf-samp-syntax-type: oklch(42% 0.16 301);
-    --rf-samp-syntax-title: oklch(43% 0.153 337);
-    --rf-samp-syntax-variable: oklch(40% 0.083 65);
-    --rf-samp-syntax-literal: oklch(43% 0.17 269);
-    --rf-samp-syntax-tag: oklch(40% 0.085 161);
-    --rf-samp-syntax-attribute: oklch(40% 0.083 65);
-    --rf-samp-syntax-punctuation: oklch(32% 0.015 260);
 
     --rf-line-note-bg: oklch(22% 0.01 255);
   }
@@ -181,9 +131,24 @@ pre [data-pre-start] .pre-lines-emphasis {
   }
 }
 
+@supports (color: light-dark(black, white)) {
+  @media screen {
+    [data-rf-background="gray"] {
+      --rf-code-bg: light-dark(oklch(96.5% 0.003 85), oklch(23.5% 0.005 255));
+      --rf-samp-bg: var(--rf-code-bg);
+    }
+
+    [data-rf-background="plain"] {
+      --rf-code-bg: light-dark(oklch(100% 0 0), oklch(0% 0 0));
+      --rf-samp-bg: var(--rf-code-bg);
+    }
+  }
+}
+
 /* Use the light code palette on paper, including terminal tokens. */
 @media print {
   :root {
+    --rf-code-bg: white;
     --rf-samp-fg: var(--rf-code-fg);
     --rf-samp-bg: var(--rf-code-bg);
     --rf-samp-muted: var(--rf-code-muted);

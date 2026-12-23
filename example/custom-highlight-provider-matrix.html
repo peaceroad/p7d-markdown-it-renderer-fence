@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Custom Highlight API Provider Matrix</title>
   <style>
-/*! rf-basic theme | MIT License */
+/*! rf-color theme | MIT License */
 
-/*! rf-basic base | MIT License */
+/*! rf-color base | MIT License */
 
 /*! Renderer Fence shared base | MIT License */
 
@@ -22,38 +22,13 @@
 
   --rf-samp-bg: oklch(20% 0 0);
   --rf-samp-fg: oklch(93% 0 0);
-  --rf-samp-muted: oklch(73% 0.015 260);
+  --rf-samp-muted: oklch(87% 0.015 260);
   --rf-samp-border: oklch(41% 0 0);
-  --rf-samp-prompt: oklch(78% 0.108 285);
+  --rf-samp-prompt: oklch(87% 0.063 285);
 
   --rf-accent: oklch(46% 0.17 285);
   --rf-accent-soft: oklch(91% 0.043 285);
   --rf-accent-border: oklch(82% 0.08 285);
-
-  --rf-syntax-keyword: oklch(43% 0.167 23);
-  --rf-syntax-string: oklch(41% 0.107 249);
-  --rf-syntax-number: oklch(43% 0.17 269);
-  --rf-syntax-comment: oklch(45% 0.025 242);
-  --rf-syntax-type: oklch(42% 0.16 301);
-  --rf-syntax-title: oklch(43% 0.153 337);
-  --rf-syntax-variable: oklch(40% 0.083 65);
-  --rf-syntax-literal: oklch(43% 0.17 269);
-  --rf-syntax-tag: oklch(40% 0.085 161);
-  --rf-syntax-attribute: oklch(40% 0.083 65);
-  --rf-syntax-punctuation: oklch(32% 0.015 260);
-  --rf-syntax-meta: oklch(32% 0.015 260);
-
-  --rf-samp-syntax-keyword: oklch(78% 0.115 24);
-  --rf-samp-syntax-string: oklch(81% 0.085 233);
-  --rf-samp-syntax-number: oklch(80% 0.098 270);
-  --rf-samp-syntax-comment: oklch(73% 0.022 225);
-  --rf-samp-syntax-type: oklch(81% 0.096 302);
-  --rf-samp-syntax-title: oklch(81% 0.097 339);
-  --rf-samp-syntax-variable: oklch(85% 0.077 79);
-  --rf-samp-syntax-literal: oklch(80% 0.098 270);
-  --rf-samp-syntax-tag: oklch(82% 0.099 161);
-  --rf-samp-syntax-attribute: oklch(85% 0.077 79);
-  --rf-samp-syntax-punctuation: oklch(84% 0.014 260);
 
   --rf-line-emphasis-bg: transparent;
   --rf-line-number-fg: var(--rf-code-muted);
@@ -71,7 +46,7 @@
 
     --rf-code-bg: oklch(20% 0 0);
     --rf-code-fg: oklch(93% 0 0);
-    --rf-code-muted: oklch(73% 0.015 260);
+    --rf-code-muted: oklch(87% 0.015 260);
     --rf-code-border: oklch(38% 0 0);
 
     --rf-samp-bg: oklch(98.6% 0 0);
@@ -80,34 +55,9 @@
     --rf-samp-border: oklch(86% 0 0);
     --rf-samp-prompt: oklch(46% 0.17 285);
 
-    --rf-accent: oklch(78% 0.108 285);
+    --rf-accent: oklch(87% 0.063 285);
     --rf-accent-soft: oklch(32% 0.07 285);
     --rf-accent-border: oklch(48% 0.11 285);
-
-    --rf-syntax-keyword: oklch(78% 0.115 24);
-    --rf-syntax-string: oklch(81% 0.085 233);
-    --rf-syntax-number: oklch(80% 0.098 270);
-    --rf-syntax-comment: oklch(73% 0.022 225);
-    --rf-syntax-type: oklch(81% 0.096 302);
-    --rf-syntax-title: oklch(81% 0.097 339);
-    --rf-syntax-variable: oklch(85% 0.077 79);
-    --rf-syntax-literal: oklch(80% 0.098 270);
-    --rf-syntax-tag: oklch(82% 0.099 161);
-    --rf-syntax-attribute: oklch(85% 0.077 79);
-    --rf-syntax-punctuation: oklch(84% 0.014 260);
-    --rf-syntax-meta: oklch(84% 0.014 260);
-
-    --rf-samp-syntax-keyword: oklch(43% 0.167 23);
-    --rf-samp-syntax-string: oklch(41% 0.107 249);
-    --rf-samp-syntax-number: oklch(43% 0.17 269);
-    --rf-samp-syntax-comment: oklch(45% 0.025 242);
-    --rf-samp-syntax-type: oklch(42% 0.16 301);
-    --rf-samp-syntax-title: oklch(43% 0.153 337);
-    --rf-samp-syntax-variable: oklch(40% 0.083 65);
-    --rf-samp-syntax-literal: oklch(43% 0.17 269);
-    --rf-samp-syntax-tag: oklch(40% 0.085 161);
-    --rf-samp-syntax-attribute: oklch(40% 0.083 65);
-    --rf-samp-syntax-punctuation: oklch(32% 0.015 260);
 
     --rf-line-note-bg: oklch(22% 0.01 255);
   }
@@ -192,9 +142,24 @@ pre [data-pre-start] .pre-lines-emphasis {
   }
 }
 
+@supports (color: light-dark(black, white)) {
+  @media screen {
+    [data-rf-background="gray"] {
+      --rf-code-bg: light-dark(oklch(96.5% 0.003 85), oklch(23.5% 0.005 255));
+      --rf-samp-bg: var(--rf-code-bg);
+    }
+
+    [data-rf-background="plain"] {
+      --rf-code-bg: light-dark(oklch(100% 0 0), oklch(0% 0 0));
+      --rf-samp-bg: var(--rf-code-bg);
+    }
+  }
+}
+
 /* Use the light code palette on paper, including terminal tokens. */
 @media print {
   :root {
+    --rf-code-bg: white;
     --rf-samp-fg: var(--rf-code-fg);
     --rf-samp-bg: var(--rf-code-bg);
     --rf-samp-muted: var(--rf-code-muted);
@@ -214,6 +179,8 @@ pre [data-pre-start] .pre-lines-emphasis {
 
 pre :is(code, samp)[data-pre-start] .pre-line {
   display: block;
+  /* Empty wrappers still have an absolutely positioned line number. */
+  min-block-size: 1lh;
   position: relative;
 }
 
@@ -278,14 +245,8 @@ pre :is(code, samp)[data-pre-start] .pre-line.pre-line-no-number::after {
 
 .pre-wrapper-line-notes {
   --_note-ink: var(--line-note-label-color, var(--rf-accent, currentColor));
+  --_note-stroke: color-mix(in srgb, currentColor 72%, transparent);
   min-inline-size: 0;
-}
-
-/* Old pre-rendered blocks still get a readable list without absolute positioning. */
-.pre-wrapper-line-notes div.pre-line-note::before {
-  white-space: nowrap;
-  content: var(--line-note-label-prefix, "line ") attr(data-pre-line-note-label) var(--line-note-label-suffix, ":") " ";
-  font-weight: 600;
 }
 
 .pre-wrapper-line-notes > pre {
@@ -336,15 +297,31 @@ pre :is(code, samp)[data-pre-start] .pre-line.pre-line-no-number::after {
   column-gap: 0.55rem;
   color: var(--line-note-color, inherit);
   font-family: var(--line-note-font-family, inherit);
-  font-size: var(--line-note-font-size, 0.94em);
+  font-size: var(--line-note-font-size, 1em);
   line-height: var(--line-note-line-height, 1.6);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
+/* Keep each summary and its detail together in the list. */
+.pre-line-note-summary {
+  display: contents;
+}
+
+.pre-line-note-summary [role="note"] {
+  font-weight: 600;
+}
+
+.pre-line-note-detail {
+  grid-column: 2;
+  text-wrap: pretty;
+}
+
 /* Keep the marker in the leading margin, including on long or wrapped lines. */
 .pre-line-note-ref,
-.pre-line-note-back {
+.pre-line-note-back,
+.pre-line-note-more,
+.pre-line-note-detail > a {
   display: inline-grid;
   place-items: center;
   color: var(--_note-ink);
@@ -362,16 +339,18 @@ pre :is(code, samp)[data-pre-start] .pre-line.pre-line-no-number::after {
 }
 
 .pre-line-note-ref::after,
-.pre-line-note-back {
+.pre-line-note-back,
+.pre-line-note-more,
+.pre-line-note-detail > a {
   box-sizing: border-box;
   display: inline-grid;
   place-items: center;
   min-inline-size: 1.58em;
   block-size: 1.58em;
   padding-inline: 0.2em;
-  border: 1px solid color-mix(in srgb, currentColor 55%, transparent);
+  border: 1px solid var(--_note-stroke);
   border-radius: 1em;
-  font: 600 0.78rem/1 system-ui, sans-serif;
+  font: 700 0.875rem/1 system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
 }
 
@@ -394,12 +373,20 @@ pre :is(code, samp)[data-pre-start] .pre-line.pre-line-no-number::after {
 
 .pre-line-note [role="note"] {
   grid-column: 2;
+}
+
+.pre-line-note [tabindex] {
   scroll-margin-block: 2rem;
 }
 
+.pre-line-note-more,
+.pre-line-note-detail > a {
+  display: none;
+}
+
 .pre-line-note-ref:is(:focus-visible, :target),
-.pre-line-note-back:focus-visible,
-.pre-line-note [role="note"]:target {
+.pre-line-note a:focus-visible,
+.pre-line-note :target {
   outline: 2px solid var(--_note-ink);
   outline-offset: 2px;
 }
@@ -412,13 +399,25 @@ pre :is(code, samp)[data-pre-start] .pre-line.pre-line-no-number::after {
 
 /* Share rows, including their actual wrapped heights. Each note stays in flow. */
 @supports (grid-template-rows: subgrid) and (grid-row: span attr(data-pre-row-span type(<integer>))) {
-  @container rf-line-notes (min-width: 46rem) {
+  @container rf-line-notes (min-width: 42.5rem) {
+    /* Only the side column sits over the code surface. Keep the return
+       link on its scheme at the same breakpoint, including inverted samp. */
+    @media screen {
+      pre:has(> code) + .pre-line-note-layer {
+        color-scheme: var(--rf-code-color-scheme, inherit);
+      }
+
+      pre:has(> samp) + .pre-line-note-layer {
+        color-scheme: var(--rf-samp-color-scheme, inherit);
+      }
+    }
+
     [data-pre-line-notes-layout="grid"] > pre {
       grid-row: 1 / span var(--_note-rows);
       display: grid;
       grid-template: subgrid / subgrid;
       --_gap: var(--line-note-inline-gap, 0.8em);
-      --_rule: 1px solid var(--line-note-border-color, color-mix(in srgb, var(--_note-ink) 50%, transparent));
+      --_rule: 1px solid var(--line-note-border-color, var(--_note-stroke));
       padding-inline-start: 1rem;
       overflow: visible;
     }
@@ -461,7 +460,7 @@ pre :is(code, samp)[data-pre-start] .pre-line.pre-line-no-number::after {
       margin-inline-end: var(--_gap);
       padding-inline-end: calc(1.5em + var(--_gap));
       overflow: clip;
-      align-self: last baseline;
+      align-self: end;
     }
 
     /* The empty link draws the dot or bracket first, then the leader. */
@@ -531,21 +530,38 @@ pre :is(code, samp)[data-pre-start] .pre-line.pre-line-no-number::after {
       grid-area: 1 / 2 / span var(--_note-rows) / 3;
       display: grid;
       grid-template: subgrid / subgrid;
-      align-items: start;
       gap: normal;
       padding: calc(1rem + 1px) 1rem calc(1rem + 1px) 0;
     }
 
     .pre-wrapper-line-notes .pre-line-note {
       grid-row: attr(data-pre-row type(<integer>));
+    }
+
+    /* Align the ends so a wrapped annotation can use the space beside
+       earlier visual lines of the same code. Turn the rule up to its start. */
+    .pre-wrapper-line-notes :is(.pre-line-note:not([data-pre-detail]), .pre-line-note-summary) {
       position: relative;
       display: block;
-      align-self: last baseline;
+      align-self: end;
       color: var(--line-note-color, var(--rf-line-note-fg, inherit));
-      font-size: var(--line-note-anchor-font-size, 0.9em);
+      font-size: var(--line-note-anchor-font-size, 1em);
       line-height: var(--line-note-anchor-line-height, 1.55);
-      padding-block-start: 0.08em;
-      text-wrap: pretty;
+    }
+
+    .pre-line-note:not([data-pre-line-note-label*="-"]):not([data-pre-detail])::before,
+    .pre-line-note:not([data-pre-line-note-label*="-"]) > .pre-line-note-summary::before {
+      --_stroke: var(--line-note-border-color, var(--_note-stroke));
+      content: "";
+      position: absolute;
+      color: var(--_note-ink);
+      inset-inline-end: 100%;
+      inset-block-start: calc(0.5lh + 1px);
+      inline-size: var(--line-note-inline-gap, 0.8em);
+      block-size: max(0px, 100% - 1lh);
+      background:
+        linear-gradient(var(--_stroke) 0 0) left top / 1px 100% no-repeat,
+        linear-gradient(var(--_stroke) 0 0) left top / 65% 1px no-repeat;
     }
 
     .pre-wrapper-line-notes pre:has(> samp) + .pre-line-note-layer {
@@ -554,17 +570,73 @@ pre :is(code, samp)[data-pre-start] .pre-line.pre-line-no-number::after {
       --_note-ink: var(--line-note-label-color, var(--rf-samp-prompt, currentColor));
     }
 
-    /* The top-aligned inline block exposes its first line to the shared
-       baseline even when the explanation wraps onto several lines. */
     .pre-line-note [role="note"] {
-      display: inline-block;
-      vertical-align: top;
+      display: block;
+      font-weight: inherit;
+      text-wrap: balance;
       max-inline-size: clamp(8ch, attr(data-pre-note-width type(<length-percentage>), var(--line-note-width, 100%)), 100%);
     }
 
-    .pre-wrapper-line-notes .pre-line-note[data-pre-line-note-label*="-"] {
+    .pre-wrapper-line-notes .pre-line-note[data-pre-line-note-label*="-"]:not([data-pre-detail]),
+    .pre-wrapper-line-notes .pre-line-note[data-pre-line-note-label*="-"] > .pre-line-note-summary {
       align-self: center;
-      padding: 0;
+    }
+
+    /* A pair spans from its source to its own row below pre. The empty
+       final row inside pre reserves the bottom padding of the code surface. */
+    [data-pre-line-notes-layout="grid"] > pre:has(+ [data-pre-detail-count]) {
+      grid-row-end: span calc(var(--_note-rows) + 1);
+    }
+
+    .pre-wrapper-line-notes pre:has(+ [data-pre-detail-count]) > :is(code, samp) {
+      grid-row-end: span var(--_note-rows);
+    }
+
+    .pre-wrapper-line-notes .pre-line-note-layer[data-pre-detail-count] {
+      grid-column: 1 / -1;
+      grid-row-end: span calc(var(--_note-rows) + 1 + attr(data-pre-detail-count type(<integer>)));
+      padding: calc(1rem + 1px) 0 0;
+      pointer-events: none;
+    }
+
+    [data-pre-detail-count] :is(.pre-line-note:not([data-pre-detail]), .pre-line-note-summary) {
+      grid-column: 2;
+      margin-inline-end: 1rem;
+      pointer-events: auto;
+    }
+
+    .pre-wrapper-line-notes .pre-line-note[data-pre-detail] {
+      grid-column: 1 / -1;
+      grid-row-end: calc(var(--_note-rows) + 2 + attr(data-pre-detail type(<integer>)));
+      grid-template: subgrid / subgrid;
+      column-gap: normal;
+    }
+
+    .pre-line-note-summary {
+      grid-row: 1;
+    }
+
+    .pre-line-note-detail {
+      display: grid;
+      grid-template-columns: max-content minmax(0, 1fr);
+      gap: 0.55rem;
+      grid-column: 1 / -1;
+      grid-row: -2;
+      padding: var(--line-note-gap, 0.4em) 0.65rem 0;
+      pointer-events: auto;
+      --_note-ink: var(--line-note-label-color, currentColor);
+    }
+
+    .pre-line-note-more,
+    .pre-line-note-detail > a {
+      display: inline-grid;
+      align-self: start;
+    }
+
+    .pre-line-note-more {
+      margin-inline-start: 0.35em;
+      vertical-align: middle;
+      font-size: 0.75em;
     }
 
     .pre-line-note-back,
@@ -584,8 +656,63 @@ pre :is(code, samp)[data-pre-start] .pre-line.pre-line-no-number::after {
   }
 }
 
+/*! rf-color palettes | MIT License */
 
-/*! rf-basic Shiki role-mode API scopes | MIT License */
+/* Set the data attributes on a container around rendered Markdown.
+   light-dark() follows the color-scheme of each pre, including inverted samp. */
+@supports (color: light-dark(black, white)) {
+  :root,
+  [data-rf-palette="syu"] {
+    --rf-syntax-keyword: light-dark(oklch(46% 0.153 30), oklch(86.3% 0.073 27));
+    --rf-syntax-number: light-dark(oklch(43% 0.086 80), oklch(88% 0.08 87));
+  }
+
+  [data-rf-palette="kohaku"] {
+    --rf-syntax-keyword: light-dark(oklch(47.6% 0.112 58), oklch(88% 0.125 84));
+    --rf-syntax-number: light-dark(oklch(42% 0.117 355), oklch(87% 0.068 2));
+  }
+
+  :root,
+  [data-rf-palette] {
+    --rf-code-fg: light-dark(oklch(26% 0.012 255), oklch(94% 0.006 255));
+    --rf-syntax-variable: light-dark(oklch(28% 0.017 253), oklch(94% 0.012 225));
+    --rf-syntax-attribute: light-dark(oklch(34% 0.04 268), oklch(91% 0.031 260));
+    --rf-syntax-punctuation: light-dark(oklch(39% 0.012 250), oklch(87% 0.01 255));
+    --rf-syntax-comment: light-dark(oklch(46% 0.014 225), oklch(85.5% 0.011 214));
+    --rf-syntax-title: light-dark(oklch(40% 0.101 253), oklch(86.5% 0.068 233));
+    --rf-syntax-type: light-dark(oklch(41% 0.088 301), oklch(87% 0.068 302));
+    --rf-syntax-string: light-dark(oklch(42% 0.082 169), oklch(88% 0.081 173));
+    --rf-syntax-literal: var(--rf-syntax-number);
+    --rf-syntax-tag: var(--rf-syntax-title);
+    --rf-syntax-meta: var(--rf-syntax-punctuation);
+    --rf-accent: var(--rf-syntax-title);
+
+    --rf-samp-fg: var(--rf-code-fg);
+    --rf-samp-prompt: var(--rf-accent);
+    --rf-samp-syntax-keyword: var(--rf-syntax-keyword);
+    --rf-samp-syntax-number: var(--rf-syntax-number);
+    --rf-samp-syntax-variable: var(--rf-syntax-variable);
+    --rf-samp-syntax-attribute: var(--rf-syntax-attribute);
+    --rf-samp-syntax-punctuation: var(--rf-syntax-punctuation);
+    --rf-samp-syntax-comment: var(--rf-syntax-comment);
+    --rf-samp-syntax-title: var(--rf-syntax-title);
+    --rf-samp-syntax-type: var(--rf-syntax-type);
+    --rf-samp-syntax-string: var(--rf-syntax-string);
+    --rf-samp-syntax-literal: var(--rf-syntax-literal);
+    --rf-samp-syntax-tag: var(--rf-syntax-tag);
+  }
+
+  [data-rf-palette="ruri"] {
+    --rf-syntax-keyword: light-dark(oklch(44% 0.169 262), oklch(86% 0.07 248));
+    --rf-syntax-title: light-dark(oklch(40% 0.083 354), oklch(87% 0.067 359));
+    --rf-syntax-number: light-dark(oklch(43.5% 0.105 57), oklch(89% 0.078 80));
+    --rf-syntax-tag: var(--rf-syntax-keyword);
+    --rf-accent: var(--rf-syntax-keyword);
+  }
+}
+
+
+/*! rf-color Shiki role-mode API scopes | MIT License */
 
 ::highlight(hl-shiki-role-text) {
   color: var(--rf-code-fg);
@@ -653,7 +780,7 @@ pre :is(code, samp)[data-pre-start] .pre-line.pre-line-no-number::after {
   color: var(--rf-code-fg);
 }
 
-/*! rf-basic highlightjs API scopes | MIT License */
+/*! rf-color highlightjs API scopes | MIT License */
 
 ::highlight(hl-hljs-language-javascript),
 ::highlight(hl-hljs-language-bash),
@@ -672,6 +799,7 @@ pre :is(code, samp)[data-pre-start] .pre-line.pre-line-no-number::after {
   color: var(--rf-syntax-keyword);
 }
 
+::highlight(hl-hljs-addition),
 ::highlight(hl-hljs-char),
 ::highlight(hl-hljs-char-escape),
 ::highlight(hl-hljs-regexp),
@@ -724,7 +852,6 @@ pre :is(code, samp)[data-pre-start] .pre-line.pre-line-no-number::after {
 
 ::highlight(hl-hljs-selector-tag),
 ::highlight(hl-hljs-template-tag),
-::highlight(hl-hljs-addition),
 ::highlight(hl-hljs-tag),
 ::highlight(hl-hljs-name),
 ::highlight(hl-hljs-selector-pseudo) {
@@ -754,11 +881,11 @@ pre:has(> samp) ::highlight(hl-hljs-meta-prompt) {
   color: var(--rf-samp-prompt);
 }
 
-/*! rf-basic Shiki markup scopes | MIT License */
+/*! rf-color Shiki markup scopes | MIT License */
 
 /*
  * Shiki writes background/color as inline styles on `<pre>`. When renderer-fence
- * outputs a Shiki-highlighted `<samp>`, re-apply the rf-basic terminal surface
+ * outputs a Shiki-highlighted `<samp>`, re-apply the rf-color terminal surface
  * so the samp syntax variables are not rendered on the normal code background.
  */
 pre.shiki:has(> samp) {
@@ -766,7 +893,7 @@ pre.shiki:has(> samp) {
   background-color: var(--rf-samp-bg) !important;
 }
 
-/*! rf-basic highlight.js markup scopes | MIT License */
+/*! rf-color highlight.js markup scopes | MIT License */
 
 .hljs-deletion,
 .hljs-keyword,
@@ -774,6 +901,7 @@ pre.shiki:has(> samp) {
   color: var(--rf-syntax-keyword);
 }
 
+.hljs-addition,
 .hljs-char,
 .hljs-regexp,
 .hljs-code,
@@ -817,7 +945,6 @@ pre.shiki:has(> samp) {
 
 .hljs-selector-tag,
 .hljs-template-tag,
-.hljs-addition,
 .hljs-tag,
 .hljs-name,
 .hljs-selector-pseudo {
@@ -859,7 +986,7 @@ pre:has(> samp) .hljs-meta.prompt_ {
 
 
 
-    :root { color-scheme: light dark; --ink: light-dark(#172533, #e5edf2); --muted: light-dark(#475866, #b0c1ce); --paper: light-dark(#fff, #172129); --rule: light-dark(#d6e0e5, #35454e); --accent: light-dark(#00685e, #72daca); --tint: light-dark(#e6f4f0, #183833); --diff: light-dark(#9c4100, #ffc18a); }
+    :root { color-scheme: light dark; --ink: light-dark(#172533, #e5edf2); --muted: light-dark(#475866, #cddbe5); --paper: light-dark(#fff, #172129); --rule: light-dark(#d6e0e5, #35454e); --accent: light-dark(#005a51, #8af1e0); --tint: light-dark(#e6f4f0, #183833); --diff: light-dark(#913800, #ffd199); }
     * { box-sizing: border-box; }
     body { margin: 0 auto; max-width: 1600px; padding: clamp(14px, 3vw, 44px); color: var(--ink); background: light-dark(#f6f8f9, #10181e); font: 15px/1.5 system-ui, sans-serif; }
     h1, h2, h3, p { margin: 0 0 8px; }
@@ -907,10 +1034,19 @@ pre:has(> samp) .hljs-meta.prompt_ {
       .parity-table { font-size: 13px; }
     }
   </style>
+<link rel="stylesheet" href="./comparison-nav.css">
 </head>
 <body>
+<nav class="comparison-nav" aria-label="Renderer Fence">
+  <a class="home" href="./index.html">Renderer Fence</a>
+  <a href="./index.html">Examples</a>
+  <a href="./palettes.html">Palettes</a>
+  <a href="./monochrome-highlight-compare.html">Monochrome</a>
+  <a href="./custom-highlight-provider-matrix.html" aria-current="page">Provider matrix</a>
+  <a href="./line-notes-sample.html">Line notes</a>
+</nav>
   <h1>Custom Highlight API Provider Matrix</h1>
-  <p>Compare foreground colors from the rf-basic preset across 18 languages. Each API column uses its own highlighter’s markup as the reference.</p>
+  <p>Compare foreground colors from the rf-color preset across 18 languages. Each API column uses its own highlighter’s markup as the reference.</p>
   <div id="results">
     <fieldset>
       <legend>Color match</legend>

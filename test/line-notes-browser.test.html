@@ -18,6 +18,7 @@
     await new Promise(resolve => frame.addEventListener('load', resolve, { once: true }))
   }
   const doc = frame.contentDocument
+  await doc.defaultView.notesReady
   await doc.fonts.ready
   const block = doc.querySelector('.preview .pre-wrapper-line-notes')
   const code = block.querySelector('code')
@@ -46,8 +47,8 @@
     }
   }
 
-  async function checkLinks() {
-    for (const link of code.querySelectorAll('a')) {
+  async function checkLinks(sample = code) {
+    for (const link of sample.querySelectorAll('a')) {
       link.click()
       await tick()
       const target = doc.querySelector(':target')
@@ -60,7 +61,44 @@
     }
   }
 
+  const pairs = doc.querySelector('.preview [data-pre-detail-count="2"]').closest('.pre-wrapper-line-notes')
+  const pairedCode = pairs.querySelector('code')
+  const summaries = [...pairs.querySelectorAll('.pre-line-note-summary')]
+  const details = [...pairs.querySelectorAll('.pre-line-note-detail')]
+  const full = pairs.textContent
+  const checkBelow = () => {
+    check(box(summaries[0]).width === 0 && box(summaries[0].querySelector('a')).width === 0, 'no redundant jump')
+    const start = box(summaries[0].querySelector('[role="note"]'))
+    check(start.top >= box(pairs.querySelector('pre')).bottom, 'summary below code')
+    check(box(details[0]).top >= start.bottom - 1 && box(details[0]).bottom <= box(summaries[1].parentNode).top, 'paired text')
+    check(pairs.textContent === full, 'same notes across layouts')
+  }
+
+  async function checkDetails() {
+    const pre = pairs.querySelector('pre')
+    for (const [i, summary] of summaries.entries()) {
+      const detail = details[i]
+      const previous = details[i - 1] || pre
+      check(box(summary).top < box(pre).bottom && box(detail).top >= box(previous).bottom - 1, 'details below in source order')
+      const more = summary.querySelector('.pre-line-note-more')
+      const back = detail.querySelector('a')
+      check(box(more).width && box(back).width && more.textContent === back.textContent, 'matching detail numbers')
+      more.click()
+      await tick()
+      check(doc.querySelector(':target') === detail.lastElementChild, 'detail link')
+      back.click()
+      await tick()
+      check(doc.querySelector(':target') === summary.firstElementChild, 'summary link')
+    }
+    const lines = [...pairedCode.querySelectorAll('.pre-line')]
+    for (let i = 1; i < lines.length; i++) {
+      check(Math.abs(box(lines[i]).top - box(lines[i - 1]).bottom) < 1, 'no extra code gap')
+    }
+    check(pairs.textContent === full && !pairs.querySelector('ol [style]'), 'content and geometry')
+  }
+
   if (!supportsGrid) {
+    checkBelow()
     check(style(list).display === 'flex' && box(list).top >= box(block.querySelector('pre')).bottom - 1, 'fallback list')
     check(box(list.querySelector('a')).width > 0, 'fallback return link')
     checkSelection()
@@ -71,6 +109,8 @@
   output.textContent = 'Passed'
 
   async function checkWide() {
+    const fit = doc.getElementById('fit')
+    if (fit.checked) fit.click()
     check(style(list).display === 'grid', 'wide column')
     check(!block.hasAttribute('style') && !list.querySelector('[style]'), 'no inline note styles')
     check(style(list.lastElementChild).gridRowStart === '4', 'grid row after a range')
@@ -145,7 +185,16 @@
     // One unbroken token must leave room for the leader, even at the smallest wide width.
     const preview = block.parentNode
     const token = doc.createTextNode('x'.repeat(300))
-    preview.style.width = '46rem'
+    preview.style.width = 'calc(42.5rem - 1px)'
+    check(style(list).display === 'flex' && box(list).top >= box(block.querySelector('pre')).bottom - 1,
+      'list one pixel below the container breakpoint')
+    preview.style.width = '42.5rem'
+    check(style(list).display === 'grid' && style(list).colorScheme === style(block.querySelector('pre')).colorScheme,
+      'side column at the container breakpoint')
+    pairs.parentNode.style.width = '42.5rem'
+    await checkDetails()
+    checkSelection()
+    pairs.parentNode.style.removeProperty('width')
     lastText.append(token)
     text.selectNodeContents(token)
     const rects = [...text.getClientRects()]
@@ -158,6 +207,17 @@
     token.remove()
     preview.style.removeProperty('width')
     check(Math.abs(box(range).left - shortPosition) < 1 && source === code.textContent, 'range follows resize')
+
+    // The threshold follows the root font size, independently of viewport width.
+    const root = doc.documentElement
+    const priorSize = root.style.fontSize
+    root.style.fontSize = '18px'
+    preview.style.width = '680px'
+    check(style(list).display === 'flex', 'larger type keeps narrow code in the list layout')
+    preview.style.width = '765px'
+    check(style(list).display === 'grid' && code.textContent === source, '42.5rem at 18px')
+    root.style.fontSize = priorSize
+    preview.style.removeProperty('width')
 
     // Changing the second range must not shift the first bracket or the note column.
     const pair = doc.querySelector('.preview code:has(.pre-line-range ~ .pre-line-range)').closest('.pre-wrapper-line-notes')
@@ -179,15 +239,57 @@
       check(optedIn && style(optedIn).textIndent.includes('hanging'), 'per-block indentation')
     }
 
+    await checkDetails()
+    await checkLinks(pairedCode)
+    const rangePair = doc.querySelector('.preview [data-pre-detail-count="1"]').closest('.pre-wrapper-line-notes')
+    check(Math.abs(center(rangePair.querySelector('.pre-line-range')) -
+      center(rangePair.querySelector('.pre-line-note-summary'))) < 2, 'range summary alignment')
+    check(rangePair.querySelector('code').textContent.includes('\n\nconst published') &&
+      rangePair.querySelector('code').textContent.includes('// 下書き'), 'original blank and comment')
+    const folded = doc.querySelector('#wrapped-note .preview')
+    const [above, below] = folded.querySelectorAll('.pre-line')
+    const elbow = doc.defaultView.getComputedStyle(folded.querySelector('li'), '::before')
+    check(parseFloat(elbow.height) > 20 && Math.abs(box(above).bottom - box(below).top) < 1, 'elbow beside wrapped code')
+    const tall = doc.querySelector('#long-note .pre-wrapper-line-notes')
+    check(tall.dataset.preLineNotesLayout === 'grid', 'CSS alone keeps tall notes in flow')
+    const { observeLineNotes } = await import('../src/entry/line-notes-runtime.js')
+    const stop = observeLineNotes(tall)
+    await tick()
+    await tick()
+    check(tall.dataset.preLineNotesLayout === 'list', 'observe a single wrapper')
+    const body = tall.querySelector('[role="note"]').firstChild
+    const originalNote = body.data
+    body.data = '短い注'
+    doc.fonts.dispatchEvent(new doc.defaultView.Event('loadingdone'))
+    await tick()
+    check(tall.dataset.preLineNotesLayout === 'grid', 'font load rechecks a fixed width')
+    body.data = originalNote
+    stop()
+    fit.click()
+    await tick()
+    await tick()
+    check(tall.dataset.preLineNotesLayout === 'list', 'tall note below')
+    stop()
+    check(tall.dataset.preLineNotesLayout === 'list', 'old cleanup cannot undo a new observer')
+    fit.click()
+    check(tall.dataset.preLineNotesLayout === 'grid', 'disconnect restores grid')
+    fit.click()
+    await tick()
+    await tick()
+    check(tall.dataset.preLineNotesLayout === 'list', 'remeasure tall note')
     checkSelection()
     doc.getElementById('compact').click()
     await tick()
     check(code.textContent === source && box(list).top >= box(block.querySelector('pre')).bottom - 1, 'narrow list')
+    checkBelow()
+    await checkLinks(pairedCode)
     checkSelection()
     await checkLinks()
     doc.getElementById('compact').click()
     await tick()
     check(style(list).display === 'grid' && code.textContent === source, 'wide again')
+    await checkDetails()
+    check(tall.dataset.preLineNotesLayout === 'list', 'tall note after resize')
     await checkLinks()
   }
 </script>

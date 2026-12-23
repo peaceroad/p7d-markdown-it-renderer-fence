@@ -1,4 +1,4 @@
-/*! rf-basic highlightjs API scopes | MIT License */
+/*! rf-color highlightjs API scopes | MIT License */
 
 ::highlight(hl-hljs-language-javascript),
 ::highlight(hl-hljs-language-bash),
@@ -17,6 +17,7 @@
   color: var(--rf-syntax-keyword);
 }
 
+::highlight(hl-hljs-addition),
 ::highlight(hl-hljs-char),
 ::highlight(hl-hljs-char-escape),
 ::highlight(hl-hljs-regexp),
@@ -69,7 +70,6 @@
 
 ::highlight(hl-hljs-selector-tag),
 ::highlight(hl-hljs-template-tag),
-::highlight(hl-hljs-addition),
 ::highlight(hl-hljs-tag),
 ::highlight(hl-hljs-name),
 ::highlight(hl-hljs-selector-pseudo) {

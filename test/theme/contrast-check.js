@@ -1,7 +1,18 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import { APCAcontrast, alphaBlend, sRGBtoY } from 'apca-w3'
+import { checkPresets, paletteNames } from './build-presets.js'
+
+checkPresets()
 
 const css = fs.readFileSync(new URL('../../theme/_shared/rf-core.css', import.meta.url), 'utf8')
+const palettes = fs.readFileSync(new URL('../../theme/rf-color/palettes.css', import.meta.url), 'utf8')
+const mono = fs.readFileSync(new URL('../../theme/rf-monochrome/base.css', import.meta.url), 'utf8')
+const notes = fs.readFileSync(new URL('../../theme/line-notes.css', import.meta.url), 'utf8')
+const stroke = /--_note-stroke:\s*color-mix\(in srgb, currentColor ([\d.]+)%, transparent\)/.exec(notes)
+assert.ok(stroke, 'expected a translucent sRGB stroke for line notes')
+const strokeAlpha = Number(stroke[1]) / 100
+assert.ok(strokeAlpha > 0 && strokeAlpha <= 1)
 const roles = [
   'keyword', 'string', 'number', 'comment', 'type', 'title', 'variable',
   'literal', 'tag', 'attribute', 'punctuation', 'meta',
@@ -15,6 +26,8 @@ const [light, dark] = [...css.matchAll(/:root\s*\{([^}]+)\}/g)].map(match => dec
 const terminal = declarations(css.match(/pre:has\(> samp\)\s*\{([^}]+)\}/)[1])
 assert.equal(light['rf-code-color-scheme'], 'light')
 assert.equal(dark['rf-code-color-scheme'], 'dark')
+assert.equal(light['rf-samp-color-scheme'], 'dark')
+assert.equal(dark['rf-samp-color-scheme'], 'light')
 for (const key of ['fg', 'bg']) assert.equal(terminal[`rf-code-${key}`], `var(--rf-samp-${key})`)
 for (const role of roles) {
   const name = role === 'meta' ? 'punctuation' : role
@@ -39,51 +52,98 @@ const parseColor = value => {
   ]
   // Do not silently clip an out-of-gamut token before checking its contrast.
   assert.ok(channels.every(x => x >= -1e-7 && x <= 1 + 1e-7), `${value} outside sRGB`)
-  return { lab: [l, a, b], rgb: channels }
+  // sRGBtoY expects encoded 8-bit channels, not the linear OKLab conversion.
+  const rgb = channels.map(x => Math.round(255 * (x <= 0.0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055)))
+  return { lab: [l, a, b], rgb }
 }
 
-const luminance = ([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b
-const check = (label, fg, bg, minimum) => {
-  const a = luminance(fg)
-  const b = luminance(bg)
-  const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
-  assert.ok(ratio >= minimum, `${label} contrast ${ratio.toFixed(2)} below ${minimum}`)
-  return ratio
+// Read the small set of light-dark() declarations on the Markdown container.
+const paletteRules = {}
+for (const [, selector, body] of (palettes + css + mono).matchAll(/([^{}]+)\{([^{}]+)\}/g)) {
+  const vars = declarations(body)
+  if (!Object.values(vars).some(v => v.startsWith('light-dark('))) continue
+  const key = selector.includes('[data-rf-palette]') ? 'shared' : selector.match(/data-rf-(?:palette|background|comments)="(\w+)"/)?.[1]
+  assert.ok(key, `unexpected palette rule ${selector}`)
+  paletteRules[key] = vars
 }
+for (const key of ['shared', ...paletteNames, 'muted', 'gray', 'plain']) assert.ok(paletteRules[key], key)
 
-function checkSurface(scheme, root, samp) {
-  const label = scheme + (samp ? ' samp' : ' code')
-  const vars = samp ? { ...root, ...terminal } : root
+const distinctPairs = [
+  ['keyword', 'variable'], ['keyword', 'title'], ['keyword', 'number'],
+  ['string', 'number'], ['string', 'attribute'], ['string', 'tag'],
+  ['type', 'title'], ['number', 'type'],
+]
+
+function checkSurface(scheme, root, samp, palette, background) {
+  const label = [palette, background, scheme, samp ? 'samp' : 'code'].join(' ')
+  const polarity = root[samp ? 'rf-samp-color-scheme' : 'rf-code-color-scheme'] === 'dark' ? -1 : 1
+  const vars = { ...root }
+  const override = {
+    ...(palette === 'monochrome' ? paletteRules.muted : paletteRules.shared),
+    ...paletteRules[palette],
+    ...paletteRules[background],
+  }
+  for (const [name, value] of Object.entries(override)) {
+    const pair = /^light-dark\((oklch\([^)]+\)), (oklch\([^)]+\))\)$/.exec(value)
+    vars[name] = pair ? pair[polarity > 0 ? 1 : 2] : value
+  }
   const color = name => {
-    const alias = /^var\(--([\w-]+)\)$/.exec(vars[name])
-    return parseColor(vars[alias?.[1] ?? name])
+    let value = (samp && terminal[name]) || vars[name]
+    // Terminal aliases target the inherited wrapper values, not another pre alias.
+    const seen = new Set()
+    while (value?.startsWith('var(')) {
+      assert.ok(!seen.has(value), `${label} cyclic color ${value}`)
+      seen.add(value)
+      value = vars[/^var\(--([\w-]+)\)$/.exec(value)[1]]
+    }
+    return parseColor(value)
   }
   const base = color('rf-code-bg').rgb
-  const text = check(label, color('rf-code-fg').rgb, base, 10)
-  const names = ['rf-code-fg', ...roles.map(role => 'rf-syntax-' + role)]
-  if (samp) names.push('line-number-color', 'rf-samp-prompt', 'rf-samp-muted')
-  else names.push('rf-line-number-fg', 'rf-accent', 'rf-line-note-fg')
-
-  let normal = Infinity
-  for (const name of names) {
-    const { rgb } = color(name)
-    normal = Math.min(normal, check(`${label} ${name}`, rgb, base, 7))
+  const check = (name, rgb, minimum = 75) => {
+    const lc = APCAcontrast(sRGBtoY(rgb), sRGBtoY(base))
+    assert.ok(polarity * lc >= minimum, `${label} ${name} Lc ${lc.toFixed(2)} outside target (magnitude >= ${minimum}, polarity ${polarity})`)
+    return lc
   }
+
+  const text = check('text', color('rf-code-fg').rgb, 90)
+  if (palette === 'monochrome') {
+    if (!samp) {
+      const comment = check('muted comment', color('rf-monochrome-comment').rgb)
+      console.log(`${label} · text Lc ${text.toFixed(1)} · muted comment Lc ${comment.toFixed(1)}`)
+    }
+    return
+  }
+  const syntax = roles.map(role => check(role, color('rf-syntax-' + role).rgb))
+  const weakest = syntax.reduce((a, b) => Math.abs(a) < Math.abs(b) ? a : b)
+  const counter = check('line number', color(samp ? 'line-number-color' : 'rf-line-number-fg').rgb)
+  const note = check('side note', color(samp ? 'rf-samp-muted' : 'rf-line-note-fg').rgb)
+  const ink = color(samp ? 'rf-samp-prompt' : 'rf-accent').rgb
+  check('note marker', ink)
+  // The 1px leader and bracket use the marker color over the code surface.
+  const leader = check('leader', alphaBlend([...ink, strokeAlpha], base), 45)
+
   // Design guard for pairs that used to look nearly identical, not an accessibility metric.
-  for (const [x, y] of [['string', 'number'], ['string', 'attribute'], ['type', 'title']]) {
+  for (const [x, y] of distinctPairs) {
     const a = color('rf-syntax-' + x).lab
     const b = color('rf-syntax-' + y).lab
     const distance = Math.hypot(...a.map((v, i) => v - b[i]))
-    assert.ok(distance >= 0.06, `${label} ${x}/${y} too similar in OKLab`)
+    // Keep light amber and vermilion separate from adjacent numeric literals.
+    const warmPair = polarity > 0 && x === 'keyword' && y === 'number'
+    assert.ok(distance >= (warmPair ? 0.10 : 0.06), `${label} ${x}/${y} too similar in OKLab`)
   }
-  console.log(`${label} · text ${text.toFixed(2)} · minimum ${normal.toFixed(2)}`)
+  if (!samp) console.log(`${label} · text Lc ${text.toFixed(1)} · weakest syntax Lc ${weakest.toFixed(1)}` +
+    ` · line number Lc ${counter.toFixed(1)} · note Lc ${note.toFixed(1)} · leader Lc ${leader.toFixed(1)}`)
 }
 
 console.log('===========================================================')
-console.log('rf-basic-theme-contrast')
+console.log('rf-color-theme-contrast')
 for (const [scheme, vars] of Object.entries({ light, dark: { ...light, ...dark } })) {
   for (const value of Object.values(vars)) if (value.startsWith('oklch(')) parseColor(value)
-  checkSurface(scheme, vars, false)
-  checkSurface(scheme, vars, true)
+  for (const palette of [...paletteNames, 'monochrome']) {
+    for (const background of ['standard', 'gray', 'plain']) {
+      checkSurface(scheme, vars, false, palette, background)
+      checkSurface(scheme, vars, true, palette, background)
+    }
+  }
 }
-console.log('Test: rf-basic-theme-contrast >>>')
+console.log('Test: rf-color-theme-contrast >>>')

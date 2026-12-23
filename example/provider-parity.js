@@ -1,8 +1,8 @@
-// Build-time checks for the rf-basic comparison page. Positions are UTF-16
+// Build-time checks for the rf-color comparison page. Positions are UTF-16
 // offsets, shared by the payload, Shiki explanations and browser ranges.
-import { rfBasicSyntaxCssVars } from '@peaceroad/markdown-it-renderer-fence/theme/rf-basic'
+import { rfColorSyntaxCssVars } from '@peaceroad/markdown-it-renderer-fence/theme/rf-color'
 
-const base = rfBasicSyntaxCssVars.text
+const base = rfColorSyntaxCssVars.text
 const colorFrom = (body) => /(?:^|;)\s*color\s*:\s*([^;]+)/i.exec(body)?.[1].trim().toLowerCase()
 
 export function readPresetColors(css) {

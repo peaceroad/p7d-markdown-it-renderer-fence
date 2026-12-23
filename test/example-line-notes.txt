@@ -3,7 +3,7 @@
 a
 b
 ```
-```line-notes
+```notes
 2: second line {width="7em"}
 ```
 [HTML]
@@ -34,7 +34,7 @@ a
 b
 c
 ```
-```line-notes
+```notes
 1-2:
   setup block
   {width="11rem"}

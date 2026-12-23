@@ -1,29 +1,34 @@
+import { comparisonNav } from './comparison-nav.js'
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'node:url'
 import mdit from 'markdown-it'
 import mditAttrs from 'markdown-it-attrs'
 import highlightjs from 'highlight.js'
-import { createHighlighter } from 'shiki'
+import { createExampleHighlighter } from './build-shiki.js'
+import { prewarmShikiHighlighter } from '../test/custom-highlight/shiki-prewarm.js'
 import { samples } from './provider-samples.js'
 import { compareColors, readMarkup, readPayload, readPresetColors } from './provider-parity.js'
 
 import mditRendererFence, { renderCustomHighlightPayloadScript } from '@peaceroad/markdown-it-renderer-fence'
 import {
-  createRfBasicHighlightjsCustomHighlightOptions,
-  createRfBasicShikiCustomHighlightOptions,
-  createRfBasicShikiRoleCustomHighlightOptions,
-  rfBasicShikiTheme,
-  rfBasicShikiThemeName,
-} from '@peaceroad/markdown-it-renderer-fence/theme/rf-basic'
+  createRfColorHighlightjsCustomHighlightOptions,
+  createRfColorShikiCustomHighlightOptions,
+  createRfColorShikiRoleCustomHighlightOptions,
+  rfColorShikiTheme,
+  rfColorShikiThemeName,
+} from '@peaceroad/markdown-it-renderer-fence/theme/rf-color'
 
 const baseDir = fileURLToPath(new URL('.', import.meta.url))
 
 const langs = samples.map((item) => item.lang)
-const shikiHighlighter = await createHighlighter({
-  themes: [rfBasicShikiTheme],
+const shikiHighlighter = await createExampleHighlighter({
+  themes: [rfColorShikiTheme],
   langs,
 })
+
+// Warm each grammar before capturing the markup used as the color reference.
+prewarmShikiHighlighter(shikiHighlighter, samples, rfColorShikiThemeName)
 
 const readCssWithImports = (filePath, seen = new Set()) => {
   const normalizedPath = path.resolve(filePath)
@@ -36,7 +41,7 @@ const readCssWithImports = (filePath, seen = new Set()) => {
   })
 }
 
-const exampleThemeCssPath = path.join(baseDir, '..', 'theme', 'rf-basic', 'index.css')
+const exampleThemeCssPath = path.join(baseDir, '..', 'theme', 'rf-color', 'index.css')
 const exampleThemeCss = readCssWithImports(exampleThemeCssPath)
 
 const preset = readPresetColors(exampleThemeCss)
@@ -53,7 +58,7 @@ const createMarkupMdShikiInside = (options = {}) => mdit({
   langPrefix: 'language-',
   highlight: (code, lang) => shikiHighlighter.codeToHtml(code, {
     lang: lang || 'text',
-    theme: rfBasicShikiThemeName,
+    theme: rfColorShikiThemeName,
     structure: 'inline',
     ...options,
   }).replace(/<br\s*\/?>/g, '\n'),
@@ -81,25 +86,25 @@ const apiVariants = [
     id: 'shiki-color',
     label: 'Shiki/color',
     note: 'The payload carries a style for each color.',
-    options: createRfBasicShikiCustomHighlightOptions({ ...shikiOptions, shikiScopeMode: 'color' }),
+    options: createRfColorShikiCustomHighlightOptions({ ...shikiOptions, shikiScopeMode: 'color' }),
   },
   {
     id: 'shiki-semantic',
     label: 'Shiki/semantic',
     note: 'The payload pairs grammar scopes with styles.',
-    options: createRfBasicShikiCustomHighlightOptions({ ...shikiOptions, shikiScopeMode: 'semantic' }),
+    options: createRfColorShikiCustomHighlightOptions({ ...shikiOptions, shikiScopeMode: 'semantic' }),
   },
   {
     id: 'shiki-role',
     label: 'Shiki/role',
     note: 'The preset CSS assigns colors to language-independent roles.',
-    options: createRfBasicShikiRoleCustomHighlightOptions(shikiOptions),
+    options: createRfColorShikiRoleCustomHighlightOptions(shikiOptions),
   },
   {
     id: 'hljs',
     label: 'highlight.js',
     note: 'The preset CSS assigns colors to highlight.js scopes.',
-    options: createRfBasicHighlightjsCustomHighlightOptions({ hljs: highlightjs }),
+    options: createRfColorHighlightjsCustomHighlightOptions({ hljs: highlightjs }),
   },
 ]
 
@@ -121,7 +126,7 @@ const percent = (ratio) => ratio === null ? '—' : (ratio * 100).toFixed(2) + '
 // the trailing space. Keep each explanation's exact span for the inspector.
 const sourceScopes = ({ code, lang }) => {
   const { tokens } = shikiHighlighter.codeToTokens(code, {
-    lang, theme: rfBasicShikiThemeName, includeExplanation: 'scopeName',
+    lang, theme: rfColorShikiThemeName, includeExplanation: 'scopeName',
   })
   const scopes = new Array(code.length)
   for (const line of tokens) {
@@ -262,7 +267,7 @@ const html = `<!doctype html>
   <style>
 ${exampleThemeCss}
 
-    :root { color-scheme: light dark; --ink: light-dark(#172533, #e5edf2); --muted: light-dark(#475866, #b0c1ce); --paper: light-dark(#fff, #172129); --rule: light-dark(#d6e0e5, #35454e); --accent: light-dark(#00685e, #72daca); --tint: light-dark(#e6f4f0, #183833); --diff: light-dark(#9c4100, #ffc18a); }
+    :root { color-scheme: light dark; --ink: light-dark(#172533, #e5edf2); --muted: light-dark(#475866, #cddbe5); --paper: light-dark(#fff, #172129); --rule: light-dark(#d6e0e5, #35454e); --accent: light-dark(#005a51, #8af1e0); --tint: light-dark(#e6f4f0, #183833); --diff: light-dark(#913800, #ffd199); }
     * { box-sizing: border-box; }
     body { margin: 0 auto; max-width: 1600px; padding: clamp(14px, 3vw, 44px); color: var(--ink); background: light-dark(#f6f8f9, #10181e); font: 15px/1.5 system-ui, sans-serif; }
     h1, h2, h3, p { margin: 0 0 8px; }
@@ -310,10 +315,12 @@ ${exampleThemeCss}
       .parity-table { font-size: 13px; }
     }
   </style>
+<link rel="stylesheet" href="./comparison-nav.css">
 </head>
 <body>
+${comparisonNav('matrix')}
   <h1>Custom Highlight API Provider Matrix</h1>
-  <p>Compare foreground colors from the rf-basic preset across ${rows.length} languages. Each API column uses its own highlighter’s markup as the reference.</p>
+  <p>Compare foreground colors from the rf-color preset across ${rows.length} languages. Each API column uses its own highlighter’s markup as the reference.</p>
   <div id="results">
     <fieldset>
       <legend>Color match</legend>

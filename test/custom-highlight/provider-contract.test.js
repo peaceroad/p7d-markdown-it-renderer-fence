@@ -12,15 +12,15 @@ import mditRendererFence, {
   customHighlightPayloadSupportedVersions,
 } from '../../index.js'
 import {
-  createRfBasicHighlightjsCustomHighlightOptions,
-  createRfBasicShikiCustomHighlightOptions,
-  createRfBasicShikiRoleCustomHighlightOptions,
-  rfBasicShikiRoleScopeColorVars,
-  rfBasicShikiTheme,
-  rfBasicShikiThemeName,
-  rfBasicSyntaxCssVars,
-  rfBasicThemeName,
-} from '@peaceroad/markdown-it-renderer-fence/theme/rf-basic'
+  createRfColorHighlightjsCustomHighlightOptions,
+  createRfColorShikiCustomHighlightOptions,
+  createRfColorShikiRoleCustomHighlightOptions,
+  rfColorShikiRoleScopeColorVars,
+  rfColorShikiTheme,
+  rfColorShikiThemeName,
+  rfColorSyntaxCssVars,
+  rfColorThemeName,
+} from '@peaceroad/markdown-it-renderer-fence/theme/rf-color'
 import {
   createRfMonochromeShikiTheme,
   rfMonochromeShikiTheme,
@@ -43,19 +43,19 @@ const readCssWithImports = (filePath, seen = new Set()) => {
   })
 }
 
-const presetCssPath = path.join(__dirname, '../../theme/rf-basic/index.css')
+const presetCssPath = path.join(__dirname, '../../theme/rf-color/index.css')
 const presetCss = readCssWithImports(presetCssPath)
 const monochromeCssPath = path.join(__dirname, '../../theme/rf-monochrome/index.css')
 const monochromeCss = readCssWithImports(monochromeCssPath)
 
-assert.strictEqual(rfBasicThemeName, 'rf-basic', 'theme export should expose stable preset name')
-assert.strictEqual(rfBasicShikiThemeName, rfBasicThemeName, 'Shiki theme name should match preset name')
-assert.strictEqual(rfBasicShikiTheme.name, rfBasicThemeName, 'Shiki theme object name should match preset name')
+assert.strictEqual(rfColorThemeName, 'rf-color', 'theme export should expose stable preset name')
+assert.strictEqual(rfColorShikiThemeName, rfColorThemeName, 'Shiki theme name should match preset name')
+assert.strictEqual(rfColorShikiTheme.name, rfColorThemeName, 'Shiki theme object name should match preset name')
 assert.strictEqual(rfMonochromeThemeName, 'rf-monochrome', 'monochrome theme export should expose stable preset name')
 assert.strictEqual(rfMonochromeShikiThemeName, rfMonochromeThemeName, 'monochrome Shiki theme name should match preset name')
 assert.strictEqual(rfMonochromeShikiTheme.name, rfMonochromeThemeName, 'monochrome Shiki theme object name should match preset name')
-assert.strictEqual(rfBasicSyntaxCssVars.keyword, 'var(--rf-syntax-keyword)', 'syntax var map should expose keyword CSS var')
-assert.ok(rfBasicShikiRoleScopeColorVars['hl-shiki-role-keyword'], 'role scope color map should include hl-shiki-role-keyword')
+assert.strictEqual(rfColorSyntaxCssVars.keyword, 'var(--rf-syntax-keyword)', 'syntax var map should expose keyword CSS var')
+assert.ok(rfColorShikiRoleScopeColorVars['hl-shiki-role-keyword'], 'role scope color map should include hl-shiki-role-keyword')
 assert.ok(presetCss.includes('::highlight(hl-shiki-role-keyword)'), 'preset CSS should style Shiki role keyword highlight scope')
 assert.ok(presetCss.includes('::highlight(hl-hljs-keyword)'), 'preset CSS should style highlight.js keyword highlight scope')
 assert.ok(presetCss.includes('.hljs-keyword'), 'preset CSS should style highlight.js markup classes')
@@ -98,24 +98,27 @@ assert.ok(monochromeCss.includes('--rf-monochrome-comment-font-style: italic'), 
 assert.ok(monochromeCss.includes('--rf-monochrome-meta-font-style: normal'), 'monochrome CSS should keep metadata distinct from italic comments by default')
 assert.ok(monochromeCss.includes('font-style: var(--rf-monochrome-comment-font-style, italic)'), 'monochrome CSS should allow CJK-heavy sites to disable italic comments')
 assert.ok(monochromeCss.includes('.hljs-comment:lang(ja)'), 'monochrome CSS should normalize highlight.js comments for inherited Japanese language')
-assert.ok(monochromeCss.includes('span[style*="font-style"][style*="italic"]:lang(ja)'), 'monochrome CSS should normalize Shiki comment italics for inherited Japanese language')
+assert.ok(monochromeCss.includes('span[style*="--rf-monochrome-comment"]:is(:lang(ja), :lang(zh), :lang(ko))'), 'monochrome CSS should normalize Shiki comment italics for inherited Japanese language')
 assert.doesNotMatch(monochromeCss, /text-decoration[^;]*underline/, 'monochrome CSS should avoid underline by default')
 assert.strictEqual(createRfMonochromeShikiTheme({ name: 'mono-x' }).name, 'mono-x', 'monochrome Shiki theme factory should allow a custom name')
 assert.strictEqual(packageJson.exports['./theme'], undefined, 'package should not expose an ambiguous theme JS helper entry')
-assert.ok(packageJson.exports['./theme/rf-basic'], 'package should expose the rf-basic JS helper entry')
-assert.ok(packageJson.exports['./theme/rf-basic.css'], 'package should expose the complete preset CSS entry')
-assert.ok(packageJson.exports['./theme/rf-basic/*'], 'package should expose rf-basic split theme files via a pattern')
+assert.ok(packageJson.exports['./theme/rf-color'], 'package should expose the rf-color JS helper entry')
+assert.deepStrictEqual(
+  Object.keys(packageJson.exports).filter(name => name.startsWith('./theme/rf-') && name.endsWith('.css')).sort(),
+  ['rf-color-kohaku', 'rf-color-ruri', 'rf-color-syu', 'rf-monochrome'].map(name => './theme/' + name + '.css'),
+  'expose exactly the four complete preset stylesheets',
+)
+assert.ok(packageJson.exports['./theme/rf-color/*'], 'package should expose rf-color split theme files via a pattern')
 assert.ok(packageJson.exports['./theme/line-number.css'], 'package should expose theme-neutral line-number CSS')
 assert.ok(packageJson.exports['./theme/line-notes.css'], 'package should expose theme-neutral line-notes CSS')
 assert.ok(packageJson.exports['./theme/rf-monochrome'], 'package should expose the rf-monochrome JS helper entry')
-assert.ok(packageJson.exports['./theme/rf-monochrome.css'], 'package should expose the complete monochrome CSS entry')
 assert.ok(packageJson.exports['./theme/rf-monochrome/*'], 'package should expose rf-monochrome split theme files via a pattern')
 assert.strictEqual(packageJson.exports['./theme/renderer-fence.css'], undefined, 'package should not expose unreleased legacy theme aliases')
 assert.strictEqual(packageJson.exports['./theme/renderer-fence/*'], undefined, 'package should not expose unreleased legacy theme patterns')
 
 {
   const highlighter = { codeToTokens: () => [] }
-  const roleOptions = createRfBasicShikiRoleCustomHighlightOptions({
+  const roleOptions = createRfColorShikiRoleCustomHighlightOptions({
     highlighter,
     includeScopeStyles: true,
     shikiScopeMode: 'color',
@@ -146,20 +149,20 @@ const canonicalThemeRoles = [
 for (const role of canonicalThemeRoles) {
   const cssVar = `--rf-syntax-${role}`
   assert.strictEqual(
-    rfBasicSyntaxCssVars[role],
+    rfColorSyntaxCssVars[role],
     `var(${cssVar})`,
     `syntax var map should expose ${role} CSS var`,
   )
   assert.ok(presetCss.includes(cssVar), `preset CSS should define or use ${cssVar}`)
 }
 
-for (const [scopeName, colorVar] of Object.entries(rfBasicShikiRoleScopeColorVars)) {
+for (const [scopeName, colorVar] of Object.entries(rfColorShikiRoleScopeColorVars)) {
   assert.ok(presetCss.includes(`::highlight(${scopeName})`), `preset CSS should style ${scopeName}`)
   assert.ok(presetCss.includes(colorVar), `preset CSS should include color var ${colorVar} for ${scopeName}`)
 }
 
 const shikiHighlighter = await createHighlighter({
-  themes: [rfBasicShikiTheme, 'github-dark'],
+  themes: [rfColorShikiTheme, 'github-dark'],
   langs: ['javascript', 'typescript', 'python', 'json'],
 })
 prewarmShikiHighlighter(shikiHighlighter, [
@@ -167,16 +170,34 @@ prewarmShikiHighlighter(shikiHighlighter, [
   { lang: 'typescript', code: 'type User = { id: number }\nconst u: User = { id: 1 }\n' },
   { lang: 'python', code: 'def inc(x):\n    return x + 1\n' },
   { lang: 'json', code: '{ "ok": true, "n": 1 }\n' },
-], rfBasicShikiThemeName, { includeExplanation: true })
+], rfColorShikiThemeName, { includeExplanation: true })
 
 const monochromeHighlighter = await createHighlighter({
   themes: [rfMonochromeShikiTheme],
-  langs: ['javascript', 'bash'],
+  langs: ['javascript', 'bash', 'typescript', 'css', 'yaml', 'json', 'rust'],
 })
 for (const [lang, input] of [['javascript', '#!/usr/bin/env node\n// note'], ['bash', '#!/bin/bash\n# note']]) {
   const [shebang, comment] = monochromeHighlighter.codeToHtml(input, { lang, theme: rfMonochromeShikiThemeName }).split('\n')
   assert.doesNotMatch(shebang, /font-style:italic|font-weight:bold/, lang)
   assert.match(comment, /font-style:italic/, lang)
+}
+// Inspect the token containing each source offset. Shiki can coalesce
+// adjacent tokens with identical settings, especially in a single-ink theme.
+for (const [lang, source, strong, regular] of [
+  ['javascript', 'const book = new Book()', ['const', 'new'], ['=']],
+  ['typescript', 'const small = (n: number) => n < 10', ['const', 'number'], [':', '=>', '<']],
+  ['json', '{"pages": 120, "draft": false}', ['pages', 'draft'], ['120', 'false', ':']],
+  ['yaml', 'draft: false', ['draft'], [':', 'false']],
+  ['css', '.book { gap: 1rem }', ['gap'], ['rem', ':']],
+  ['rust', 'fn id(s: &str) -> &str { s }', ['fn'], [':', '&', '->']],
+]) {
+  const [line] = monochromeHighlighter.codeToTokens(source, { lang, theme: rfMonochromeShikiThemeName }).tokens
+  for (const part of [...strong, ...regular]) {
+    const offset = source.indexOf(part)
+    const token = line.find(t => t.offset <= offset && offset < t.offset + t.content.length)
+    assert.ok(token, lang + ' ' + part)
+    assert.equal(Boolean(token.fontStyle & 2), strong.includes(part), lang + ' ' + part + ' weight')
+  }
 }
 const monochromeHtml = monochromeHighlighter.codeToHtml('const x = "hi" // note', {
   lang: 'javascript',
@@ -223,6 +244,8 @@ assert.ok(monochromeMethodHtml.includes('font-weight:bold">return'), 'monochrome
     lang: 'javascript',
     theme: 'mono-cjk-comments',
   })
+  assert.match(noItalicCommentHtml, /<pre[^>]+--rf-monochrome-bg/)
+  assert.match(noItalicCommentHtml, /<span[^>]+--rf-monochrome-comment/)
   assert.ok(!noItalicCommentHtml.includes('font-style:italic'), 'monochrome Shiki theme should allow non-italic comments for CJK-heavy samples')
 }
 
@@ -235,24 +258,24 @@ const createMd = (customHighlight) => {
     })
 }
 
-const mdShikiColor = createMd(createRfBasicShikiCustomHighlightOptions({
+const mdShikiColor = createMd(createRfColorShikiCustomHighlightOptions({
   highlighter: shikiHighlighter,
   shikiScopeMode: 'color',
 }))
 
-const mdShikiSemantic = createMd(createRfBasicShikiCustomHighlightOptions({
+const mdShikiSemantic = createMd(createRfColorShikiCustomHighlightOptions({
   highlighter: shikiHighlighter,
   includeScopeStyles: false,
   shikiScopeMode: 'semantic',
 }))
 
-const mdShikiRole = createMd(createRfBasicShikiCustomHighlightOptions({
+const mdShikiRole = createMd(createRfColorShikiCustomHighlightOptions({
   highlighter: shikiHighlighter,
   includeScopeStyles: false,
   shikiScopeMode: 'role',
 }))
 
-const mdHljs = createMd(createRfBasicHighlightjsCustomHighlightOptions({
+const mdHljs = createMd(createRfColorHighlightjsCustomHighlightOptions({
   hljs: highlightjs,
 }))
 
@@ -424,13 +447,13 @@ for (const defaultVariant of [undefined, 'dark']) {
         return shikiHighlighter.codeToTokens(code, options)
       },
     },
-    theme: { light: rfBasicShikiThemeName, dark: 'github-dark', default: defaultVariant },
+    theme: { light: rfColorShikiThemeName, dark: 'github-dark', default: defaultVariant },
     shikiScopeMode: 'role',
     includeScopeStyles: false,
     fallbackOn: [],
   })
   const { payload } = renderPayload(md, 'javascript', 'const n = 1')
-  assert.deepStrictEqual(calls, [defaultVariant === 'dark' ? 'github-dark' : rfBasicShikiThemeName])
+  assert.deepStrictEqual(calls, [defaultVariant === 'dark' ? 'github-dark' : rfColorShikiThemeName])
   assert.ok(payload.scopes.includes('hl-shiki-role-keyword'))
   assert.strictEqual(payload.scopeStyles, undefined)
   assert.strictEqual(payload.variants, undefined)
@@ -560,7 +583,7 @@ for (const provider of ['custom', 'hljs']) {
     [{ content: 'x', scope: 'variable.other.js' }, { content: ' \t' }, { content: '🌱', scope: 'string.quoted.js' }],
     [{ content: '  ' }, { content: 'x ', scope: 'variable.other.js' }, { content: '\u00a0' }],
   ]
-  const options = createRfBasicShikiRoleCustomHighlightOptions({ highlighter: { codeToTokens: () => lines } })
+  const options = createRfColorShikiRoleCustomHighlightOptions({ highlighter: { codeToTokens: () => lines } })
   const compact = { ...options, shikiRoleSkipWhitespace: true }
   const get = opt => renderPayload(createMd(opt), 'javascript', code).payload
   const full = get(options)
@@ -596,7 +619,7 @@ for (const provider of ['custom', 'hljs']) {
     { content: 'x', scopes: ['comment.example', 'source.example'] },
     { content: 'x', scopes: ['string.quoted.example', 'source.example'] },
   ]]
-  const options = createRfBasicShikiRoleCustomHighlightOptions({ highlighter: { codeToTokens: () => lines } })
+  const options = createRfColorShikiRoleCustomHighlightOptions({ highlighter: { codeToTokens: () => lines } })
   const get = opt => renderPayload(createMd(opt), 'example', 'xxxx').payload
   const result = get(options)
   assert.deepEqual(result.scopes, ['hl-shiki-role-string', 'hl-shiki-role-comment'])
@@ -613,7 +636,7 @@ for (const provider of ['custom', 'hljs']) {
 {
   const code = 'const count = 12\n  console.log(count)\n'
   const input = `~~~javascript {em-lines="2"}\n${code}~~~\n`
-  const opts = createRfBasicShikiRoleCustomHighlightOptions({ highlighter: shikiHighlighter, shikiRoleSkipWhitespace: true })
+  const opts = createRfColorShikiRoleCustomHighlightOptions({ highlighter: shikiHighlighter, shikiRoleSkipWhitespace: true })
   const md = createMd(opts)
   const env = {}
   const html = md.render(input, env)

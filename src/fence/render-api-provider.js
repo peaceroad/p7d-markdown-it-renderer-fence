@@ -9,14 +9,13 @@ import {
   getCustomHighlightPayloadMap,
   renderCustomHighlightPayloadScript as renderPayloadScriptUtil,
 } from '../custom-highlight/payload-utils.js'
-import {
-  styleToHighlightCss,
-} from '../custom-highlight/runtime-utils.js'
+import { renderScopeRules, resolveScopeStyles } from '../custom-highlight/scope-styles.js'
 import {
   validateCustomHighlightOptions,
 } from '../custom-highlight/option-validator.js'
 import {
   sanitizeHighlightName,
+  uniqueHighlightName,
 } from '../custom-highlight/scope-name.js'
 import {
   commentLineClass,
@@ -156,21 +155,6 @@ const normalizeCustomHighlightOpt = (opt, md) => {
 
   validateCustomHighlightOptions(rawOpt, next)
   return next
-}
-
-const uniqueHighlightName = (base, usedMap) => {
-  let count = usedMap.get(base)
-  if (count === undefined) {
-    usedMap.set(base, 1)
-    return base
-  }
-  let name
-  do {
-    name = `${base}-${++count}`
-  } while (usedMap.has(name))
-  usedMap.set(base, count)
-  usedMap.set(name, 1)
-  return name
 }
 
 const normalizeScopeStyle = (style) => {
@@ -546,27 +530,10 @@ const renderCustomHighlightPayloadScript = (env, scriptId = customHighlightDataS
 
 const renderCustomHighlightScopeStyleTag = (env, styleTagId = 'pre-highlight-scope-style') => {
   const map = getCustomHighlightPayloadMap(env, customHighlightDataEnvKey)
-  const keys = Object.keys(map)
-  if (!keys.length) return ''
+  const css = renderScopeRules(resolveScopeStyles(map).rules)
+  if (!css) return ''
   const styleId = escapeHtmlAttr(styleTagId || 'pre-highlight-scope-style')
-  const used = new Set()
-  const cssLines = []
-  for (const blockId of keys) {
-    const payload = map[blockId]
-    if (!payload || !Array.isArray(payload.scopes) || !Array.isArray(payload.scopeStyles)) continue
-    for (let i = 0; i < payload.scopes.length; i++) {
-      const scopeName = payload.scopes[i]
-      if (!scopeName) continue
-      const runtimeName = sanitizeHighlightName(scopeName)
-      if (used.has(runtimeName)) continue
-      const css = styleToHighlightCss(payload.scopeStyles[i])
-      if (!css) continue
-      used.add(runtimeName)
-      cssLines.push(`::highlight(${runtimeName}){${css};}`)
-    }
-  }
-  if (!cssLines.length) return ''
-  return `<style id="${styleId}">\n${cssLines.join('\n')}\n</style>`
+  return `<style id="${styleId}">\n${css}</style>`
 }
 
 export {

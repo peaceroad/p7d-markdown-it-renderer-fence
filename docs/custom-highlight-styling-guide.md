@@ -16,7 +16,7 @@ Runtime note:
 - `test/custom-highlight/pre-highlight.js` is a demo helper, not the package runtime API contract.
 - runtime-only import path is `@peaceroad/markdown-it-renderer-fence/custom-highlight-runtime`.
 - markdown-it render itself does not emit runtime JS files; CLI/static generators should output a small runtime bridge asset separately.
-- optional render-side theme helpers live at `@peaceroad/markdown-it-renderer-fence/theme/rf-basic`; they do not replace browser-side runtime apply.
+- optional render-side theme helpers live at `@peaceroad/markdown-it-renderer-fence/theme/rf-color`; they do not replace browser-side runtime apply.
 
 ## 2. Where API-Mode Colors Come From
 
@@ -26,11 +26,11 @@ In API mode, color comes from one of two sources:
 2. external `::highlight(...)` CSS (`customHighlight.includeScopeStyles: false`)
 
 The plugin does not auto-load theme CSS files.
-The complete optional preset theme CSS is exported as `@peaceroad/markdown-it-renderer-fence/theme/rf-basic.css`.
+Choose one complete stylesheet from `@peaceroad/markdown-it-renderer-fence/theme/` using the filename `rf-color-syu.css`, `rf-color-kohaku.css` or `rf-color-ruri.css`. All three use the same `rf-color` helpers.
 Provider-specific split files are also available:
-`theme/line-number.css`, `theme/line-notes.css`, `theme/rf-basic/base.css`,
-`theme/rf-basic/api/shiki.css`, `theme/rf-basic/api/highlightjs.css`,
-`theme/rf-basic/markup/shiki.css`, and `theme/rf-basic/markup/highlightjs.css`.
+`theme/line-number.css`, `theme/line-notes.css`, `theme/rf-color/base.css`,
+`theme/rf-color/api/shiki.css`, `theme/rf-color/api/highlightjs.css`,
+`theme/rf-color/markup/shiki.css`, and `theme/rf-color/markup/highlightjs.css`.
 The optional JS theme helper uses CSS variable color values so Shiki can emit payload `scopeStyles` like `var(--rf-syntax-keyword)`.
 Your page still needs CSS that defines those variables, either by loading the preset CSS or by defining compatible variables in your app.
 
@@ -41,9 +41,9 @@ Your page still needs CSS that defines those variables, either by loading the pr
 Use CSS-managed role buckets:
 
 ```js
-import { createRfBasicShikiRoleCustomHighlightOptions } from '@peaceroad/markdown-it-renderer-fence/theme/rf-basic'
+import { createRfColorShikiRoleCustomHighlightOptions } from '@peaceroad/markdown-it-renderer-fence/theme/rf-color'
 
-customHighlight: createRfBasicShikiRoleCustomHighlightOptions({ highlighter })
+customHighlight: createRfColorShikiRoleCustomHighlightOptions({ highlighter })
 ```
 
 Why:
@@ -58,17 +58,17 @@ Use Shiki color scopes with embedded styles:
 
 ```js
 import {
-  createRfBasicShikiCustomHighlightOptions,
-  rfBasicShikiTheme,
-} from '@peaceroad/markdown-it-renderer-fence/theme/rf-basic'
+  createRfColorShikiCustomHighlightOptions,
+  rfColorShikiTheme,
+} from '@peaceroad/markdown-it-renderer-fence/theme/rf-color'
 
 const highlighter = await createHighlighter({
-  themes: [rfBasicShikiTheme],
+  themes: [rfColorShikiTheme],
   langs: ['javascript'],
 })
 
 customHighlight: {
-  ...createRfBasicShikiCustomHighlightOptions({
+  ...createRfColorShikiCustomHighlightOptions({
     highlighter,
     shikiScopeMode: 'color',
     includeScopeStyles: true,
@@ -98,10 +98,10 @@ If the Shiki theme uses CSS variables, the payload stays small and can follow li
 - scope name is plugin bucket name
 - best for long-term CSS-managed theming
 
-For large blocks that use the default rf-basic text color on spaces, you can omit standalone ASCII spaces and tabs from the highlight ranges.
+For large blocks that use the default rf-color text color on spaces, you can omit standalone ASCII spaces and tabs from the highlight ranges.
 
 ```js
-const customHighlight = createRfBasicShikiRoleCustomHighlightOptions({
+const customHighlight = createRfColorShikiRoleCustomHighlightOptions({
   highlighter,
   shikiRoleSkipWhitespace: true,
 })
@@ -161,6 +161,10 @@ Notes:
 
 Use one canonical runtime root per document, normally `document`. Custom highlight names are shared by scope and the browser's `CSS.highlights` registry is document-global, so applying two disjoint roots independently can replace same-named ranges registered by the other root. A subtree root is suitable when it is the only root managed by this runtime in that document.
 
+The runtime and `renderCustomHighlightScopeStyleTag` share a name resolver. Give both the same payloads in the same order. Equal names with equal styles share a registration. Distinct explicit styles receive separate names, with numeric suffixes that avoid existing names. A CSS-managed occurrence keeps the base name. Inspect `data-pre-highlight-applied` for the actual names.
+
+Reapplying replaces the runtime’s rules for the active ranges. Removing the last styled range or calling `clearCustomHighlights` removes the runtime stylesheet. The optional server style tag belongs to the caller. When editing payloads dynamically, omit that static tag or refresh it alongside the data.
+
 `::highlight(...)` reliably supports only a subset of properties.
 Custom payload styles can use these properties.
 
@@ -180,7 +184,7 @@ For `em-lines`, put borders and optional background colors on `.pre-lines-emphas
 
 With `customHighlight.provider: 'hljs'`, return the full `hljs.highlight(code, { language })` result when available. The standard `.value` HTML string and `{ value }` also work. Preserve the supplied code exactly. Calling `trimStart()` can move every range. If the provider cannot recover matching text it follows `fallbackOn` and `fallback`.
 
-The `rf-basic` helper selects CSS-managed scopes. The preset's [highlight.js CSS](../theme/rf-basic/api/highlightjs.css) covers the default `hl-hljs-` prefix. For custom CSS, list the compound names you intend to color. A generic `::highlight(hl-hljs-title)` rule only matches that exact name.
+The `rf-color` helper selects CSS-managed scopes. The preset's [highlight.js CSS](../theme/rf-color/api/highlightjs.css) covers the default `hl-hljs-` prefix. For custom CSS, list the compound names you intend to color. A generic `::highlight(hl-hljs-title)` rule only matches that exact name.
 
 ```css
 ::highlight(hl-hljs-title),
@@ -196,44 +200,43 @@ When upgrading an HTML-based API callback, update the preset or custom rules tog
 
 ## 9. Preset Theme
 
-This package ships an optional preset theme. It is not auto-loaded, but it is a maintained package artifact rather than an example-only file.
+Choose one of the three color presets for CSS-managed API highlights. All three support the same scope names. The monochrome preset uses Markup.
 
-CSS:
+### Stylesheets
 
-- `@peaceroad/markdown-it-renderer-fence/theme/rf-basic.css`
+- `@peaceroad/markdown-it-renderer-fence/theme/rf-color-syu.css`
+- `@peaceroad/markdown-it-renderer-fence/theme/rf-color-kohaku.css`
+- `@peaceroad/markdown-it-renderer-fence/theme/rf-color-ruri.css`
 - `@peaceroad/markdown-it-renderer-fence/theme/line-number.css`
 - `@peaceroad/markdown-it-renderer-fence/theme/line-notes.css`
-- `@peaceroad/markdown-it-renderer-fence/theme/rf-basic/base.css`
-- `@peaceroad/markdown-it-renderer-fence/theme/rf-basic/api/shiki.css`
-- `@peaceroad/markdown-it-renderer-fence/theme/rf-basic/api/highlightjs.css`
-- `@peaceroad/markdown-it-renderer-fence/theme/rf-basic/markup/shiki.css`
-- `@peaceroad/markdown-it-renderer-fence/theme/rf-basic/markup/highlightjs.css`
+- `@peaceroad/markdown-it-renderer-fence/theme/rf-color/base.css`
+- `@peaceroad/markdown-it-renderer-fence/theme/rf-color/api/shiki.css`
+- `@peaceroad/markdown-it-renderer-fence/theme/rf-color/api/highlightjs.css`
+- `@peaceroad/markdown-it-renderer-fence/theme/rf-color/markup/shiki.css`
+- `@peaceroad/markdown-it-renderer-fence/theme/rf-color/markup/highlightjs.css`
 - `@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome.css`
+- `@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome/base.css`
 - `@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome/markup/highlightjs.css`
 - `@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome/markup/shiki.css`
 
-JS helper:
+### JavaScript imports
 
-- `@peaceroad/markdown-it-renderer-fence/theme/rf-basic`
+- `@peaceroad/markdown-it-renderer-fence/theme/rf-color`
 - `@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome`
 
-The JS helper provides:
+The three color presets share these exports from `theme/rf-color`.
 
-- `rfBasicShikiTheme`: a Shiki theme object that uses `--rf-*` CSS variables.
-- `createRfBasicShikiCustomHighlightOptions(...)`: a small Shiki provider option helper.
-- `createRfBasicShikiRoleCustomHighlightOptions(...)`: the recommended CSS-managed role profile (`role` + no payload scope styles).
-- `createRfBasicHighlightjsCustomHighlightOptions(...)`: a small highlight.js provider option helper.
+- `rfColorShikiTheme`: a Shiki theme object that uses `--rf-*` CSS variables.
+- `createRfColorShikiCustomHighlightOptions(...)`: a small Shiki provider option helper.
+- `createRfColorShikiRoleCustomHighlightOptions(...)`: the recommended CSS-managed role profile (`role` + no payload scope styles).
+- `createRfColorHighlightjsCustomHighlightOptions(...)`: a small highlight.js provider option helper.
 - role maps used by repository examples to keep Shiki, highlight.js, and `::highlight(...)` CSS aligned.
 
-See `theme/rf-basic/README.md` and `theme/rf-monochrome/README.md` for the color design and file roles.
-
-Note: `rf-monochrome.css` is a markup-mode theme. It uses the shared code surface plus bold/italic instead of
-syntax colors, so it is useful for print or one-color output. It is not a Custom Highlight API theme because
-`::highlight(...)` cannot apply `font-weight` or `font-style`.
+See the [color guide](../theme/rf-color/README.md) and [monochrome guide](../theme/rf-monochrome/README.md) for the design and file roles. For Shiki monochrome output, register `rfMonochromeShikiTheme` from `theme/rf-monochrome`. It uses weight and italic cues that `::highlight(...)` cannot apply.
 
 The repository keeps `example/theme.css` only as a tiny local wrapper around the distributed preset CSS.
 
-The preset sets `color-scheme` only on themed `pre` surfaces. It does not opt the whole document into light/dark UA colors. Override `--rf-code-color-scheme` or `--rf-samp-color-scheme` when a site uses an explicit scheme that differs from `prefers-color-scheme`.
+The presets scope `color-scheme` to code, terminal and wide note surfaces. Override `--rf-code-color-scheme` or `--rf-samp-color-scheme` when a site uses an explicit scheme that differs from `prefers-color-scheme`.
 
 For production:
 

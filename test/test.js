@@ -530,6 +530,10 @@ const createMockRuntimeRoot = () => {
       appendChild: (node) => {
         headNodes.push(node)
         if (node && node.id) byId.set(node.id, node)
+        node.remove = () => {
+          headNodes.splice(headNodes.indexOf(node), 1)
+          byId.delete(node.id)
+        }
       },
     },
     documentElement: {
@@ -1140,6 +1144,96 @@ const runRuntimeIncrementalScopeDiffUpdateTest = () => {
   }
 }
 
+// Names are shared by the whole document. Preserve CSS-managed and explicit
+// suffixes, even when a conflict appears or disappears on a later apply.
+for (const incremental of [false, true]) withMockHighlightApi(({ store }) => {
+  const runtime = createMockRuntimeRoot()
+  const parser = mdit().use(mditRendererFence, {
+    highlightRenderer: 'api',
+    customHighlight: { provider: 'custom', includeScopeStyles: true, getRanges(text) {
+      const [word, color] = text.trim().split(' ')
+      return [[word, 0, 1, color ? { color } : null]]
+    } },
+  })
+  const env = {}
+  const samples = ['mark red', 'mark blue', 'mark red', 'mark-2']
+  parser.render(samples.map(text => '~~~js\n' + text + '\n~~~\n').join(''), env)
+  const payloadMap = env.rendererFenceCustomHighlights
+  runtime.setBlocks(samples.map((text, i) => ({ id: 'hl-' + (i + 1), text: text + '\n' })))
+  const apply = () => applyCustomHighlights(runtime.root, { payloadMap, incremental })
+  const names = () => runtime.blocks.map(pre => pre.getAttribute('data-pre-highlight-applied'))
+  const check = () => {
+    const css = runtime.getStyleText().trim()
+    assert.equal(css, renderCustomHighlightScopeStyleTag(env).replace(/^<style[^>]*>|<\/style>$/g, '').trim())
+    return css
+  }
+  apply()
+  const initial = check()
+  const [red, blue, again, reserved] = names()
+  assert.equal(again, red)
+  assert.equal(reserved, 'hl-mark-2')
+  assert.equal(new Set([red, blue, reserved]).size, 3)
+  assert.equal(store.get(red).ranges.length, 2)
+  assert.ok(initial.includes('::highlight(' + red + '){color:red;}'))
+  assert.ok(initial.includes('::highlight(' + blue + '){color:blue;}'))
+  apply()
+  assert.equal(check(), initial)
+  payloadMap['hl-1'].scopeStyles = []
+  apply()
+  assert.equal(names()[0], 'hl-mark')
+  assert.ok(!check().includes('::highlight(hl-mark){'))
+  assert.ok(check().includes('::highlight(' + names()[2] + '){color:red;}'))
+  delete payloadMap['hl-2'].scopeStyles
+  delete payloadMap['hl-3'].scopeStyles
+  apply()
+  assert.equal(runtime.getStyleText(), '')
+  assert.equal(renderCustomHighlightScopeStyleTag(env), '')
+  assert.deepEqual(names(), ['hl-mark', 'hl-mark', 'hl-mark', reserved])
+  payloadMap['hl-1'].scopeStyles = [{ color: 'green' }]
+  apply()
+  assert.match(check(), /color:green/)
+  clearCustomHighlights(runtime.root)
+  assert.equal(runtime.getStyleText(), '')
+  assert.equal(store.size, 0)
+})
+
+// Private aggregate JSON can reuse a plan only while the payloads, their
+// order, supported versions and selected variants still agree.
+withMockHighlightApi(({ store }) => {
+  const runtime = createMockRuntimeRoot()
+  runtime.setBlocks([{ id: 'a', text: 'A' }, { id: 'b', text: 'B' }])
+  const apply = options => applyCustomHighlights(runtime.root, { incremental: true, ...options })
+  const a = { v: 1, scopes: ['shared'], ranges: [[0, 0, 1]], scopeStyles: [{ color: 'red' }] }
+  const b = { ...a, v: 2, scopeStyles: [{ color: 'blue' }] }
+  const base = () => store.get('shared').ranges[0].startContainer.nodeValue
+  runtime.setPayloadMap({ a, b })
+  apply()
+  const original = runtime.getStyleText()
+  assert.equal(base(), 'A')
+  assert.equal(apply().skipped, true)
+  assert.equal(runtime.getStyleText(), original)
+  apply({ supportedVersion: 2 })
+  assert.equal(base(), 'B')
+  assert.doesNotMatch(runtime.getStyleText(), /color:red;/)
+  runtime.setPayloadMap({ b, a })
+  apply()
+  assert.equal(base(), 'B')
+  assert.match(runtime.getStyleText(), /highlight\(shared\)\{color:blue;/)
+  const themed = { ...a, variants: { light: {}, dark: { scopeStyles: [{ color: 'green' }] } } }
+  runtime.setPayloadMap({ a: themed })
+  apply({ colorScheme: 'light' })
+  assert.match(runtime.getStyleText(), /shared-v-light\)\{color:red;/)
+  apply({ colorScheme: 'dark' })
+  assert.match(runtime.getStyleText(), /shared-v-dark\)\{color:green;/)
+  assert.doesNotMatch(runtime.getStyleText(), /color:red;/)
+  const server = renderCustomHighlightScopeStyleTag({ rendererFenceCustomHighlights: { a: themed } })
+  assert.match(server, /shared-v-light\)\{color:red;/)
+  assert.match(server, /shared-v-dark\)\{color:green;/)
+  runtime.setBlocks([])
+  apply()
+  assert.equal(runtime.getStyleText(), '')
+})
+
 const runRuntimeStyleUpdateSameNameTest = () => {
   console.log('===========================================================')
   console.log('custom-highlight-runtime-style-update-same-name')
@@ -1618,6 +1712,36 @@ const runApiHljsHtmlStringProviderTest = () => {
     console.log('incorrect:')
     console.log(e)
     return false
+  }
+}
+
+{
+  const attrs = mdit().use(mditRendererFence)
+  const html = attrs.render("~~~js {title=\"My book\" .guide #intro data-label='a = b' wrap}\nx\n~~~\n")
+  assert.match(html, /class="language-js guide" id="intro"/)
+  assert.match(html, /title="My book"/)
+  assert.match(html, /data-label="a = b"/)
+  assert.match(html, /data-pre-wrap="true"/)
+  assert.doesNotMatch(html, /book&quot;/)
+  const wrapped = mdit({ highlight: text =>
+    '<pre title="A &amp; B"><code data-caption="&quot;My book&quot; \\*">' + text + '</code></pre>',
+  }).use(mditRendererFence).render('~~~js\nx\n~~~\n')
+  assert.match(wrapped, /title="A &amp; B"/)
+  assert.match(wrapped, /data-caption="&quot;My book&quot; \\\*"/)
+
+  for (const threshold of [2, 3, 4]) {
+    const common = { lineEndSpanThreshold: threshold }
+    const markup = mdit({ highlight: text => text.trimEnd().split('\n').map(line =>
+      '<span class="tok">' + attrs.utils.escapeHtml(line) + '</span>').join('\r\n') }).use(mditRendererFence, common)
+    const api = mdit().use(mditRendererFence, { ...common, highlightRenderer: 'api',
+      customHighlight: { provider: 'custom', getRanges: () => [] } })
+    const plain = mdit().use(mditRendererFence, common)
+    for (const md of [plain, markup, api]) {
+      const sample = '~~~js {start=1 comment-mark="//"}\nあ\n😀\n<\n&\nxy\n//&\n~~~\n'
+      const html = md.render(sample)
+      const rows = html.split(/<span class="pre-line">/).slice(1)
+      assert.deepEqual(rows.map(row => row.includes('pre-lineend-spacer')), [2, 2, 1, 1, 2, 3].map(n => n >= threshold))
+    }
   }
 }
 
@@ -2414,11 +2538,11 @@ const runLineNotesNonAdjacentFenceTest = () => {
   console.log('===========================================================')
   console.log('line-notes-non-adjacent-fence')
   try {
-    const markdown = '```txt\na\n```\n\ntext\n\n```line-notes\n1: note\n```\n'
+    const markdown = '```txt\na\n```\n\ntext\n\n```notes\n1: note\n```\n'
     const html = md.render(markdown)
     assert.ok(!html.includes('data-pre-line-notes="true"'))
     assert.ok(html.includes('<p>text</p>'))
-    assert.ok(html.includes('<pre><code class="language-line-notes">1: note\n</code></pre>\n'))
+    assert.ok(html.includes('<pre><code class="language-notes">1: note\n</code></pre>\n'))
     console.log('Test: line-notes-non-adjacent-fence >>>')
     return true
   } catch (e) {
@@ -2432,9 +2556,10 @@ const runLineNotesMismatchFallbackTest = () => {
   console.log('===========================================================')
   console.log('line-notes-mismatch-fallback')
   try {
-    const markdown = '```mock\na\nb\n```\n```line-notes\n2: note\n```\n'
+    const markdown = '```mock\na\nb\n```\n```notes\n2: note\n```\n'
     const html = mdCommentLineMismatch.render(markdown)
-    assert.ok(html.includes('data-pre-line-notes="true"'))
+    assert.ok(!html.includes('data-pre-line-notes="true"'))
+    assert.ok(html.includes('2: note'))
     assert.ok(!html.includes('pre-wrapper-line-notes'))
     assert.ok(!html.includes('pre-line-note-layer'))
     assert.ok(!html.includes('class="pre-line-note"'))
@@ -2451,11 +2576,11 @@ const runLineNotesInvalidFailClosedTest = () => {
   console.log('===========================================================')
   console.log('line-notes-invalid-fail-closed')
   try {
-    const markdown = '```txt\na\n```\n```line-notes\nnot a valid note line\n```\n'
+    const markdown = '```txt\na\n```\n```notes\nnot a valid note line\n```\n'
     const html = md.render(markdown)
     assert.ok(!html.includes('data-pre-line-notes="true"'))
     assert.ok(html.includes('<pre><code class="language-txt">a\n</code></pre>\n'))
-    assert.ok(html.includes('<pre><code class="language-line-notes">not a valid note line\n</code></pre>\n'))
+    assert.ok(html.includes('<pre><code class="language-notes">not a valid note line\n</code></pre>\n'))
     console.log('Test: line-notes-invalid-fail-closed >>>')
     return true
   } catch (e) {
@@ -2469,11 +2594,11 @@ const runLineNotesPartialInvalidFailClosedTest = () => {
   console.log('===========================================================')
   console.log('line-notes-partial-invalid-fail-closed')
   try {
-    const markdown = '```txt\na\nb\n```\n```line-notes\n2: note\nbroken\n```\n'
+    const markdown = '```txt\na\nb\n```\n```notes\n2: note\nbroken\n```\n'
     const html = md.render(markdown)
     assert.ok(!html.includes('data-pre-line-notes="true"'))
     assert.ok(html.includes('<pre><code class="language-txt">a\nb\n</code></pre>\n'))
-    assert.ok(html.includes('<pre><code class="language-line-notes">2: note\nbroken\n</code></pre>\n'))
+    assert.ok(html.includes('<pre><code class="language-notes">2: note\nbroken\n</code></pre>\n'))
     console.log('Test: line-notes-partial-invalid-fail-closed >>>')
     return true
   } catch (e) {
@@ -2487,11 +2612,11 @@ const runLineNotesDuplicateStartFailClosedTest = () => {
   console.log('===========================================================')
   console.log('line-notes-duplicate-start-fail-closed')
   try {
-    const markdown = '```txt\na\nb\nc\n```\n```line-notes\n2: first\n2-3: duplicate\n```\n'
+    const markdown = '```txt\na\nb\nc\n```\n```notes\n2: first\n2-3: duplicate\n```\n'
     const html = md.render(markdown)
     assert.ok(!html.includes('data-pre-line-notes="true"'))
     assert.ok(html.includes('<pre><code class="language-txt">a\nb\nc\n</code></pre>\n'))
-    assert.ok(html.includes('<pre><code class="language-line-notes">2: first\n2-3: duplicate\n</code></pre>\n'))
+    assert.ok(html.includes('<pre><code class="language-notes">2: first\n2-3: duplicate\n</code></pre>\n'))
     console.log('Test: line-notes-duplicate-start-fail-closed >>>')
     return true
   } catch (e) {
@@ -2514,8 +2639,9 @@ const runLineNotesHighlightPreDisabledTest = () => {
       },
     }).use(mditRendererFence, { useHighlightPre: true }).use(mditAttrs)
 
-    const html = mdHighlightPre.render('```mock\na\nb\n```\n```line-notes\n2: note\n```\n')
-    assert.ok(html.includes('data-pre-line-notes="true"'))
+    const html = mdHighlightPre.render('```mock\na\nb\n```\n```notes\n2: note\n```\n')
+    assert.ok(!html.includes('data-pre-line-notes="true"'))
+    assert.ok(html.includes('2: note'))
     assert.ok(!html.includes('pre-wrapper-line-notes'))
     assert.ok(!html.includes('pre-line-note-layer'))
     assert.ok(!html.includes('class="pre-line-note"'))
@@ -2532,7 +2658,7 @@ const runLineNotesWidthAttrTest = () => {
   console.log('===========================================================')
   console.log('line-notes-width-attr')
   try {
-    const markdown = '```txt\na\nb\n```\n```line-notes\n2: note {width="9em"}\n```\n'
+    const markdown = '```txt\na\nb\n```\n```notes\n2: note {width="9em"}\n```\n'
     const html = md.render(markdown)
     assert.ok(html.includes('data-pre-row="2"'))
     assert.ok(html.includes('role="note" tabindex="-1" data-pre-note-width="9em">note</span>'))
@@ -2550,7 +2676,7 @@ const runLineNotesMultilineAttrOnlyContinuationTest = () => {
   console.log('===========================================================')
   console.log('line-notes-multiline-attr-only-continuation')
   try {
-    const markdown = '```txt\na\nb\nc\n```\n```line-notes\n2-3:\n  setup window\n  keep paired steps\n  {width="11rem"}\n```\n'
+    const markdown = '```txt\na\nb\nc\n```\n```notes\n2-3:\n  setup window\n  keep paired steps\n  {width="11rem"}\n```\n'
     const html = md.render(markdown)
     assert.ok(html.includes('data-pre-line-note-label="2-3" data-pre-row="2"'))
     assert.ok(html.includes('data-pre-note-width="11rem"'))
@@ -2569,7 +2695,7 @@ const runApiLineNotesTest = () => {
   console.log('api-line-notes')
   try {
     const env = {}
-    const markdown = '```js {start="2"}\na\nb\nc\n```\n```line-notes\n1-2: setup\n3：result\n```\n'
+    const markdown = '```js {start="2"}\na\nb\nc\n```\n```notes\n1-2: setup\n3：result\n```\n'
     const html = mdApiCustom.render(markdown, env)
     assert.ok(html.includes('<pre data-pre-highlight="hl-1">'))
     assert.ok(html.includes('data-pre-start="2"'))
@@ -2586,9 +2712,9 @@ const runApiLineNotesTest = () => {
 }
 
 {
-  // Resolve links after sorting, clipping and filtering. Line labels can be reset or hidden.
+  // Resolve links after sorting and clipping. Line labels can be reset or hidden.
   const src = '~~~txt {start=41 line-number-skip=2 line-number-set="4:8" em-lines=2-3}\nfirst\n😀\n\nlast\n~~~\n'
-  const notes = '~~~notes\n4-6: end {value}\n8: missing\n2: <b>&</b>\n3：blank\n~~~\n'
+  const notes = '~~~notes\n4-6: end {value}\n2: <b>&</b>\n3：blank\n~~~\n'
   for (const instance of [md, mdApiCustom, mdApiInlineScript]) {
     const html = instance.render(src + notes + src + notes, {})
     const ids = [...html.matchAll(/ id="([^"]+)"/g)].map(match => match[1])
@@ -2596,7 +2722,6 @@ const runApiLineNotesTest = () => {
     const links = [...html.matchAll(/ href="#([^"]+)"/g)].map(match => match[1])
     assert.strictEqual(links.length, 12)
     for (const target of links) assert.ok(ids.includes(target))
-    assert.ok(!html.includes('missing'))
     assert.ok(html.includes('>end {value}</span>'))
     assert.ok(html.includes('>&lt;b&gt;&amp;&lt;/b&gt;</span>'))
     assert.ok(!html.includes('<br '))
@@ -2621,7 +2746,7 @@ const runLineNotesMapMergeTest = () => {
   console.log('===========================================================')
   console.log('line-notes-map-merge')
   try {
-    const markdown = '```txt\na\n```\n```line-notes\n1: note\n```\n'
+    const markdown = '```txt\na\n```\n```notes\n1: note\n```\n'
     const tokens = md.parse(markdown, {})
     const fences = tokens.filter((token) => token.type === 'fence')
     assert.strictEqual(fences.length, 1)
@@ -2658,13 +2783,13 @@ const runLineNotesDenseCompactionTest = () => {
     })
     let markdown = ''
     for (let i = 0; i < 20; i++) {
-      markdown += `\`\`\`js\nconst value${i} = ${i}\n\`\`\`\n\`\`\`line-notes\n1: note ${i}\n\`\`\`\n`
+      markdown += `\`\`\`js\nconst value${i} = ${i}\n\`\`\`\n\`\`\`notes\n1: note ${i}\n\`\`\`\n`
     }
     const html = mdInstance.render(markdown)
     assert.strictEqual(sameTokenArray, true)
     assert.strictEqual(spliceCalls, 0)
     assert.strictEqual((html.match(/role="note"/g) || []).length, 20)
-    assert.ok(!html.includes('<code class="language-line-notes">'))
+    assert.ok(!html.includes('<code class="language-notes">'))
     console.log('Test: line-notes-dense-compaction >>>')
     return true
   } catch (e) {
@@ -2803,7 +2928,7 @@ pass = runTest(mdShikiClassicPass, testData.shikiClassicPass, pass)
 console.log('shiki-classic-final-line')
 {
   const source = '~~~javascript {start=1 line-number-skip=2 comment-mark="//" em-lines="2-"}\n// note\nconst x = 1\n~~~\n'
-  const html = mdShikiClassic.render(source + '~~~line-notes\n2: declaration\n~~~\n')
+  const html = mdShikiClassic.render(source + '~~~notes\n2: declaration\n~~~\n')
   assert.match(html, /class="pre-line-comment"><span class="line">/)
   assert.match(html, /class="pre-lines-emphasis"><span class="pre-line pre-line-no-number pre-line-has-end-note"/)
   assert.match(html, /<\/span><span class="line"><\/span><\/code>/)
@@ -2980,7 +3105,7 @@ try {
   const markdown = [
     'Code. Logging example.', '',
     '~~~js {start=2}', 'log(1)', '~~~',
-    '~~~line-notes', '1: message', '~~~', '',
+    '~~~notes', '1: message', '~~~', '',
     'Terminal. Working directory.', '',
     '~~~samp', '$ pwd', '~~~',
   ].join('\n')

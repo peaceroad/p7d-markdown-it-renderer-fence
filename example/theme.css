@@ -1,2 +1,2 @@
-/* Local example wrapper for the distributed rf-basic preset theme. */
-@import "../theme/rf-basic/index.css";
+/* Use the same complete vermilion preset as the option explorer. */
+@import "../theme/rf-color-syu.css";

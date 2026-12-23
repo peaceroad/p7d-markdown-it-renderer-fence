@@ -8,7 +8,7 @@ import hljs from 'highlight.js'
 import fence from '../index.js'
 import markup from '../src/entry/markup-highlight.js'
 import api from '../src/entry/custom-highlight.js'
-import { rfBasicShikiTheme as theme, createRfBasicShikiRoleCustomHighlightOptions as role } from '../theme/rf-basic/index.js'
+import { rfColorShikiTheme as theme, createRfColorShikiRoleCustomHighlightOptions as role } from '../theme/rf-color/index.js'
 
 const groups = [
   ['//', 'javascript typescript c cpp csharp java go rust php'],
@@ -18,24 +18,40 @@ const groups = [
   ['<!--', 'html xml', ' -->'], ['/*', 'css', ' */'],
 ]
 const highlighter = await createHighlighter({
-  langs: groups.flatMap(([, names]) => names.split(' ')),
+  langs: [...groups.flatMap(([, names]) => names.split(' ')), 'shellsession', 'jsx', 'tsx'],
   themes: [theme],
 })
 const options = { lineNoteComments: { highlighter } }
 const fromComments = MarkdownIt().use(markup, options)
 const plain = MarkdownIt().use(markup, { lineNoteComments: true })
 const block = (lang, code, defs = '') => '~~~' + lang + '\n' + code + '\n~~~\n' +
-  (defs ? '~~~line-notes\n' + defs + '\n~~~\n' : '')
+  (defs ? '~~~notes\n' + defs + '\n~~~\n' : '')
 const codeOf = html => {
   const content = html.match(/<(?:code|samp)\b[^>]*>([\s\S]*?)<\/(?:code|samp)>/)[1]
   return content.replace(/<[^>]*>/g, '').replace(/&(?:#x?[\da-f]+|[a-z]+);/gi, s => fromComments.utils.unescapeAll(s))
 }
+const payloadOf = (html, env, transport) => transport === 'env'
+  ? Object.values(env.rendererFenceCustomHighlights)[0]
+  : JSON.parse(html.match(/<script [^>]+>(.*?)<\/script>/)[1])
 const rangesOf = html => [...html.matchAll(/<li [^>]*data-pre-line-note-label="([^"]+)"/g)].map(m => m[1])
+
+for (const [code, definition] of [['x', '1: explanation'], ['x // [note:a]', 'a: explanation']]) {
+  const source = block('js', code, definition)
+  assert.deepEqual(rangesOf(plain.render(source)), ['1'])
+  for (const name of ['line-notes', 'notes-extra', 'notes2']) {
+    const tokens = plain.parse(source.replace('~~~notes', '~~~' + name), {})
+    assert.deepEqual(tokens.map(token => token.map), [[0, 3], [3, 6]])
+    const html = plain.renderer.render(tokens, plain.options, {})
+    assert.equal(codeOf(html), code + '\n')
+    assert.ok(html.includes('<code class="language-' + name + '">' + definition + '\n</code>'))
+    assert.doesNotMatch(html, /data-pre-line-notes/)
+  }
+}
 
 for (const [mark, names, close = ''] of groups) {
   for (const name of names.split(' ')) {
     const text = name === 'php' ? '<?php\nvalue' : 'value'
-    const source = block(name, text + ' ' + mark + ' 説明 {note}' + close)
+    const source = block(name, text + ' ' + mark + ' 説明 [note]' + close)
     const html = fromComments.render(source)
     assert.equal(plain.render(source), html, name)
     assert.equal(codeOf(html), text + '\n', name)
@@ -43,16 +59,35 @@ for (const [mark, names, close = ''] of groups) {
   }
 }
 
+// A gap can be part of the comment scope or the preceding code token.
+// Keep syntax inside quotes literal while extracting the adjacent comments.
+for (const [lang, line, mark, close = ''] of [
+  ['c', 'run();', '//'],
+  ['html', '<a title="1 > 0" href="/p">Text</a>', '<!--', ' -->'],
+  ['xml', '<item title="1 > 0"/>', '<!--', ' -->'],
+  ['css', String.raw`a::before { content: "a\"b"; }`, '/*', ' */'],
+]) {
+  const suffix = mark + '\ttext [note]' + close
+  const rows = Array.from({ length: 8 }, (_, i) => line + (i % 2 ? '\t ' : ' \t') + suffix + '\t')
+  const source = block(lang, rows.join('\n'))
+  for (const md of [plain, fromComments]) {
+    const html = md.render(source)
+    assert.equal(codeOf(html), (line + '\n').repeat(rows.length), lang)
+    assert.deepEqual(rangesOf(html), rows.map((_, i) => String(i + 1)))
+    assert.equal(codeOf(md.render(block(lang, line + suffix))), line + suffix + '\n')
+  }
+}
+
 const annotated = [
-  '// 途中の空白は残す。 {note}',
-  '// <b>本文</b> & "注" {note}',
+  '// 途中の空白は残す。 [note]',
+  '// <b>本文</b> & "注" [note]',
   'const title = raw.trim()',
-  'if (!title) { // [^empty] {note-start}',
+  'if (!title) { // [note-start:empty]',
   '  return "📚"',
-  '} // {note-end}',
-  'return title // [^last]',
+  '} // [note-end]',
+  'return title // [note:last]',
 ].join('\n')
-const defs = '[^last]: 末尾\n[^empty]: 既定値\n  空文字の場合\n  {width="12rem"}'
+const defs = 'last: 末尾\nempty: 既定値\n  空文字の場合\n  {width="12rem"}'
 const input = block('ts {start=41 em-lines=2-4 wrap}', annotated, defs)
 const expected = 'const title = raw.trim()\nif (!title) {\n  return "📚"\n}\nreturn title\n'
 const assertNotes = html => {
@@ -73,7 +108,12 @@ const assertNotes = html => {
   const src = 'a\nb\nc\nd\ne\nf\ng\nh\ni'
   const notes = '6-8: long\n9: last\n2-4: short'
   const render = (lines, md = plain) => md.render(block('txt {em-lines="' + lines + '"}', src, notes))
-  const outer = render('1-8')
+  const input = block('txt {em-lines="1-8"}', src, notes)
+  const tokens = plain.parse(input, {})
+  const original = structuredClone(tokens[0].meta)
+  const outer = plain.renderer.render(tokens, plain.options, {})
+  assert.deepEqual(tokens[0].meta, original)
+  assert.equal(plain.renderer.render(tokens, plain.options, {}), outer)
   assert.equal(codeOf(outer), src + '\n')
   assert.match(outer, /data-pre-row-count="5"/)
   assert.match(outer, /<ol class="pre-line-note-layer" role="list">/)
@@ -112,9 +152,9 @@ const assertNotes = html => {
   md.core.ruler.before('renderer_fence_line_notes', 'example_class', ({ tokens }) => {
     tokens[0].attrSet('class', 'example')
   })
-  const [token] = md.parse(block('{.language-js code start=7}', 'value // result {note}'), {})
+  const [token] = md.parse(block('{.language-js code start=7}', 'value // result [note]'), {})
   assert.deepEqual(token.attrs, [['class', 'example']])
-  assert.equal(token.content, 'value // result {note}\n')
+  assert.equal(token.content, 'value // result [note]\n')
   token.attrSet('wrap', 'true')
   const html = md.renderer.render([token], md.options, {})
   assert.equal(codeOf(html), 'value\n')
@@ -131,7 +171,7 @@ const color = (code, language) => {
   calls.push([code, language])
   return hljs.highlight(code, { language })
 }
-const withHljs = MarkdownIt({ highlight: (code, lang) => color(code, lang).value })
+const withHljs = MarkdownIt({ highlight: (code, lang) => hljs.getLanguage(lang) ? color(code, lang).value : '' })
   .use(fence, { lineNoteComments: true })
 const colored = withHljs.render(input)
 assertNotes(colored)
@@ -151,8 +191,7 @@ for (const [transport, customHighlight] of [
   const html = md.render(input, env)
   assertNotes(html)
   assert.deepEqual(calls.splice(0), customHighlight.provider === 'hljs' ? [[expected, 'ts']] : [])
-  const payload = transport === 'env' ? Object.values(env.rendererFenceCustomHighlights)[0]
-    : JSON.parse(html.match(/<script [^>]+>(.*?)<\/script>/)[1])
+  const payload = payloadOf(html, env, transport)
   assert.equal(payload.textLength, expected.length)
   const emphasis = payload.scopes.indexOf('hl-pre-lines-emphasis')
   assert.ok(emphasis >= 0)
@@ -193,79 +232,401 @@ const preserve = (lang, text, definitions = '', md = fromComments) => {
   assert.equal(codeOf(html), text + '\n')
 }
 for (const [lang, text] of [
-  ['js', 'const raw = `sample\nvalue // 例 {note}\n`'],
-  ['py', 'text = """\n# Example {note}\nbook\n"""'],
-  ['bash', "cat <<'EOT'\necho ok # data {note}\nEOT"],
-  ['yaml', 'text: |\n  # title {note}\n  text'],
-  ['sql', 'SELECT $tag$\nx -- data {note}\n$tag$'],
-  ['css', 'a {} /* 原文 */ /* text {note} */'],
-  ['html', '<span title="x <!-- attr {note} -->">text</span>'],
-  ['txt', 'x // comment {note}'], ['samp', '# prompt {note}\nrun'],
-  ['ts {samp}', 'x // comment {note}'], ['{comment-mark="#"}', 'x # note {note}'],
-  ['ts', '// no target {note}'], ['ts', '// text {note}\n\nx'],
-  ['ts', 'x // start {note-start}\ny\n// {note-end}'], ['ts', 'x // {note-end}'],
-  ['ts', 'x // start {note-start}\ny // extra {note}\nz // {note-end}'],
-  ['c', 'x = 2 + \\\n// comment {note}\n3;'],
-  ['ts', '// first {note}\nx // second {note}'],
-  ['ts', 'x // [^lost] {note-start}\ny // {note-end}'],
+  ['js', 'const raw = `sample\nvalue // 例 [note]\n`'],
+  ['js', 'const x = 1 // ordinary\u2028const article = articles [note]'],
+  ['ts', 'const x = 1 // ordinary\u2029const article = articles[note] // value [note]'],
+  ['html', '<textarea>\nx <!-- data [note] -->\n</textarea>'],
+  ['html', '<title>Title <!-- data [note] --></title>'],
+  ['html', '<iframe>\nx <!-- data [note] -->\n</iframe>'],
+  ['html', '<a title="C:\\" data-code="\n  sample <!-- data [note] -->\n">link</a>'],
+  ['html', '<!-- ordinary --> <div title="\n  value <!-- literal [note] -->\n">text</div>'],
+  ['xml', '<!-- ordinary --> <node title="\n  value <!-- literal [note] -->\n"/>'],
+  ['html', "<p>It's a link</p> <a title='\nx <!-- data [note] -->\n'>link</a>"],
+  ['html', '<script type="text/html">\n<h1> <!-- data [note] -->\n</script>'],
+  ['html', '<style>\na { color: red } /* literal [note] */\n</style>'],
+  ['css', 'a { background: url( /* data [note] */\n) }'],
+  ['js', 'const n = 1 <!-- literal // data [note]'],
+  ['js', '--> literal // data [note]'],
+  ['php', '<?php echo 1; ?>\n<p>text</p> // data [note]'],
+  ['php', '<p>text</p> # data [note]'],
+  ['sh', 'echo "${a:-"\n# data [note]\n"}"'],
+  ['py', 'text = """\n# Example [note]\nbook\n"""'],
+  ['bash', "cat <<'EOT'\necho ok # data [note]\nEOT"],
+  ['yaml', 'text: |\n  # title [note]\n  text'],
+  ['sql', 'SELECT $tag$\nx -- data [note]\n$tag$'],
+  ['css', 'a {} /* 原文 */ /* text [note] */'],
+  ['html', '<span title="x <!-- attr [note] -->">text</span>'],
+  ['txt', 'x // comment [note]'], ['{comment-mark="#"}', 'x # note [note]'],
+  ['ts', '// no target [note]'], ['ts', '// text [note]\n\nx'],
+  ['ts', 'x // start [note-start]\ny\n// [note-end]'], ['ts', 'x // [note-end]'],
+  ['ts', 'x // start [note-start]\ny // extra [note]\nz // [note-end]'],
+  ['c', 'x = 2 + \\\n// comment [note]\n3;'],
+  ['ts', '// first [note]\nx // second [note]'],
+  ['ts', 'x // [note-start:lost]\ny // [note-end]'],
 ]) {
   preserve(lang, text)
   preserve(lang, text, '', plain)
 }
-for (const bad of ['[^a]:', '[^a]: a\n[^a]: b', '[^a]: a\n[^b]: b', '[^b]: wrong', '[^a]: a\n1: mixed']) {
-  preserve('ts', 'x // [^a]', bad)
+
+const noteParsers = [
+  [plain], [fromComments],
+  [MarkdownIt({
+    highlight: (code, lang) => lang === 'notes' ? '' : highlighter.codeToHtml(code, { lang, theme: theme.name }),
+  }).use(markup, options).use(attrs)],
+  [MarkdownIt({
+    highlight: (code, language) => hljs.getLanguage(language) ? hljs.highlight(code, { language }).value : '',
+  }).use(attrs).use(markup, { lineNoteComments: true })],
+  [MarkdownIt().use(api, { lineNoteComments: true, customHighlight: role({ highlighter }) }), 'env'],
+  [MarkdownIt().use(api, { lineNoteComments: true, customHighlight: {
+    provider: 'hljs', transport: 'inline-script',
+    hljsHighlight: (code, lang) => hljs.highlight(code, { language: hljs.getLanguage(lang) ? lang : 'plaintext' }),
+  } }), 'inline-script'],
+]
+
+// The same comparison must stay annotatable when the author renames a
+// variable, supplies an argument or changes the semicolon style.
+for (const [md, transport] of noteParsers) {
+  for (const lang of ['js', 'ts']) {
+    for (const expression of ['count < limit', 'count<limit', 'count() < limit', 'count(items) < limit',
+      'count(items) < limit + 1', '件数 < 上限', '件数 < limit', 'items[note] < 上限']) {
+      for (const semi of ['', ';']) {
+        const line = 'const ok = ' + expression + semi
+        const code = 'const n = items.length // count [note]\n' + line + ' // [note:test]'
+        const env = {}
+        const source = block(lang + ' {start=12 em-lines=2}', code, 'test: compare')
+        const tokens = md.parse(source, env)
+        assert.equal(tokens.length, 1, source)
+        assert.equal(tokens[0].content, code + '\n')
+        const html = md.renderer.render(tokens, md.options, env)
+        assert.deepEqual(rangesOf(html), ['1', '2'], source)
+        assert.match(html, />compare<\/span>/)
+        const display = 'const n = items.length\n' + line + '\n'
+        assert.equal(codeOf(html), display)
+        if (transport) {
+          const payload = payloadOf(html, env, transport)
+          const [, a, b] = payload.ranges.find(([i]) => payload.scopes[i] === 'hl-pre-lines-emphasis')
+          assert.equal(display.slice(a, b), line)
+        }
+      }
+    }
+  }
 }
-preserve('ts', 'x // [^a]\ny // [^a]', '[^a]: repeated')
-preserve('ts', '// [^a]\n// [^b]\nx', '[^a]: A\n[^b]: B')
-preserve('ts', '// [^a]\n// extra {note}\nx', '[^a]: A')
-preserve('ts', 'x // text {note}', '', MarkdownIt().use(api, {
+
+// JSX children and attributes are displayed text. Preserve them even in a
+// JS or TS fence, where a grammar can read the opening tag as a type cast.
+const view = [
+  'const View = () => <section style={{ color: "red" }}>',
+  '  {articles[note]} // visible [note]',
+  '  {/* keep [note] */}',
+  '</section>',
+].join('\n')
+for (const [md, transport] of noteParsers) {
+  for (const lang of ['jsx', 'tsx', 'js', 'ts']) {
+    preserve(lang, view, '', md)
+    preserve(lang, 'const v = <\n  b>text // visible [note]\n</b>', '', md)
+    preserve(lang, 'function view() { return<div>() // visible [note]\n</div> }', '', md)
+    preserve(lang, 'const v = < div\n  title="x">text // visible [note]\n</div>', '', md)
+    preserve(lang, 'if (ok) <div // attributes\n  id={id}>text // visible [note]\n</div>', '', md)
+    preserve(lang, 'const x = 1 // ok [note]\nreturn <p>visible // data [note]\n</p>', '', md)
+    preserve(lang, 'const v = <>\n  // [note:text]\n  📚\n</>', 'text: visible', md)
+    preserve(lang, 'const v = <UI.Card\n  title="quote\n  // visible [note]\n  end" />', '', md)
+    const env = {}
+    const html = md.render(block(lang + ' {em-lines=2}', view, '1-4: Component'), env)
+    assert.equal(codeOf(html), view + '\n')
+    assert.deepEqual(rangesOf(html), ['1-4'])
+    if (transport) {
+      const payload = payloadOf(html, env, transport)
+      assert.equal(payload.lang, lang)
+      const [, a, b] = payload.ranges.find(([i]) => payload.scopes[i] === 'hl-pre-lines-emphasis')
+      assert.equal(view.slice(a, b), view.split('\n')[1])
+    }
+  }
+  const tag = '<!-- previous --> <a title="C:\\">It\'s a link</a>\n<p>Example</p>'
+  assert.equal(codeOf(md.render(block('html', tag + ' <!-- link [note] -->'))), tag + '\n')
+  // A closed text element must not veto an independent HTML note.
+  for (const inner of [
+    '<title>Chapter</title>',
+    '<TEXTAREA rows="2">\n  visible <!-- literal [note] -->\n</textarea>',
+    '<style>p { color: red } /* visible [note] */</style>',
+    '<script>\nconst n = 1 // keep [note]\n</script>',
+  ]) {
+    const code = inner + '\n<h1>Title</h1>'
+    const html = md.render(block('html', code + ' <!-- heading [note] -->'))
+    assert.equal(codeOf(html), code + '\n')
+    assert.deepEqual(rangesOf(html), [String(code.split('\n').length)], inner)
+  }
+  const code = [
+    'const ids = new Set<number>()',
+    'const page = html`<div>',
+    '  text // literal [note]',
+    '</div>`',
+    'const style = css`a { color: red } /* literal [note] */`',
+    'const index = new Map<string, number>()',
+    'const labels: Array<string> = []',
+    'const identity = <T,>(x: T) => x',
+    'const scale = 1 << 2',
+    'const small = a<b',
+    'const visible = Math.random() < chance',
+    'const show = articles[note] < max',
+  ].join('\n')
+  const html = md.render(block('ts', code + ' // show [note]'))
+  assert.equal(codeOf(html), code + '\n')
+  assert.deepEqual(rangesOf(html), [String(code.split('\n').length)])
+}
+
+// Brackets in source must survive both discovery and extraction, even when
+// sharing a fence or a line with a real annotation.
+const indices = [
+  'const article = articles[note]', 'const article = articles [note]',
+  'const article = articles?.[note]', 'const article = articles\n[note]',
+  'const article = articles\n  [note]', 'const names = [note]',
+  'const s = " // sample [note]"', '// Read articles[note]',
+]
+for (const [md, transport] of noteParsers) {
+  for (const lang of ['js', 'ts']) {
+    const code = indices.join('\n')
+    preserve(lang, code, '', md)
+    const env = {}
+    const suffix = 'const item = articles[note]'
+    const display = code + '\n' + suffix + '\n'
+    const html = md.render(block(lang, code + '\n' + suffix + ' // value [note:key]', 'key: details'), env)
+    assert.equal(codeOf(html), display)
+    assert.deepEqual(rangesOf(html), [String(display.split('\n').length - 1)])
+    assert.match(html, />value<a /)
+    assert.match(html, />details<\/span>/)
+    if (transport) assert.equal(payloadOf(html, env, transport).textLength, display.length)
+  }
+}
+calls.length = 0
+
+// Inside double quotes, a command substitution can contain another quoted
+// string. A hash in the inner string is data even at the end of a source row.
+for (const [md] of noteParsers) {
+  for (const info of ['sh', 'bash', 'shell', 'console', 'samp', '{samp}', 'bash {samp}']) {
+    for (const text of [
+      'echo "$(echo "A # keep [note]\nB")"',
+      'text="$(printf \'%s\' "Title # keep [note]\nbody")"',
+      'printf "%s" "`echo "A # keep [note]\nB"`"',
+    ]) {
+      preserve(info, text, '', md)
+      const numeric = md.render(block(info, text, '1: explanation'))
+      assert.equal(codeOf(numeric), text + '\n')
+      assert.deepEqual(rangesOf(numeric), ['1'])
+    }
+    preserve(info, 'echo "$(echo "A # [note:k]\nB")"', 'k: literal', md)
+    const simple = 'echo "${name}"'
+    assert.equal(codeOf(md.render(block(info, simple + ' # show [note]'))), simple + '\n')
+  }
+}
+
+// Terminal notes use the same # syntax with or without a loaded grammar.
+const terminalSource = [
+  '$ npm test  # Run the suite. [note]',
+  '# Timings [note-start]',
+  'parse 12ms',
+  'render 7ms  # [note-end]',
+  '# Final result [note]',
+  'Passed 📚',
+  '4 files  # [note:files]',
+].join('\n')
+const terminalText = '$ npm test\nparse 12ms\nrender 7ms\nPassed 📚\n4 files\n'
+const terminalDefs = 'files: Files checked.'
+for (const lang of ['samp', '{samp}', 'console', 'shell', 'bash {samp}']) {
+  const source = block(lang, terminalSource, terminalDefs)
+  for (const [md, transport] of noteParsers) {
+    const env = {}
+    const tokens = md.parse(source, env)
+    assert.equal(tokens.length, 1, lang)
+    assert.equal(tokens[0].content, terminalSource + '\n')
+    assert.deepEqual(tokens[0].map, [0, source.trimEnd().split('\n').length])
+    const html = md.renderer.render(tokens, md.options, env)
+    assert.match(html, /<samp\b[^>]*data-pre-line-notes="true"/)
+    assert.equal(codeOf(html), terminalText, lang)
+    assert.deepEqual(rangesOf(html), ['1', '2-3', '4', '5'])
+    assert.match(html, /role="note"[^>]*>Files checked\.<\/span>/)
+    if (transport) {
+      const payload = payloadOf(html, env, transport)
+      assert.equal(payload.textLength, terminalText.length)
+      assert.ok(payload.ranges.every(([, start, end]) => start >= 0 && end <= terminalText.length))
+    }
+  }
+}
+for (const md of [plain, fromComments]) {
+  for (const [info, line, kept] of [
+    ['samp', 'Build complete  # Result [note]', 'Build complete'],
+    ['{samp}', 'Build complete  # Result [note]', 'Build complete'],
+    ['shell {code}', 'ls # List files [note]', 'ls'],
+    ['ts {samp}', 'const x = 1 // Value [note]', 'const x = 1'],
+    ['console', '# whoami  # Show the current user [note]', '# whoami'],
+    ['samp', "Can't open file  # Reason [note]", "Can't open file"],
+    ['samp', 'C:\\out\\index.html  # Path [note]', 'C:\\out\\index.html'],
+    ['samp', 'https://example.org/#top  # Link [note]', 'https://example.org/#top'],
+  ]) {
+    const html = md.render(block(info, line))
+    assert.equal(codeOf(html), kept + '\n')
+    assert.deepEqual(rangesOf(html), ['1'])
+    assert.ok(html.includes(info.endsWith('{code}') ? '<code ' : '<samp '))
+  }
+  preserve('samp', 'hello # text\n# whoami\nroot', '', md)
+  preserve('console', '$ echo "# text [note]"\nvalue# text [note]', '', md)
+  preserve('console', '$ echo \\# literal [note]', '', md)
+  preserve('shell', "$ cat <<'END'\nvalue # data [note]\nEND", '', md)
+  preserve('samp', 'start # missing end [note-start]\nend', '', md)
+  preserve('samp', 'x # [note:missing]', 'other: other', md)
+  preserve('unknown {samp}', 'x # data [note]', '', md)
+  const numeric = md.render(block('samp', 'literal # marker [note]', '1: numeric'))
+  assert.equal(codeOf(numeric), 'literal # marker [note]\n')
+  assert.match(numeric, /role="note"[^>]*>numeric<\/span>/)
+}
+preserve('samp', 'x # text [note]', '', MarkdownIt().use(markup))
+preserve('shell', 'x # text [note]', '', MarkdownIt().use(api, {
+  lineNoteComments: true, customHighlight: role({ highlighter, lineFeatureStrategy: 'disable' }),
+}))
+const noGrammar = MarkdownIt().use(markup, {
+  useHighlightPre: true,
+  lineNoteComments: { highlighter: { getLanguage() { throw Error('no grammar') } } },
+})
+for (const lang of ['samp', '{samp}', 'console', 'shell']) {
+  assert.deepEqual(rangesOf(noGrammar.render(block(lang, 'x # text [note]'))), ['1'])
+}
+const bareSample = MarkdownIt({ highlight() { throw Error('samp skips the markup callback') } })
+  .use(markup, { lineNoteComments: true, useHighlightPre: true })
+assert.equal(codeOf(bareSample.render(block('samp', 'x # text [note]'))), 'x\n')
+
+// A standalone instruction adds no blank row. Existing blank lines and an
+// ordinary comment on the target survive in the code and in the highlighter.
+for (const md of [plain, fromComments, withHljs, MarkdownIt().use(api, {
+  lineNoteComments: true, customHighlight: role({ highlighter }),
+})]) {
+  for (const gap of ['', '\n', '\n\n']) {
+    const code = 'const count = articles.length // 下書きは除外済み。'
+    const prefix = 'const articles = published\n' + gap
+    const src = prefix + '// [note:件数]\n' + code
+    const tokens = md.parse(block('js {start=10}', src, '件数：公開記事の数。'), {})
+    assert.equal(tokens.length, 1)
+    const env = {}
+    const html = md.renderer.render(tokens, md.options, env)
+    assert.equal(tokens[0].content, src + '\n')
+    assert.equal(codeOf(html), prefix + code + '\n')
+    assert.deepEqual(rangesOf(html), [String(2 + gap.length)])
+    assert.match(html, />公開記事の数。<\/span>/)
+    assert.doesNotMatch(html, /data-pre-detail/)
+    if (env.rendererFenceCustomHighlights) {
+      assert.equal(Object.values(env.rendererFenceCustomHighlights)[0].textLength, codeOf(html).length)
+    }
+  }
+  const source = block('ts {wrap start=1}', [
+    'x // A < B & C [note:one]',
+    'y // Second [note]',
+    '// Summary [note-start:two-part]',
+    'if (x) {',
+    '  use(x)',
+    '} // [note-end]',
+  ].join('\n'), 'two-part: Longer explanation.\none: <script>alert(1)</script>\n  More: 12\n  {width="12rem"}')
+  const html = md.render(source)
+  assert.deepEqual(rangesOf(html), ['1', '2', '3-5'])
+  assert.equal(codeOf(html), 'x\ny\nif (x) {\n  use(x)\n}\n')
+  assert.match(html, /data-pre-detail-count="2"/)
+  assert.match(html, /data-pre-note-width="12rem">A &lt; B &amp; C<a /)
+  assert.match(html, /&lt;script&gt;alert\(1\)&lt;\/script&gt;\nMore: 12/)
+  assert.equal(html.split('Longer explanation.').length, 2)
+  const pairs = [...html.matchAll(/class="pre-line-note-more" href="#([^"]+)-detail"[^>]*>(\d+)<\/a>/g)]
+  assert.deepEqual(pairs.map(m => m[2]), ['1', '3'])
+  for (const [, id, index] of pairs) {
+    assert.ok(html.includes('id="' + id + '-detail" tabindex="-1">'))
+    assert.ok(html.includes('href="#' + id + '" aria-label="↑ ' + index + '"'))
+  }
+  preserve('ts', '// [note:key]\n\nx', 'key: explanation', md)
+  preserve('ts', 'x // valid [note]\ny // [note:missing]', '', md)
+  preserve('ts', 'x // legacy {note}', '', md)
+  preserve('ts', 'x // [^a]', '[^a]: legacy', md)
+}
+calls.length = 0
+for (const [code, defs] of [
+  ['x // [note]', ''],
+  ['x // [note-start]\ny // [note-end]', ''],
+  ['x // [note:]', 'k: invalid'],
+  ['x // [note:wrong key]', 'wrong key: invalid'],
+  ['x // [note:42]', 'name: invalid'],
+  ['x // [note:1-3]', 'a: invalid'],
+  ['x // [note-start:k]\ny // [note-end:k]', 'k: invalid'],
+  ['x // [note:k] [note]', 'k: duplicate'],
+  ['x // one [note:k]', '1: first\nk: mixed'],
+  ['x // one [note:k]', 'k: duplicate\nk: duplicate'],
+  ['// [note:k]\n// ordinary\nx', 'k: unclear'],
+  ['x // one [note:k]', ''],
+]) preserve('ts', code, defs, plain)
+
+for (const md of [plain, MarkdownIt().use(markup, options).use(attrs),
+  MarkdownIt().use(attrs).use(api, { ...options, customHighlight: role({ highlighter }) })]) {
+  for (const [code, defs] of [['x // Brief [note:k]', 'k: details'], ['x', '1: numeric']]) {
+    const html = md.render(block('js {notes=below wrap}', code, defs))
+    assert.match(html, /data-pre-line-notes-layout="list"/)
+    assert.doesNotMatch(html, / notes=|data-pre-row[=-]/)
+    assert.equal(codeOf(html), 'x\n')
+    assert.deepEqual(rangesOf(html), ['1'])
+  }
+}
+
+for (const bad of ['a:', 'a: a\na: b', 'a: a\nb: b', 'b: wrong', 'a: a\n1: mixed']) {
+  preserve('ts', 'x // [note:a]', bad)
+}
+preserve('ts', 'x // [note:a]\ny // [note:a]', 'a: repeated')
+preserve('ts', '// [note:a]\n// [note:b]\nx', 'a: A\nb: B')
+preserve('ts', '// [note:a]\n// extra [note]\nx', 'a: A')
+preserve('ts', 'x // text [note]', '', MarkdownIt().use(api, {
   lineNoteComments: 'false', customHighlight: role({ highlighter }),
 }))
-assert.equal(codeOf(fromComments.render(block('ts', 'x\u00a0 // note {note}'))), 'x\u00a0\n')
-preserve('ts', 'x // text {note}', '', MarkdownIt().use(fence))
-preserve('ts', 'x // text {note}', '', MarkdownIt().use(fence, { lineNoteComments: false }))
-preserve('ts', 'x // text {note}', '', MarkdownIt().use(fence, {
+assert.equal(codeOf(fromComments.render(block('ts', 'x\u00a0 // note [note]'))), 'x\u00a0\n')
+preserve('ts', 'x // text [note]', '', MarkdownIt().use(fence))
+preserve('ts', 'x // text [note]', '', MarkdownIt().use(fence, { lineNoteComments: false }))
+preserve('ts', 'x // text [note]', '', MarkdownIt().use(fence, {
   lineNoteComments: { highlighter: { getLanguage() { throw Error('unavailable') } } },
 }))
 for (const [lang, text] of [
-  ['ts', '/*\nx // sample {note}\n*/'],
-  ['js', 'const pattern = /[ // ]/ // sample {note}'],
-  ['js', 'if (ok) /[ // ]/.test(raw) // sample {note}'],
-  ['rb', 'pattern = /[ # ]/ # sample {note}'],
-  ['sh', 'echo ${name:- # fallback} # sample {note}'],
-  ['css', '/* first */ /*\nx /* data {note} */\n*/'],
-  ['ts', 'const nested = `${`abc`}\nvalue // text {note}\n`'],
-  ['py', 's = """\n# note {note}\nline\n"""'],
-  ['xml', '<![CDATA[\nx <!-- text {note} -->\n]]>'],
-  ['html', '<script>\nconst value = `\nx <!-- sample {note} -->\n`\n</script>'],
-  ['yaml', 'text: |2-\n  data # sample {note}\n  more'],
-  ['sql', 'SELECT \'a\nx -- note {note}\nb\''],
-  ['rb', 'msg = <<~TXT\nx # sample {note}\nTXT'],
-  ['ps1', '$text = @"\nx # data {note}\n"@'],
-  ['lua', 'local a = [[\nx -- data {note}\n]]'],
-  ['unknown', 'x // text {note}'],
+  ['ts', '/*\nfirst\nx // sample [note]\n*/'],
+  ['js', 'const a = `one\ntwo\nx // literal [note]\n`'],
+  ['js', 'const pattern = /[ // ]/ // sample [note]'],
+  ['js', 'if (ok) /[ // ]/.test(raw) // sample [note]'],
+  ['rb', 'pattern = /[ # ]/ # sample [note]'],
+  ['sh', 'echo ${name:- # fallback} # sample [note]'],
+  ['css', '/* first */ /*\nx /* data [note] */\n*/'],
+  ['ts', 'const nested = `${`abc`}\nvalue // text [note]\n`'],
+  ['py', 's = """\n# note [note]\nline\n"""'],
+  ['xml', '<![CDATA[\nx <!-- text [note] -->\n]]>'],
+  ['html', '<script>\nconst value = `\nx <!-- sample [note] -->\n`\n</script>'],
+  ['yaml', 'text: |2-\n  data # sample [note]\n  more'],
+  ['sql', 'SELECT \'a\nx -- note [note]\nb\''],
+  ['rb', 'msg = <<~TXT\nx # sample [note]\nTXT'],
+  ['ps1', '$text = @"\nx # data [note]\n"@'],
+  ['lua', 'local a = [[\nx -- data [note]\n]]'],
+  ['unknown', 'x // text [note]'],
 ]) preserve(lang, text, '', plain)
 for (const [lang, text, expectedCode] of [
-  ['js', 'const url = "https://host/" // URL {note}', 'const url = "https://host/"'],
-  ['ts', 'const path = `/books/${book.id}` // path {note}', 'const path = `/books/${book.id}`'],
-  ['py', 'name = "#blue" # color {note}', 'name = "#blue"'],
-  ['py', 'value = 1 # start {note}\ndoc = """text"""', 'value = 1\ndoc = """text"""'],
-  ['js', 'const ratio = total / count // average {note}', 'const ratio = total / count'],
-  ['sh', 'echo ${name} # display {note}', 'echo ${name}'],
-  ['sh', 'cat <<END\nx # data {note}\nEND\nls # list {note}', 'cat <<END\nx # data {note}\nEND\nls'],
-  ['sql', "SELECT '--' -- text {note}", "SELECT '--'"],
+  ['js', 'const url = "https://host/" // URL [note]', 'const url = "https://host/"'],
+  ['ts', 'const path = `/books/${book.id}` // path [note]', 'const path = `/books/${book.id}`'],
+  ['py', 'name = "#blue" # color [note]', 'name = "#blue"'],
+  ['py', 'value = 1 # start [note]\ndoc = """text"""', 'value = 1\ndoc = """text"""'],
+  ['py', 'x = 1 # value [note]\ns = """text"""\nitems[note]', 'x = 1\ns = """text"""\nitems[note]'],
+  ['py', 'x = 1 # value [note]\ns = """text"""\nitems [note]', 'x = 1\ns = """text"""\nitems [note]'],
+  ['js', 'x // ok [note]\nconst re = /book/\nitems [note]', 'x\nconst re = /book/\nitems [note]'],
+  ['js', 'const ratio = total / count // average [note]', 'const ratio = total / count'],
+  ['sh', 'echo ${name} # display [note]', 'echo ${name}'],
+  ['sh', 'cat <<END\nx # data [note]\nEND\nls # list [note]', 'cat <<END\nx # data [note]\nEND\nls'],
+  ['sql', "SELECT '--' -- text [note]", "SELECT '--'"],
+  ['sql', 'SELECT 1 -- One [note]\nSELECT $$data$$;', 'SELECT 1\nSELECT $$data$$;'],
 ]) {
   const html = plain.render(block(lang, text))
   assert.equal(codeOf(html), expectedCode + '\n')
   assert.equal(rangesOf(html).length, 1)
 }
-preserve('ts', 'x // [^a]', '[^a]: a', MarkdownIt().use(api, {
+preserve('ts', 'x // [note:a]', 'a: a', MarkdownIt().use(api, {
   ...options, customHighlight: role({ highlighter, lineFeatureStrategy: 'disable' }),
 }))
-const numeric = fromComments.render(block('ts', 'x // text {note}', '1: numeric'))
-assert.equal(codeOf(numeric), 'x // text {note}\n')
+const numeric = fromComments.render(block('ts', 'x // text [note]', '1: numeric'))
+assert.equal(codeOf(numeric), 'x // text [note]\n')
 assert.match(numeric, /role="note"[^>]*>numeric<\/span>/)
-const withMark = block(' {comment-mark="#"}', '# kept\n  # 先頭 {note}\nvalue = 1')
+const withMark = block(' {comment-mark="#"}', '# kept\n  # 先頭 [note]\nvalue = 1')
 for (const md of [MarkdownIt().use(attrs).use(markup, { lineNoteComments: true }),
   MarkdownIt().use(api, { lineNoteComments: true }).use(attrs)]) {
   const html = md.render(withMark)
@@ -274,28 +635,28 @@ for (const md of [MarkdownIt().use(attrs).use(markup, { lineNoteComments: true }
 }
 
 for (const [lang, text] of [
-  ['html', '<p>test</p> <!-- text {note} -->\t'],
-  ['css', 'a {} /* text {note} */  '],
-  ['shell {code}', 'ls # text {note}'], ['c++', 'run(); // text {note}'],
-  ['c#', 'run(); // text {note}'], ['php', '<?php echo 1; # text {note}'],
+  ['html', '<p>test</p> <!-- text [note] -->\t'],
+  ['css', 'a {} /* text [note] */  '],
+  ['shell {code}', 'ls # text [note]'], ['c++', 'run(); // text [note]'],
+  ['c#', 'run(); // text [note]'], ['php', '<?php echo 1; # text [note]'],
 ]) assert.deepEqual(rangesOf(fromComments.render(block(lang, text))), ['1'], lang)
 
-const original = 'const x = 1 // [^key]'
-const originalSource = block('ts', original, '[^key]: <value>')
+const original = 'const x = 1 // [note:key]'
+const originalSource = block('ts', original, 'key: <value>')
 const mismatch = MarkdownIt({ highlight: () => 'bad\nmapping\n' }).use(markup, options)
 const retry = mismatch.render(originalSource)
 assert.equal(codeOf(retry), original + '\n')
-assert.match(retry, /\[\^key\]: &lt;value&gt;/)
+assert.match(retry, /key: &lt;value&gt;/)
 const owned = MarkdownIt({ highlight: text => '<pre><code>' + text + '</code></pre>' })
   .use(markup, { ...options, useHighlightPre: true })
-preserve('ts', original, '[^key]: field', owned)
+preserve('ts', original, 'key: field', owned)
 const ownedFallback = MarkdownIt({ highlight: code => '<pre><code>' + code + '</code></pre>' })
   .use(api, { ...options, useHighlightPre: true, customHighlight: {
     provider: 'custom', fallback: 'markup', getRanges() { throw Error('fallback') },
   } })
 const restored = ownedFallback.render(originalSource)
 assert.equal(codeOf(restored), original + '\n')
-assert.match(restored, /\[\^key\]: &lt;value&gt;/)
+assert.match(restored, /key: &lt;value&gt;/)
 for (const fallback of ['plain', 'markup']) {
   let seen
   const md = MarkdownIt().use(fence, {
@@ -317,18 +678,51 @@ const partial = MarkdownIt().use(markup, {
   }) } },
 })
 const tail = 'first()\n\n' + 'next()\n'.repeat(1000)
-assert.equal(codeOf(partial.render(block('ts', '// text {note}\n' + tail))), tail + '\n')
+assert.equal(codeOf(partial.render(block('ts', '// text [note]\n' + tail))), tail + '\n')
 assert.equal(scans, 2)
+for (const [first, rest] of [
+  ['x', tail + 'items[note]'],
+  ['x', tail + 'items [note]'],
+  ['x', tail + '// old [note-other]'],
+  ['const ok = count(items) < limit', 'const page = html`<p>example</p>`'],
+]) {
+  scans = 0
+  const source = block('ts', first + ' // value [note]\n' + rest)
+  assert.equal(codeOf(partial.render(source)), first + '\n' + rest + '\n')
+  assert.equal(scans, 1)
+}
 const counted = { calls: 0, getLanguage(lang) { this.calls++; return highlighter.getLanguage(lang) } }
 const plugin = MarkdownIt().use(markup, { lineNoteComments: { highlighter: counted } })
 plugin.render(block('js', 'x // unmarked') + block('ts', 'x', '1: numeric'))
+plugin.render(block('js', 'data[note]\nstore[notebook]\nconst s = " [note]"\n// [notes]'))
+plugin.render(block('js', indices.join('\n')))
+plugin.render(block('jsx', view) + block('tsx', view))
+plugin.render(block('python', 'items [note]\nitems[note:start]'))
 assert.equal(counted.calls, 0)
 assertNotes(plugin.render(input))
 assert.equal(counted.calls, 1)
 plugin.use(markup)
-preserve('ts', original, '[^key]: disabled', plugin)
+preserve('ts', original, 'key: disabled', plugin)
 assert.equal(counted.calls, 1)
 assert.match(fromComments.render(block('ts', 'x\ny\nz', '1-2: a\n2-3: b')), /data-pre-line-notes-layout="list"/)
+
+{
+  const md = MarkdownIt().use(markup, { lineNoteComments: {
+    get highlighter() { throw Error('terminal and explicit markers need no grammar') },
+  } })
+  for (const info of ['samp', 'console', 'shell', 'bash {samp}', '{comment-mark="#"}']) {
+    assert.equal(codeOf(md.render(block(info, '# text [note]\nx'))), 'x\n')
+  }
+  const empty = block('js', 'x // literal [note]') + '~~~notes\n~~~\n'
+  assert.equal(plain.parse(empty, {}).length, 2)
+  assert.equal(codeOf(plain.render(empty)), 'x // literal [note]\n')
+  const below = plain.render(block('js {notes=below em-lines=1-3}',
+    'a // short [note-start:k]\nb // [note-end]\nc', 'k: long'))
+  assert.doesNotMatch(below, /data-pre-(?:detail|row)/)
+  assert.match(below, /class="pre-line-range /)
+  assert.match(below, /class="pre-line-note-summary"/)
+  assert.match(below, />long<\/span>/)
+}
 
 // Wrap policy and display indentation are independent. Explicit zero is an override.
 const preTag = html => html.match(/<pre\b[^>]*>/)[0]
@@ -399,7 +793,7 @@ for (const plugin of [markup, api]) {
   const noNumbers = MarkdownIt().use(plugin, { ...options, setLineNumber: false })
   assert.match(noNumbers.render(input), /data-pre-line-numbers="false"/)
   assert.match(md.render(block('ts {start=invalid}', 'a', '1: note')), /data-pre-line-numbers="false"/)
-  const normal = md.render(block('ts {start=1 wrap}', 'a // A {note}\nb // B {note}'))
+  const normal = md.render(block('ts {start=1 wrap}', 'a // A [note]\nb // B [note]'))
   assert.doesNotMatch(normal, / style=|data-pre-line-label=/)
   assert.deepEqual(rangesOf(normal), ['1', '2'])
   assert.match(md.render(block('ts {start=0 style="color:red"}', 'a')), /style="color:red"/)
@@ -413,6 +807,120 @@ const disabled = MarkdownIt().use(api, {
   wrapIndent: 3, customHighlight: { provider: 'custom', getRanges: () => [], lineFeatureStrategy: 'disable' },
 })
 assert.doesNotMatch(preTag(disabled.render(block('ts', 'a', '1: note'))), /wrap-indent|text-indent/)
+
+// A provider error cannot re-enable line features through the markup renderer.
+for (const fallback of ['plain', 'markup']) {
+  const decisions = []
+  const md = MarkdownIt({ highlight: code => '<span>' + code + '</span>' }).use(api, {
+    lineNoteComments: true, wrapIndent: 2, lineEndSpanThreshold: 1,
+    onFenceDecision: event => decisions.push(event),
+    customHighlight: { provider: 'custom', lineFeatureStrategy: 'disable', fallback,
+      getRanges() { throw Error('unavailable') } },
+  })
+  const code = '// original [note]\nx'
+  const html = md.render(block('js {start=2 em-lines=1 comment-mark="//"}', code, '1: <explanation>'))
+  assert.equal(codeOf(html), code + '\n')
+  assert.equal(html.includes('<span>'), fallback === 'markup')
+  assert.equal(html.split('1: &lt;explanation&gt;').length, 2)
+  assert.doesNotMatch(html, /class="pre-line|data-pre-line-notes|data-pre-wrap-indent|pre-wrapper-line-notes/)
+  assert.equal(decisions.length, 1)
+  assert.ok(decisions[0].disabledFeatures.includes('line-notes'))
+}
+
+// A folded definition must survive every exit, including highlighter passthrough.
+const unparsed = MarkdownIt({ highlight: text => '<pre>' + text + '</pre>' })
+  .use(markup, { useHighlightPre: true })
+const short = MarkdownIt({ highlight: () => 'one\n' }).use(markup)
+const numericSource = block('ts {start=invalid}', 'a\nb', '1: <one>&\n2: second')
+for (const md of [owned, unparsed, short, disabled, ownedFallback]) {
+  const html = md.render(numericSource, {})
+  assert.doesNotMatch(html, /data-pre-line-notes|pre-line-note-layer|data-pre-line-numbers/)
+  assert.equal(html.match(/1: &lt;one&gt;&amp;\n2: second/g)?.length, 1)
+}
+for (const md of [plain, MarkdownIt().use(api, { customHighlight: { provider: 'custom', getRanges: () => [] } })]) {
+  const html = md.render(block('ts', 'x\ny', '2: second\n3: beyond'))
+  assert.doesNotMatch(html, /data-pre-line-notes/)
+  assert.equal(html.match(/2: second\n3: beyond/g)?.length, 1)
+  assert.deepEqual(rangesOf(md.render(block('ts', 'x\ny', '2-4: clipped'))), ['2'])
+  assert.match(md.render('~~~ts\n~~~\n~~~notes\n1: empty\n~~~\n'), /1: empty/)
+}
+
+// Reuse the same parsed tokens through valid, invalid and reverted edits.
+for (const renderer of [markup, api]) {
+  const seen = []
+  const md = MarkdownIt({ highlight(code) { seen.push(code); return '' } }).use(renderer, {
+    lineNoteComments: true,
+    customHighlight: { provider: 'custom', getRanges(code) { seen.push(code); return [['word', 0, 3]] } },
+  })
+  md.core.ruler.after('renderer_fence_line_notes', 'edit-code', state => {
+    state.tokens[0].content = state.tokens[0].content.replace('old', 'new')
+  })
+  for (const [suffix, defs] of [['// inline [note]', ''], ['// [note:k]', 'k: named']]) {
+    const env = {}
+    const tokens = md.parse(block('js', 'old ' + suffix, defs), env)
+    const render = () => md.renderer.render(tokens, md.options, {})
+    const updated = render()
+    assert.equal(codeOf(updated), 'new\n')
+    assert.equal(seen.at(-1), 'new\n')
+    assert.deepEqual(rangesOf(updated), ['1'])
+    assert.equal(render(), updated)
+    tokens[0].content = 'top\nvalue ' + suffix + '\n'
+    assert.deepEqual(rangesOf(render()), ['2'])
+    assert.equal(seen.at(-1), 'top\nvalue\n')
+    tokens[0].content = 'changed\n'
+    const invalid = render()
+    assert.equal(codeOf(invalid), 'changed\n')
+    assert.equal(seen.at(-1), 'changed\n')
+    assert.doesNotMatch(invalid, /data-pre-line-notes/)
+    if (defs) assert.equal(invalid.split(defs).length, 2)
+    tokens[0].content = 'old ' + suffix + '\n'
+    assert.equal(codeOf(render()), 'old\n')
+  }
+}
+
+// Reuse only when the language and comment syntax still match the live token.
+for (const renderer of [markup, api]) {
+  const md = MarkdownIt().use(renderer, { lineNoteComments: true,
+    customHighlight: { provider: 'custom', getRanges: () => [] } })
+  const tokens = md.parse(originalSource, {})
+  const render = () => md.renderer.render(tokens, md.options, {})
+  const before = render()
+  tokens[0].info = 'python'
+  const changed = render()
+  assert.equal(codeOf(changed), original + '\n')
+  assert.doesNotMatch(changed, /pre-wrapper-line-notes/)
+  assert.equal(changed.split('key: &lt;value&gt;').length, 2)
+  tokens[0].info = 'ts'
+  assert.equal(render(), before)
+  tokens[0].content = 'a\rb // [note:key]\r\nc\n'
+  const edited = render()
+  assert.equal(codeOf(edited), 'a\rb\r\nc\n')
+  assert.deepEqual(rangesOf(edited), ['2'])
+}
+for (const order of [[markup, attrs], [attrs, markup]]) {
+  const md = MarkdownIt()
+  for (const p of order) md.use(p, p === attrs ? { allowedAttributes: ['id'] } : { lineNoteComments: true })
+  const html = md.render(block('{comment-mark="#"}', '# [note:k]\nx', 'k: kept'))
+  assert.equal(codeOf(html), '# [note:k]\nx\n')
+  assert.equal(html.split('k: kept').length, 2)
+}
+
+// A preview can switch renderers after parsing a named note.
+{
+  const md = MarkdownIt().use(markup, { lineNoteComments: true })
+  const tokens = md.parse(originalSource, {})
+  md.use(markup, { lineNoteComments: { highlighter: { getLanguage: () => null } } })
+  const unavailable = md.renderer.render(tokens, md.options, {})
+  assert.equal(codeOf(unavailable), original + '\n')
+  assert.match(unavailable, /key: &lt;value&gt;/)
+  md.use(api, { lineNoteComments: true, customHighlight: {
+    provider: 'custom', getRanges: () => [], lineFeatureStrategy: 'disable',
+  } })
+  const html = md.renderer.render(tokens, md.options, {})
+  assert.equal(codeOf(html), original + '\n')
+  assert.match(html, /key: &lt;value&gt;/)
+  assert.doesNotMatch(html, /data-pre-line-notes/)
+}
 
 highlighter.dispose()
 console.log('line-note comments: languages, mappings, rendering and fallbacks passed')

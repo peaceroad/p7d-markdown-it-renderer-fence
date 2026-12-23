@@ -12,19 +12,98 @@ const unsupported = new Map([
   ['toml', /"""|'''/],
   ['lua', /\[=*\[/],
   ['matlab', /%\{|%\}/],
-  ['php', /<<<|\?>/],
-  ['html', /<(?:script|style|textarea|title|xmp)\b|<!\[CDATA\[/i],
+  ['php', /<<</],
+  ['css', /\burl\([^()]*$/i],
+  ['html', /<!\[CDATA\[|<plaintext(?=[\s/>]|$)/i],
   ['xml', /<!\[CDATA\[/],
 ])
 
+const jsDelimiter = /[</'"`]/
 const simpleDivisor = /^[ \t]*[\w$.]+[);,]*[ \t]*(?:\/\/|$)/
 const heredoc = /^<<(-?)[ \t]*(["']?)([A-Za-z_]\w*)\2[ \t]*$/
 
-export const createCommentScanner = (name, marks, close) => {
+// A fragment, an attribute or a tag delimiter is strong evidence of JSX.
+// A lone name at the end of a line can also be a comparison operand.
+// Check for an expression on the left in that case and for attached type
+// arguments such as Set<T>() without looking at unrelated later lines.
+const tagHead = /<\s*[$_\p{ID_Start}][$.:\p{ID_Continue}-]*/uy
+const tagBoundary = /\s*(?:[>{<.:]|\/[>*])|\s+[$_\p{ID_Start}]/uy
+const beforeExpression = /(?:^|[^$\p{ID_Continue}])(?:return|yield|await|throw|case|default|else|do|in|of|instanceof|typeof|void|delete|new|extends)$/u
+// A control statement can be followed directly by a JSX expression.
+const controlHead = /(?:^|[^$\p{ID_Continue}])(?:if|while|for|with)\s*\(/u
+export const mayStartMarkup = (line, at) => {
+  tagHead.lastIndex = at
+  if (!tagHead.test(line)) return /^<(?:!--|\s*(?:[>/]|$))/.test(line.slice(at))
+  const end = tagHead.lastIndex
+  const typeCall = line[end] === '>' && at && /[$\p{ID_Continue}]/u.test(line[at - 1]) &&
+    /^\s*[=(]/.test(line.slice(end + 1))
+  if (!typeCall) {
+    tagBoundary.lastIndex = end
+    if (tagBoundary.test(line)) return true
+    if (!/^\s*(?:\/\/.*)?$/.test(line.slice(end))) return false
+  }
+  const left = line.slice(0, at).trimEnd()
+  if (left.endsWith(')')) return controlHead.test(left)
+  return !/[$\p{ID_Continue}\]"'`]$/u.test(left) || beforeExpression.test(left)
+}
+
+// Inside an HTML text element even a complete <!-- ... --> may be data.
+// Only a matching end tag can return us to ordinary markup.
+const textOpen = /<(title|textarea|style|script|xmp|iframe|noembed|noframes|noscript)(?=[\s/>]|$)/iy
+const textClose = /<\/([a-z]+)\s*>/iy
+const createDelimitedScanner = (name, guard, mark, close) => {
+  const markup = mark === '<!--'
+  // Jump between characters that can change lexical state. A quoted
+  // attribute or text element can stay open across physical lines.
+  const delimiter = markup ? /[<>"']/g : /[\\/"']/g
+  let element
+  let tag = false
+  let quote = ''
+  return line => {
+    if (guard.test(line)) return null
+    let start = -1
+    delimiter.lastIndex = 0
+    while (delimiter.test(line)) {
+      const i = delimiter.lastIndex - 1
+      const c = line[i]
+      if (element && !tag) {
+        if (c !== '<') continue
+        // Escaped script data has additional closing rules.
+        if (element === 'script' && line.startsWith('<!--', i)) return null
+        textClose.lastIndex = i
+        if (textClose.exec(line)?.[1].toLowerCase() !== element) continue
+        element = undefined
+        delimiter.lastIndex = textClose.lastIndex
+      } else if (!markup && c === '\\') {
+        delimiter.lastIndex++
+      } else if (quote) {
+        if (c === quote) quote = ''
+      } else if (tag && c === '<') {
+        return null
+      } else if (c === mark[0] && line.startsWith(mark, i)) {
+        const end = line.indexOf(close, i + mark.length)
+        if (end < 0) return null
+        start = i
+        delimiter.lastIndex = end + close.length
+      } else if (markup && c === '<') {
+        tag = true
+        if (name === 'html') {
+          textOpen.lastIndex = i
+          element = textOpen.exec(line)?.[1].toLowerCase()
+        }
+      } else if (tag && c === '>') tag = false
+      else if ((!markup || tag) && (c === '"' || c === "'")) quote = c
+    }
+    return !markup && quote ? null : start
+  }
+}
+
+export const createCommentScanner = ({ name, marks, close, js }) => {
   const guard = unsupported.get(name)
-  const js = name === 'javascript' || name === 'typescript'
-  const shell = name === 'shellscript'
   const [mark, alternate] = marks
+  if (close) return createDelimitedScanner(name, guard, mark, close)
+  const terminal = name === 'samp'
+  const shell = terminal || name === 'shellscript'
   const blockComments = mark === '//' || name === 'sql'
   const backticks = js || name === 'go' || name === 'sql' || name === 'php' || name === 'ruby'
   let block = false
@@ -38,8 +117,11 @@ export const createCommentScanner = (name, marks, close) => {
       return -1
     }
     if (guard?.test(line)) return null
+    // Skip ordinary JS until a string, comment, regex or possible tag.
+    const first = js && !block && !template ? line.search(jsDelimiter) : 0
+    if (first < 0) return -1
     let quote = template ? '`' : ''
-    for (let i = 0; i < line.length; i++) {
+    for (let i = first; i < line.length; i++) {
       const c = line[i]
       if (block) {
         if (c === '/' && line[i + 1] === '*') return null
@@ -47,6 +129,15 @@ export const createCommentScanner = (name, marks, close) => {
           block = false
           i++
         }
+        continue
+      }
+      // A command substitution has independent quotes. Do not mistake
+      // a literal hash in the nested command for a shell comment.
+      if (shell && quote === '"' && (c === '`' || (c === '$' && line[i + 1] === '('))) return null
+      if (shell && quote !== "'" && c === '$' && line[i + 1] === '{') {
+        const end = line.indexOf('}', i + 2)
+        if (end < 0 || !/^[\w]+$/.test(line.slice(i + 2, end))) return null
+        i = end
         continue
       }
       if (quote) {
@@ -63,22 +154,35 @@ export const createCommentScanner = (name, marks, close) => {
         }
         continue
       }
+      if (js && c === '<') {
+        if (line[i + 1] === '<') i++ // shift operator
+        else if (mayStartMarkup(line, i)) return null
+        continue
+      }
+      if (terminal) {
+        // Paths and contractions occur in ordinary output as well as commands.
+        if (c === '\\' && i + 1 < line.length) {
+          i++
+          continue
+        }
+        if (c === "'" && i && i + 1 < line.length && /\w/.test(line[i - 1]) && /\w/.test(line[i + 1])) continue
+      }
       if (blockComments && c === '/' && line[i + 1] === '*') {
         block = true
         i++
         continue
       }
       if ((c === mark[0] && line.startsWith(mark, i)) || (alternate && line.startsWith(alternate, i))) {
-        if (close && (!line.includes(close, i + mark.length) || line.includes(mark, i + 1))) return null
+        if (terminal) {
+          // Skip URL fragments and preserve a root prompt in "# command  # note".
+          if ((i && !/[ \t]/.test(line[i - 1])) || !/[ \t]/.test(line[i + 1])) continue
+          if (!line.slice(0, i).trim() && /[ \t]#[ \t]/.test(line.slice(i + 1))) continue
+        }
         return i
       }
       if (c === '"' || c === "'" || (backticks && c === '`')) {
         quote = c
         template = c === '`'
-      } else if (shell && c === '$' && line[i + 1] === '{') {
-        const end = line.indexOf('}', i + 2)
-        if (end < 0 || !/^[\w]+$/.test(line.slice(i + 2, end))) return null
-        i = end
       } else if (shell && c === '<' && line[i + 1] === '<') {
         delimiter = heredoc.exec(line.slice(i))
         return delimiter ? -1 : null

@@ -10,6 +10,8 @@
 
 pre :is(code, samp)[data-pre-start] .pre-line {
   display: block;
+  /* Empty wrappers still have an absolutely positioned line number. */
+  min-block-size: 1lh;
   position: relative;
 }
 

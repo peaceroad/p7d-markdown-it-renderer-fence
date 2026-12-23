@@ -1,4 +1,4 @@
-/*! rf-basic highlight.js markup scopes | MIT License */
+/*! rf-color highlight.js markup scopes | MIT License */
 
 .hljs-deletion,
 .hljs-keyword,
@@ -6,6 +6,7 @@
   color: var(--rf-syntax-keyword);
 }
 
+.hljs-addition,
 .hljs-char,
 .hljs-regexp,
 .hljs-code,
@@ -49,7 +50,6 @@
 
 .hljs-selector-tag,
 .hljs-template-tag,
-.hljs-addition,
 .hljs-tag,
 .hljs-name,
 .hljs-selector-pseudo {

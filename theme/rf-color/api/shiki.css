@@ -1,4 +1,4 @@
-/*! rf-basic Shiki role-mode API scopes | MIT License */
+/*! rf-color Shiki role-mode API scopes | MIT License */
 
 ::highlight(hl-shiki-role-text) {
   color: var(--rf-code-fg);

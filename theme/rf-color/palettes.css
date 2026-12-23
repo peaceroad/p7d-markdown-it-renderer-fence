@@ -1,0 +1,54 @@
+/*! rf-color palettes | MIT License */
+
+/* Set the data attributes on a container around rendered Markdown.
+   light-dark() follows the color-scheme of each pre, including inverted samp. */
+@supports (color: light-dark(black, white)) {
+  :root,
+  [data-rf-palette="syu"] {
+    --rf-syntax-keyword: light-dark(oklch(46% 0.153 30), oklch(86.3% 0.073 27));
+    --rf-syntax-number: light-dark(oklch(43% 0.086 80), oklch(88% 0.08 87));
+  }
+
+  [data-rf-palette="kohaku"] {
+    --rf-syntax-keyword: light-dark(oklch(47.6% 0.112 58), oklch(88% 0.125 84));
+    --rf-syntax-number: light-dark(oklch(42% 0.117 355), oklch(87% 0.068 2));
+  }
+
+  :root,
+  [data-rf-palette] {
+    --rf-code-fg: light-dark(oklch(26% 0.012 255), oklch(94% 0.006 255));
+    --rf-syntax-variable: light-dark(oklch(28% 0.017 253), oklch(94% 0.012 225));
+    --rf-syntax-attribute: light-dark(oklch(34% 0.04 268), oklch(91% 0.031 260));
+    --rf-syntax-punctuation: light-dark(oklch(39% 0.012 250), oklch(87% 0.01 255));
+    --rf-syntax-comment: light-dark(oklch(46% 0.014 225), oklch(85.5% 0.011 214));
+    --rf-syntax-title: light-dark(oklch(40% 0.101 253), oklch(86.5% 0.068 233));
+    --rf-syntax-type: light-dark(oklch(41% 0.088 301), oklch(87% 0.068 302));
+    --rf-syntax-string: light-dark(oklch(42% 0.082 169), oklch(88% 0.081 173));
+    --rf-syntax-literal: var(--rf-syntax-number);
+    --rf-syntax-tag: var(--rf-syntax-title);
+    --rf-syntax-meta: var(--rf-syntax-punctuation);
+    --rf-accent: var(--rf-syntax-title);
+
+    --rf-samp-fg: var(--rf-code-fg);
+    --rf-samp-prompt: var(--rf-accent);
+    --rf-samp-syntax-keyword: var(--rf-syntax-keyword);
+    --rf-samp-syntax-number: var(--rf-syntax-number);
+    --rf-samp-syntax-variable: var(--rf-syntax-variable);
+    --rf-samp-syntax-attribute: var(--rf-syntax-attribute);
+    --rf-samp-syntax-punctuation: var(--rf-syntax-punctuation);
+    --rf-samp-syntax-comment: var(--rf-syntax-comment);
+    --rf-samp-syntax-title: var(--rf-syntax-title);
+    --rf-samp-syntax-type: var(--rf-syntax-type);
+    --rf-samp-syntax-string: var(--rf-syntax-string);
+    --rf-samp-syntax-literal: var(--rf-syntax-literal);
+    --rf-samp-syntax-tag: var(--rf-syntax-tag);
+  }
+
+  [data-rf-palette="ruri"] {
+    --rf-syntax-keyword: light-dark(oklch(44% 0.169 262), oklch(86% 0.07 248));
+    --rf-syntax-title: light-dark(oklch(40% 0.083 354), oklch(87% 0.067 359));
+    --rf-syntax-number: light-dark(oklch(43.5% 0.105 57), oklch(89% 0.078 80));
+    --rf-syntax-tag: var(--rf-syntax-keyword);
+    --rf-accent: var(--rf-syntax-keyword);
+  }
+}

@@ -15,6 +15,22 @@ const rfMonochromeNormalScopeOverrides = Object.freeze([
   'punctuation.definition.comment.shebang',
   'keyword.operator.or.regexp',
   'keyword.operator.quantifier.regexp',
+  // Keep punctuation light without weakening declarations or word operators.
+  'keyword.operator.type.annotation.ts',
+  'keyword.operator.type.annotation.tsx',
+  'keyword.operator.relational.ts',
+  'keyword.operator.relational.tsx',
+  'keyword.operator.relational.js',
+  'keyword.operator.relational.jsx',
+  'storage.type.function.arrow.ts',
+  'storage.type.function.arrow.tsx',
+  'storage.type.function.arrow.js',
+  'storage.type.function.arrow.jsx',
+  'source.css keyword.other.unit',
+  'keyword.operator.key-value.rust',
+  'keyword.operator.access.dot.rust',
+  'keyword.operator.borrow.and.rust',
+  'keyword.operator.arrow.skinny.rust',
 ])
 
 const rfMonochromeCommentScopeOverrides = Object.freeze([
@@ -38,30 +54,35 @@ const createRfMonochromeShikiTheme = ({
   background = 'transparent',
   commentFontStyle = 'italic',
   structuralFontStyle = 'bold',
-} = {}) => ({
-  name,
-  type: 'light',
-  colors: {
-    'editor.foreground': foreground,
-    'editor.background': background,
-  },
-  tokenColors: [
-    { settings: { foreground, background } },
-    createTokenFontStyle(rendererFenceShikiThemeScopeGroups.comment, foreground, commentFontStyle),
-    createTokenFontStyle(rendererFenceShikiThemeScopeGroups.keyword, foreground, structuralFontStyle),
-    createTokenFontStyle(rendererFenceShikiThemeScopeGroups.type, foreground, structuralFontStyle),
-    createTokenFontStyle(rendererFenceShikiThemeScopeGroups.tag, foreground, structuralFontStyle),
-    createTokenFontStyle(rendererFenceShikiThemeScopeGroups.title, foreground, ''),
-    createTokenFontStyle(rendererFenceShikiThemeScopeGroups.string, foreground, ''),
-    createTokenFontStyle(rendererFenceShikiThemeScopeGroups.number, foreground, ''),
-    createTokenFontStyle(rendererFenceShikiThemeScopeGroups.literal, foreground, ''),
-    createTokenFontStyle(rendererFenceShikiThemeScopeGroups.variable, foreground, ''),
-    createTokenFontStyle(rendererFenceShikiThemeScopeGroups.attribute, foreground, ''),
-    createTokenFontStyle(rendererFenceShikiThemeScopeGroups.punctuation, foreground, ''),
-    createTokenFontStyle(rfMonochromeNormalScopeOverrides, foreground, ''),
-    createTokenFontStyle(rfMonochromeCommentScopeOverrides, foreground, commentFontStyle),
-  ],
-})
+} = {}) => {
+  // These variables survive Shiki's inline styles and a consumer-defined name.
+  const surface = `var(--rf-monochrome-bg, ${background})`
+  const comment = `var(--rf-monochrome-comment, ${foreground})`
+  return {
+    name,
+    type: 'light',
+    colors: {
+      'editor.foreground': foreground,
+      'editor.background': surface,
+    },
+    tokenColors: [
+      { settings: { foreground, background: surface } },
+      createTokenFontStyle(rendererFenceShikiThemeScopeGroups.comment, comment, commentFontStyle),
+      createTokenFontStyle(rendererFenceShikiThemeScopeGroups.keyword, foreground, structuralFontStyle),
+      createTokenFontStyle(rendererFenceShikiThemeScopeGroups.type, foreground, structuralFontStyle),
+      createTokenFontStyle(rendererFenceShikiThemeScopeGroups.tag, foreground, structuralFontStyle),
+      createTokenFontStyle(rendererFenceShikiThemeScopeGroups.title, foreground, ''),
+      createTokenFontStyle(rendererFenceShikiThemeScopeGroups.string, foreground, ''),
+      createTokenFontStyle(rendererFenceShikiThemeScopeGroups.number, foreground, ''),
+      createTokenFontStyle(rendererFenceShikiThemeScopeGroups.literal, foreground, ''),
+      createTokenFontStyle(rendererFenceShikiThemeScopeGroups.variable, foreground, ''),
+      createTokenFontStyle(rendererFenceShikiThemeScopeGroups.attribute, foreground, ''),
+      createTokenFontStyle(rendererFenceShikiThemeScopeGroups.punctuation, foreground, ''),
+      createTokenFontStyle(rfMonochromeNormalScopeOverrides, foreground, ''),
+      createTokenFontStyle(rfMonochromeCommentScopeOverrides, comment, commentFontStyle),
+    ],
+  }
+}
 
 const rfMonochromeShikiTheme = createRfMonochromeShikiTheme()
 const rfMonochromeShikiThemeScopeGroups = rendererFenceShikiThemeScopeGroups

@@ -22,7 +22,7 @@ surface overview. Keep details here unless they are needed for first use.
 
 Theme-specific documentation lives next to each packaged theme:
 
-- [rf-basic Theme](../theme/rf-basic/README.md)
+- [rf-color Theme](../theme/rf-color/README.md)
 - [rf-monochrome Theme](../theme/rf-monochrome/README.md)
 
 Repository examples are described in [example/README.md](../example/README.md).

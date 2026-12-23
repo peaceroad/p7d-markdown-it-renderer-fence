@@ -1,8 +1,8 @@
-/*! rf-basic Shiki markup scopes | MIT License */
+/*! rf-color Shiki markup scopes | MIT License */
 
 /*
  * Shiki writes background/color as inline styles on `<pre>`. When renderer-fence
- * outputs a Shiki-highlighted `<samp>`, re-apply the rf-basic terminal surface
+ * outputs a Shiki-highlighted `<samp>`, re-apply the rf-color terminal surface
  * so the samp syntax variables are not rendered on the normal code background.
  */
 pre.shiki:has(> samp) {

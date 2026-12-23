@@ -6,12 +6,21 @@
 
 pre,
 pre:has(> samp) {
-  --rf-syntax-comment: var(--rf-code-fg);
+  --rf-monochrome-bg: var(--rf-code-bg);
+  --rf-monochrome-fg: var(--rf-code-fg);
+  --rf-syntax-comment: var(--rf-monochrome-comment, var(--rf-code-fg));
   --rf-line-emphasis-color: var(--rf-code-fg);
 }
 
 .pre-wrapper-line-notes {
   --line-note-label-color: currentColor;
+}
+
+/* One ink on paper. A reader may opt into a second tone on screen. */
+@media screen {
+  [data-rf-comments="muted"] pre:has(> code) {
+    --rf-monochrome-comment: light-dark(oklch(44% 0 0), oklch(87% 0 0));
+  }
 }
 
 /* A terminal must remain legible even when the printer omits backgrounds. */

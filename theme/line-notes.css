@@ -2,14 +2,8 @@
 
 .pre-wrapper-line-notes {
   --_note-ink: var(--line-note-label-color, var(--rf-accent, currentColor));
+  --_note-stroke: color-mix(in srgb, currentColor 72%, transparent);
   min-inline-size: 0;
-}
-
-/* Old pre-rendered blocks still get a readable list without absolute positioning. */
-.pre-wrapper-line-notes div.pre-line-note::before {
-  white-space: nowrap;
-  content: var(--line-note-label-prefix, "line ") attr(data-pre-line-note-label) var(--line-note-label-suffix, ":") " ";
-  font-weight: 600;
 }
 
 .pre-wrapper-line-notes > pre {
@@ -60,15 +54,31 @@
   column-gap: 0.55rem;
   color: var(--line-note-color, inherit);
   font-family: var(--line-note-font-family, inherit);
-  font-size: var(--line-note-font-size, 0.94em);
+  font-size: var(--line-note-font-size, 1em);
   line-height: var(--line-note-line-height, 1.6);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
+/* Keep each summary and its detail together in the list. */
+.pre-line-note-summary {
+  display: contents;
+}
+
+.pre-line-note-summary [role="note"] {
+  font-weight: 600;
+}
+
+.pre-line-note-detail {
+  grid-column: 2;
+  text-wrap: pretty;
+}
+
 /* Keep the marker in the leading margin, including on long or wrapped lines. */
 .pre-line-note-ref,
-.pre-line-note-back {
+.pre-line-note-back,
+.pre-line-note-more,
+.pre-line-note-detail > a {
   display: inline-grid;
   place-items: center;
   color: var(--_note-ink);
@@ -86,16 +96,18 @@
 }
 
 .pre-line-note-ref::after,
-.pre-line-note-back {
+.pre-line-note-back,
+.pre-line-note-more,
+.pre-line-note-detail > a {
   box-sizing: border-box;
   display: inline-grid;
   place-items: center;
   min-inline-size: 1.58em;
   block-size: 1.58em;
   padding-inline: 0.2em;
-  border: 1px solid color-mix(in srgb, currentColor 55%, transparent);
+  border: 1px solid var(--_note-stroke);
   border-radius: 1em;
-  font: 600 0.78rem/1 system-ui, sans-serif;
+  font: 700 0.875rem/1 system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
 }
 
@@ -118,12 +130,20 @@
 
 .pre-line-note [role="note"] {
   grid-column: 2;
+}
+
+.pre-line-note [tabindex] {
   scroll-margin-block: 2rem;
 }
 
+.pre-line-note-more,
+.pre-line-note-detail > a {
+  display: none;
+}
+
 .pre-line-note-ref:is(:focus-visible, :target),
-.pre-line-note-back:focus-visible,
-.pre-line-note [role="note"]:target {
+.pre-line-note a:focus-visible,
+.pre-line-note :target {
   outline: 2px solid var(--_note-ink);
   outline-offset: 2px;
 }
@@ -136,13 +156,25 @@
 
 /* Share rows, including their actual wrapped heights. Each note stays in flow. */
 @supports (grid-template-rows: subgrid) and (grid-row: span attr(data-pre-row-span type(<integer>))) {
-  @container rf-line-notes (min-width: 46rem) {
+  @container rf-line-notes (min-width: 42.5rem) {
+    /* Only the side column sits over the code surface. Keep the return
+       link on its scheme at the same breakpoint, including inverted samp. */
+    @media screen {
+      pre:has(> code) + .pre-line-note-layer {
+        color-scheme: var(--rf-code-color-scheme, inherit);
+      }
+
+      pre:has(> samp) + .pre-line-note-layer {
+        color-scheme: var(--rf-samp-color-scheme, inherit);
+      }
+    }
+
     [data-pre-line-notes-layout="grid"] > pre {
       grid-row: 1 / span var(--_note-rows);
       display: grid;
       grid-template: subgrid / subgrid;
       --_gap: var(--line-note-inline-gap, 0.8em);
-      --_rule: 1px solid var(--line-note-border-color, color-mix(in srgb, var(--_note-ink) 50%, transparent));
+      --_rule: 1px solid var(--line-note-border-color, var(--_note-stroke));
       padding-inline-start: 1rem;
       overflow: visible;
     }
@@ -185,7 +217,7 @@
       margin-inline-end: var(--_gap);
       padding-inline-end: calc(1.5em + var(--_gap));
       overflow: clip;
-      align-self: last baseline;
+      align-self: end;
     }
 
     /* The empty link draws the dot or bracket first, then the leader. */
@@ -255,21 +287,38 @@
       grid-area: 1 / 2 / span var(--_note-rows) / 3;
       display: grid;
       grid-template: subgrid / subgrid;
-      align-items: start;
       gap: normal;
       padding: calc(1rem + 1px) 1rem calc(1rem + 1px) 0;
     }
 
     .pre-wrapper-line-notes .pre-line-note {
       grid-row: attr(data-pre-row type(<integer>));
+    }
+
+    /* Align the ends so a wrapped annotation can use the space beside
+       earlier visual lines of the same code. Turn the rule up to its start. */
+    .pre-wrapper-line-notes :is(.pre-line-note:not([data-pre-detail]), .pre-line-note-summary) {
       position: relative;
       display: block;
-      align-self: last baseline;
+      align-self: end;
       color: var(--line-note-color, var(--rf-line-note-fg, inherit));
-      font-size: var(--line-note-anchor-font-size, 0.9em);
+      font-size: var(--line-note-anchor-font-size, 1em);
       line-height: var(--line-note-anchor-line-height, 1.55);
-      padding-block-start: 0.08em;
-      text-wrap: pretty;
+    }
+
+    .pre-line-note:not([data-pre-line-note-label*="-"]):not([data-pre-detail])::before,
+    .pre-line-note:not([data-pre-line-note-label*="-"]) > .pre-line-note-summary::before {
+      --_stroke: var(--line-note-border-color, var(--_note-stroke));
+      content: "";
+      position: absolute;
+      color: var(--_note-ink);
+      inset-inline-end: 100%;
+      inset-block-start: calc(0.5lh + 1px);
+      inline-size: var(--line-note-inline-gap, 0.8em);
+      block-size: max(0px, 100% - 1lh);
+      background:
+        linear-gradient(var(--_stroke) 0 0) left top / 1px 100% no-repeat,
+        linear-gradient(var(--_stroke) 0 0) left top / 65% 1px no-repeat;
     }
 
     .pre-wrapper-line-notes pre:has(> samp) + .pre-line-note-layer {
@@ -278,17 +327,73 @@
       --_note-ink: var(--line-note-label-color, var(--rf-samp-prompt, currentColor));
     }
 
-    /* The top-aligned inline block exposes its first line to the shared
-       baseline even when the explanation wraps onto several lines. */
     .pre-line-note [role="note"] {
-      display: inline-block;
-      vertical-align: top;
+      display: block;
+      font-weight: inherit;
+      text-wrap: balance;
       max-inline-size: clamp(8ch, attr(data-pre-note-width type(<length-percentage>), var(--line-note-width, 100%)), 100%);
     }
 
-    .pre-wrapper-line-notes .pre-line-note[data-pre-line-note-label*="-"] {
+    .pre-wrapper-line-notes .pre-line-note[data-pre-line-note-label*="-"]:not([data-pre-detail]),
+    .pre-wrapper-line-notes .pre-line-note[data-pre-line-note-label*="-"] > .pre-line-note-summary {
       align-self: center;
-      padding: 0;
+    }
+
+    /* A pair spans from its source to its own row below pre. The empty
+       final row inside pre reserves the bottom padding of the code surface. */
+    [data-pre-line-notes-layout="grid"] > pre:has(+ [data-pre-detail-count]) {
+      grid-row-end: span calc(var(--_note-rows) + 1);
+    }
+
+    .pre-wrapper-line-notes pre:has(+ [data-pre-detail-count]) > :is(code, samp) {
+      grid-row-end: span var(--_note-rows);
+    }
+
+    .pre-wrapper-line-notes .pre-line-note-layer[data-pre-detail-count] {
+      grid-column: 1 / -1;
+      grid-row-end: span calc(var(--_note-rows) + 1 + attr(data-pre-detail-count type(<integer>)));
+      padding: calc(1rem + 1px) 0 0;
+      pointer-events: none;
+    }
+
+    [data-pre-detail-count] :is(.pre-line-note:not([data-pre-detail]), .pre-line-note-summary) {
+      grid-column: 2;
+      margin-inline-end: 1rem;
+      pointer-events: auto;
+    }
+
+    .pre-wrapper-line-notes .pre-line-note[data-pre-detail] {
+      grid-column: 1 / -1;
+      grid-row-end: calc(var(--_note-rows) + 2 + attr(data-pre-detail type(<integer>)));
+      grid-template: subgrid / subgrid;
+      column-gap: normal;
+    }
+
+    .pre-line-note-summary {
+      grid-row: 1;
+    }
+
+    .pre-line-note-detail {
+      display: grid;
+      grid-template-columns: max-content minmax(0, 1fr);
+      gap: 0.55rem;
+      grid-column: 1 / -1;
+      grid-row: -2;
+      padding: var(--line-note-gap, 0.4em) 0.65rem 0;
+      pointer-events: auto;
+      --_note-ink: var(--line-note-label-color, currentColor);
+    }
+
+    .pre-line-note-more,
+    .pre-line-note-detail > a {
+      display: inline-grid;
+      align-self: start;
+    }
+
+    .pre-line-note-more {
+      margin-inline-start: 0.35em;
+      vertical-align: middle;
+      font-size: 0.75em;
     }
 
     .pre-line-note-back,

@@ -1,38 +1,18 @@
 /*! rf-monochrome Shiki markup overrides | MIT License */
 
-/*
- * Shiki markup writes background/color as inline styles. The complete CSS
- * preset maps monochrome source-code blocks to the shared code surface, while
- * the standalone theme object can still be used as a currentColor theme.
- */
-pre.rf-monochrome {
+/* The factory writes this variable on the Shiki wrapper even with a custom
+   theme name. Leave other Shiki themes on the same page alone. */
+pre.shiki[style*="--rf-monochrome-bg"] {
   color: var(--rf-code-fg) !important;
-  background-color: var(--rf-code-bg) !important;
 }
 
-pre:has(> samp).rf-monochrome {
-  color: var(--rf-samp-fg) !important;
-  background-color: var(--rf-samp-bg) !important;
-  border-color: var(--rf-samp-border);
-}
-
-/*
- * Shiki also emits font-weight/font-style inline. Limit this important override
- * to monochrome `samp` blocks so normal one-color source-code blocks can still
- * use bold/italic as their only syntax cues.
- */
-pre:has(> samp).rf-monochrome span[style] {
+/* Shiki writes font styles inline. Terminal output stays at one weight. */
+pre.shiki[style*="--rf-monochrome-bg"] > samp span[style] {
   font-style: normal !important;
   font-weight: var(--rf-monochrome-normal-font-weight, 400) !important;
 }
 
-/*
- * The rf-monochrome Shiki theme emits italic only for comment scopes by
- * default. Normalize those inline styles when the inherited language is CJK;
- * `!important` is required because Shiki writes font-style inline.
- */
-pre.rf-monochrome span[style*="font-style"][style*="italic"]:lang(ja),
-pre.rf-monochrome span[style*="font-style"][style*="italic"]:lang(zh),
-pre.rf-monochrome span[style*="font-style"][style*="italic"]:lang(ko) {
+/* Target only comment tokens, even when structural tokens use italics. */
+span[style*="--rf-monochrome-comment"]:is(:lang(ja), :lang(zh), :lang(ko)) {
   font-style: normal !important;
 }
