@@ -90,7 +90,7 @@ pre samp {
   box-decoration-break: clone;
 }
 
-pre [data-pre-start] .pre-lines-emphasis {
+pre [data-pre-start]:where(:has(.pre-line)) .pre-lines-emphasis {
   display: block;
 }
 

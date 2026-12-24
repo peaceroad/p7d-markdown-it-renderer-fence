@@ -65,13 +65,13 @@
 6
 ```
 [HTML]
-<pre><code data-pre-emphasis="3-5" data-pre-start="1" style="counter-set:pre-line-number 1;"><span class="pre-line">1</span>
-<span class="pre-line">2</span>
-<span class="pre-lines-emphasis"><span class="pre-line">3</span>
-<span class="pre-line">4</span>
-<span class="pre-line">5</span>
-</span><span class="pre-line">6</span>
-</code></pre>
+<pre><code data-pre-emphasis="3-5" data-pre-start="1" style="counter-set:pre-line-number 1;"><span class="pre-line">1
+</span><span class="pre-line">2
+</span><span class="pre-lines-emphasis"><span class="pre-line">3
+</span><span class="pre-line">4
+</span><span class="pre-line">5
+</span></span><span class="pre-line">6
+</span></code></pre>
 
 
 [Markdown]

@@ -38,12 +38,20 @@ Your page still needs CSS that defines those variables, either by loading the pr
 
 ### Profile A (recommended for production)
 
-Use CSS-managed role buckets:
+Use CSS-managed role buckets. Both profiles below produce a `customHighlight` value for the [API renderer](../README.md#custom-highlight-api-mode).
 
 ```js
-import { createRfColorShikiRoleCustomHighlightOptions } from '@peaceroad/markdown-it-renderer-fence/theme/rf-color'
+import { createHighlighter } from 'shiki'
+import {
+  createRfColorShikiRoleCustomHighlightOptions,
+  rfColorShikiTheme,
+} from '@peaceroad/markdown-it-renderer-fence/theme/rf-color'
 
-customHighlight: createRfColorShikiRoleCustomHighlightOptions({ highlighter })
+const highlighter = await createHighlighter({
+  themes: [rfColorShikiTheme],
+  langs: ['javascript'],
+})
+const customHighlight = createRfColorShikiRoleCustomHighlightOptions({ highlighter })
 ```
 
 Why:
@@ -57,6 +65,7 @@ Why:
 Use Shiki color scopes with embedded styles:
 
 ```js
+import { createHighlighter } from 'shiki'
 import {
   createRfColorShikiCustomHighlightOptions,
   rfColorShikiTheme,
@@ -67,13 +76,11 @@ const highlighter = await createHighlighter({
   langs: ['javascript'],
 })
 
-customHighlight: {
-  ...createRfColorShikiCustomHighlightOptions({
-    highlighter,
-    shikiScopeMode: 'color',
-    includeScopeStyles: true,
-  }),
-}
+const customHighlight = createRfColorShikiCustomHighlightOptions({
+  highlighter,
+  shikiScopeMode: 'color',
+  includeScopeStyles: true,
+})
 ```
 
 Use this only when you need self-contained per-theme styles in payloads.
@@ -127,6 +134,8 @@ Omitted spaces inherit the surrounding code style. Leave the option off if you u
 Example with automatic watch:
 
 ```js
+import { observeCustomHighlights } from '@peaceroad/markdown-it-renderer-fence/custom-highlight-runtime'
+
 const lazy = observeCustomHighlights(document, {
   applyOptions: { colorScheme: 'auto', incremental: true },
   watchColorScheme: true,

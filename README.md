@@ -176,6 +176,10 @@ With [highlight.js](#quick-start-markup-mode), keep your existing `highlight` ca
 
 The built-in scanner uses the fence language and checks common string and comment boundaries. It leaves the fence intact when it encounters syntax it cannot safely interpret, such as Python triple quotes or a YAML block scalar. For more complex code, use a numeric sidecar or pass a loaded [Shiki instance](#shiki-in-markup-mode) as `lineNoteComments: { highlighter }`. The Shiki API provider reuses its highlighter automatically when enabled.
 
+The scanner accepts arithmetic such as `(total / count) * 100` in JavaScript and TypeScript. A possible regular expression before the last marker can still leave the entire block unchanged. In HTML, ordinary multiline comments remain part of the code. Put each annotation in its own single-line comment.
+
+To investigate a skipped block, inspect `event.lineNotes` in `onFenceDecision(event)`. For example, `{ status: 'skipped', reason: 'ambiguous-syntax', line: 2 }` points to the second source line inside the fence, including any standalone instructions. See [diagnostics](docs/code-highlighting-design.md#line-note-diagnostics) for other reasons.
+
 Load the preset CSS or `theme/line-notes.css` for the layout. [Compare the three renderers](example/line-notes-sample.html) with the same source.
 
 #### Notes in comments
@@ -277,7 +281,7 @@ return title
 ```
 ~~~
 
-Count source lines from 1, even with `start`, skipped numbers or resets. A numeric sidecar takes precedence and keeps source comments intact. Use `:` or `：` and indent continuation lines by two spaces or a tab. Both numeric and named definitions support plain text and an optional width such as `{width="12rem"}`.
+Count source lines from 1, even with `start`, skipped numbers or resets. A numeric sidecar takes precedence and keeps source comments intact. Use `:` or `：` and indent continuation lines by two spaces or a tab. Both numeric and named definitions support plain text and an optional width such as `{width="12rem"}`. Start each definition with at most one leading space. An indented `2:30 pm` continues the preceding explanation.
 
 If a starting line is missing, the renderer preserves the entire list of definitions as escaped text below the block. It does the same when the highlighter owns the wrapper, changes the number of lines or API line features are disabled. A range that starts in the block and ends past the last line stops at the last line.
 
@@ -356,7 +360,7 @@ Line features fail closed when highlighter output line counts do not match sourc
 | `customHighlight.includeScopeStyles` | include payload `scopeStyles` when available |
 | `customHighlight.transport` | `env` or `inline-script` |
 | `customHighlight.fallback` | provider-error fallback: `plain` or `markup` |
-| `customHighlight.lineFeatureStrategy` | `hybrid` (default) keeps line wrappers and line feature ranges. `disable` skips both, including line notes, even when the provider falls back to `plain` or `markup`. |
+| `customHighlight.lineFeatureStrategy` | `hybrid` (default) keeps line wrappers and line feature ranges. `disable` skips both, including line notes and generated counter styles, even on `plain` or `markup` fallback. Explicit wrapping and author styles still apply. |
 
 For detailed API-mode styling, runtime, role-mode, and payload guidance, see [Custom Highlight Styling Guide](docs/custom-highlight-styling-guide.md) and [Code Highlighting Design](docs/code-highlighting-design.md).
 
@@ -366,12 +370,13 @@ API mode renders escaped code text and emits payload ranges. Call the runtime in
 
 With `em-lines`, markup and hybrid API output both wrap each merged group of lines in `.pre-lines-emphasis`. The preset draws a rule in the leading margin, even before the runtime runs. Regenerate existing API HTML when upgrading the preset CSS to get this wrapper.
 
+With numbering or line notes, each `.pre-line` includes its own original line break. Regenerate stored HTML to preserve blank lines during browser selection. For a copy button, use `code.textContent` or `samp.textContent`. The layout can add extra breaks to `innerText`.
+
 ```js
 import MarkdownIt from 'markdown-it'
 import markdownItAttrs from 'markdown-it-attrs'
 import { createHighlighter } from 'shiki'
 import rendererFenceApi, {
-  applyCustomHighlights,
   renderCustomHighlightPayloadScript,
 } from '@peaceroad/markdown-it-renderer-fence/custom-highlight'
 import {
@@ -396,12 +401,16 @@ const md = MarkdownIt({ html: true })
   })
 
 const env = {}
-const html = md.render('```js
-const x = 1
-```', env)
+const html = md.render('~~~js\nconst x = 1\n~~~\n', env)
 const payloadScript = renderCustomHighlightPayloadScript(env)
+highlighter.dispose()
+```
 
-// Browser side:
+Include both `html` and `payloadScript` in the page. Run the following module in the browser after inserting them.
+
+```js
+import { applyCustomHighlights } from '@peaceroad/markdown-it-renderer-fence/custom-highlight-runtime'
+
 applyCustomHighlights(document)
 ```
 

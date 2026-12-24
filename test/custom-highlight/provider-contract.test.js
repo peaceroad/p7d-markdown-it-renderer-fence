@@ -74,7 +74,8 @@ for (const css of [presetCss, monochromeCss]) {
     assert.ok(css.split('.' + scope + ' {')[1]?.split('}')[0].includes('background-color: var(' + variable + ')'))
   }
   assert.match(css, /\.pre-lines-emphasis\s*\{[^}]*border-inline-start:/)
-  assert.match(css, /\[data-pre-start\] \.pre-lines-emphasis\s*\{\s*display: block;/)
+  assert.match(css, /\[data-pre-start\]:where\(:has\(\.pre-line\)\) \.pre-lines-emphasis\s*\{\s*display: block;/)
+  assert.match(css, /\[data-pre-start\]:where\(:has\(\.pre-line\)\)\s*\{\s*white-space: normal;/)
   assert.doesNotMatch(css, /text-shadow\s*:|::highlight\(hl-pre-lines-emphasis/, 'use only the shared wrapper for line emphasis')
   for (const suffix of ['', '-v-light', '-v-dark']) {
     const selector = `::highlight(hl-pre-line-comment${suffix})`
@@ -522,6 +523,20 @@ for (const provider of ['custom', 'hljs']) {
   }, true)
   assert.deepStrictEqual(indexed.scopeStyles, [{ color: '#abc' }, { textDecoration: 'underline' }], provider)
   assert.deepStrictEqual(indexed.ranges, [[0, 0, 1], [1, 1, 2]], provider)
+  let rangeReads = 0
+  let scopeReads = 0
+  let colorReads = 0
+  const lazy = render({
+    scopes: Object.defineProperty([], 0, { get() { scopeReads++; return 'token' } }),
+    scopeStyles: [{ get color() { colorReads++; return '#abc' } }],
+    get ranges() { rangeReads++; return [[0, 0, 1]] },
+    get _emitter() { assert.fail('explicit ranges must take priority') },
+  }, true)
+  assert.deepEqual(lazy.scopes, ['hl-token'])
+  assert.deepEqual(lazy.scopeStyles, [{ color: '#abc' }])
+  assert.equal(rangeReads, 1)
+  assert.equal(scopeReads, 1)
+  assert.equal(colorReads, 1)
   const direct = render([['token', 0, 1, { color: '#abc' }]], true)
   assert.deepStrictEqual(direct.scopeStyles, [{ color: '#abc' }], provider)
 
@@ -534,6 +549,14 @@ for (const provider of ['custom', 'hljs']) {
   }, false)
   assert.deepStrictEqual(cssOnly.ranges, [[0, 0, 2]], provider)
   assert.strictEqual(cssOnly.scopeStyles, undefined, provider)
+  for (const index of [-1, 1, 0.5, NaN]) {
+    const result = { scopes: ['token'], ranges: [[index, 0, 1]] }
+    assert.throws(() => render(result, false), /Invalid scope index/, provider)
+    result.ranges = [{ scope: index, start: 0, end: 1 }]
+    assert.throws(() => render(result, true), /Invalid scope index/, provider)
+  }
+  assert.throws(() => render({ scopes: [null], ranges: [[0, 0, 1]] }, false), /Invalid scope index/)
+  assert.deepEqual(render({ scopes: [], ranges: [['token', 0, 1]] }, false).scopes, ['hl-token'])
 }
 
 {
@@ -608,6 +631,33 @@ for (const provider of ['custom', 'hljs']) {
     codeToTokens: () => [[{ content: ' ', offset: 300 }]],
   } })
   assert.throws(() => invalid.render('~~~js\nx\n~~~'), /Invalid range/)
+}
+
+// A provider may supply offsets for only some tokens. Check the source slices
+// across a blank row, an omitted trailing space and a surrogate pair.
+{
+  const code = 'foo \n\n🌱bar'
+  const tokens = [[{ content: 'foo', offset: 0 }], [], [{ content: '🌱' }, { content: 'bar', offset: 8 }]]
+  let tokenReads = 0
+  const highlighter = { codeToTokens: () => ({ get tokens() { tokenReads++; return tokens } }) }
+  const md = createMd({ highlighter, fallbackOn: [] })
+  const { payload } = renderPayload(md, 'js', code)
+  assert.deepEqual(payload.ranges.map(([, a, b]) => code.slice(a, b)), ['foo', '🌱bar'])
+  assert.equal(tokenReads, 1)
+  for (const offset of [0, 7, -1, NaN, 8.5]) {
+    tokens[2][1].offset = offset
+    assert.throws(() => renderPayload(md, 'js', code), /Invalid range/)
+  }
+  for (const options of [
+    { highlighter },
+    { provider: 'custom', getRanges: () => ({ scopes: ['token'], ranges: [[7, 0, 1]] }) },
+  ]) {
+    const env = {}
+    const html = createMd(options).render('~~~js\n' + code + '\n~~~', env)
+    assert.doesNotMatch(html, /data-pre-highlight/)
+    assert.ok(html.includes(code))
+    assert.deepEqual(env.rendererFenceCustomHighlights, {})
+  }
 }
 
 {

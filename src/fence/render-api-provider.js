@@ -9,7 +9,7 @@ import {
   getCustomHighlightPayloadMap,
   renderCustomHighlightPayloadScript as renderPayloadScriptUtil,
 } from '../custom-highlight/payload-utils.js'
-import { renderScopeRules, resolveScopeStyles } from '../custom-highlight/scope-styles.js'
+import { renderScopeRules, resolveScopeStyles, sameArray } from '../custom-highlight/scope-styles.js'
 import {
   validateCustomHighlightOptions,
 } from '../custom-highlight/option-validator.js'
@@ -159,25 +159,13 @@ const normalizeCustomHighlightOpt = (opt, md) => {
 
 const normalizeScopeStyle = (style) => {
   if (!style || typeof style !== 'object') return null
-  const next = {}
-  let hasValue = false
-  if (typeof style.color === 'string' && style.color) {
-    next.color = style.color
-    hasValue = true
-  }
-  if (typeof style.backgroundColor === 'string' && style.backgroundColor) {
-    next.backgroundColor = style.backgroundColor
-    hasValue = true
-  }
-  if (typeof style.textDecoration === 'string' && style.textDecoration) {
-    next.textDecoration = style.textDecoration
-    hasValue = true
-  }
-  if (typeof style.textShadow === 'string' && style.textShadow) {
-    next.textShadow = style.textShadow
-    hasValue = true
-  }
-  return hasValue ? next : null
+  const { color, backgroundColor, textDecoration, textShadow } = style
+  let next = null
+  if (typeof color === 'string' && color) next = { color }
+  if (typeof backgroundColor === 'string' && backgroundColor) (next ??= {}).backgroundColor = backgroundColor
+  if (typeof textDecoration === 'string' && textDecoration) (next ??= {}).textDecoration = textDecoration
+  if (typeof textShadow === 'string' && textShadow) (next ??= {}).textShadow = textShadow
+  return next
 }
 
 // Styles reach the payload only after normalization to these four properties.
@@ -185,41 +173,13 @@ const sameStyle = (a, b) => a === b || (a && b &&
   a.color === b.color && a.backgroundColor === b.backgroundColor &&
   a.textDecoration === b.textDecoration && a.textShadow === b.textShadow)
 
-const sameArray = (a, b, equal) => {
-  if (a === b) return true
-  if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false
-  for (let i = 0; i < a.length; i++) {
-    if (equal ? !equal(a[i], b[i]) : a[i] !== b[i]) return false
-  }
-  return true
-}
-
-const getShikiTokenStyle = (token) => {
-  const color = typeof token.color === 'string' && token.color
-  const underline = Number.isFinite(token.fontStyle) && (token.fontStyle & 4)
+const getShikiTokenStyle = ({ color: foreground, fontStyle }) => {
+  const color = typeof foreground === 'string' && foreground
+  const underline = Number.isFinite(fontStyle) && (fontStyle & 4)
   if (!color && !underline) return null
   const style = color ? { color } : {}
   if (underline) style.textDecoration = 'underline'
   return style
-}
-
-const toShikiTokenLines = (result) => {
-  if (!result) return null
-  if (Array.isArray(result)) return result
-  if (Array.isArray(result.tokens)) return result.tokens
-  return null
-}
-
-const hasShikiOffsets = (tokenLines) => {
-  for (let i = 0; i < tokenLines.length; i++) {
-    const line = tokenLines[i]
-    if (!Array.isArray(line)) continue
-    for (let t = 0; t < line.length; t++) {
-      const tok = line[t]
-      if (tok && Number.isFinite(tok.offset)) return true
-    }
-  }
-  return false
 }
 
 const getShikiScopeName = (tok, lang, style, opt, preResolvedRoleLang, roleCache) => {
@@ -252,7 +212,6 @@ const getShikiScopeName = (tok, lang, style, opt, preResolvedRoleLang, roleCache
 const createRangesFromShikiTokens = (lang, tokenLines, opt, text) => {
   if (!Array.isArray(tokenLines)) throw new Error('Invalid shiki token payload')
   const entries = []
-  const hasOffsets = hasShikiOffsets(tokenLines)
   const roleMode = opt.shikiScopeMode === 'role'
   const needTokenStyle = opt.includeScopeStyles || (roleMode && opt.shikiRoleClassifier)
   // The built-in classifier is deterministic within one fence. User hooks
@@ -271,18 +230,26 @@ const createRangesFromShikiTokens = (lang, tokenLines, opt, text) => {
       if (!tok || typeof tok !== 'object') continue
       const content = String(tok.content || '')
       if (!content) continue
-      const hasOffset = Number.isFinite(tok.offset)
-      const start = hasOffset ? tok.offset : cursor
+      const { offset: start = cursor } = tok
       const end = start + content.length
+      // In-bounds offsets can still select the wrong text. Validate before
+      // skipping whitespace or invoking a user-supplied classifier.
+      if (!Number.isSafeInteger(start) || start < cursor || !text.startsWith(content, start)) {
+        throw new Error(`Invalid range [${start}, ${end}] for Shiki token on line ${i + 1}`)
+      }
       cursor = end
-      // Never discard a bad offset, mixed token or an actual source character.
-      if (opt.shikiRoleSkipWhitespace && /^[ \t]+$/.test(content) &&
-          start >= 0 && Number.isSafeInteger(start) && text.startsWith(content, start)) continue
+      if (opt.shikiRoleSkipWhitespace && /^[ \t]+$/.test(content)) continue
       const style = needTokenStyle ? getShikiTokenStyle(tok) : null
       const scope = getShikiScopeName(tok, lang, style, opt, preResolvedRoleLang, roleCache)
       entries.push({ scope, start, end, style })
     }
-    if (!hasOffsets && i < tokenLines.length - 1) cursor += 1
+    // An explicit offset on one line says nothing about the next line.
+    // Allow a provider to omit trailing whitespace, including on blank rows.
+    if (i + 1 < tokenLines.length) {
+      while (cursor < text.length && text[cursor] !== '\n' && text[cursor] !== '\r') cursor++
+      if (text[cursor] === '\r' && text[cursor + 1] === '\n') cursor++
+      cursor++
+    }
   }
   return entries
 }
@@ -290,14 +257,14 @@ const createRangesFromShikiTokens = (lang, tokenLines, opt, text) => {
 const normalizeCustomProviderRanges = (result, includeStyles) => {
   const direct = Array.isArray(result)
   const ranges = direct ? result : result?.ranges
-  if (!Array.isArray(ranges)) throw new Error('custom getRanges must return ranges')
-  const scopes = !direct && Array.isArray(result.scopes) ? result.scopes : null
+  if (!Array.isArray(ranges)) return null
+  const supplied = direct ? null : result.scopes
+  const scopes = Array.isArray(supplied) ? supplied : null
   const styles = includeStyles && !direct ? result.scopeStyles : null
   const scopeStyles = styles && typeof styles === 'object' ? styles : null
   const entries = []
   for (const range of ranges) {
     let scope
-    let scopeIndex = null
     let start
     let end
     let style
@@ -314,8 +281,12 @@ const normalizeCustomProviderRanges = (result, includeStyles) => {
     } else {
       continue
     }
-    if (Number.isSafeInteger(scope)) scopeIndex = scope
-    if (scopeIndex != null && scopes && scopes[scopeIndex] != null) scope = scopes[scopeIndex]
+    const scopeIndex = Number.isSafeInteger(scope) ? scope : null
+    if (scopes && typeof scope === 'number') {
+      const name = scopeIndex != null && scope >= 0 && scope < scopes.length ? scopes[scope] : null
+      if (typeof name !== 'string' || !name.trim()) throw new Error(`Invalid scope index ${scope}`)
+      scope = name
+    }
     if (scope == null) continue
     if (!style && scopeStyles) {
       if (scopeIndex != null && Array.isArray(scopeStyles)) style = scopeStyles[scopeIndex]
@@ -427,7 +398,9 @@ const getApiProviderEntries = (token, lang, chOpt, md, env, themeOverride) => {
     if (typeof getRanges !== 'function') throw new Error('customHighlight.getRanges must be a function')
     const result = getRanges(token.content, lang, context)
     if (result && typeof result.then === 'function') throw new Error('customHighlight.getRanges must be synchronous')
-    return normalizeCustomProviderRanges(result, chOpt.includeScopeStyles)
+    const entries = normalizeCustomProviderRanges(result, chOpt.includeScopeStyles)
+    if (!entries) throw new Error('custom getRanges must return ranges')
+    return entries
   }
   if (chOpt.provider === 'hljs') {
     const context = { token, md, env, option: chOpt }
@@ -447,10 +420,8 @@ const getApiProviderEntries = (token, lang, chOpt, md, env, themeOverride) => {
       }
     }
     if (result && typeof result.then === 'function') throw new Error('customHighlight hljs provider must be synchronous')
-    if (Array.isArray(result) || Array.isArray(result?.ranges)) {
-      return normalizeCustomProviderRanges(result, chOpt.includeScopeStyles)
-    }
-    return createRangesFromHljsResult(result, resolvedLang, token.content)
+    return normalizeCustomProviderRanges(result, chOpt.includeScopeStyles) ??
+      createRangesFromHljsResult(result, resolvedLang, token.content)
   }
 
   if (!chOpt.highlighter || typeof chOpt.highlighter.codeToTokens !== 'function') {
@@ -469,7 +440,7 @@ const getApiProviderEntries = (token, lang, chOpt, md, env, themeOverride) => {
     }
   }
   if (tokenResult && typeof tokenResult.then === 'function') throw new Error('customHighlight highlighter provider must be synchronous')
-  const tokenLines = toShikiTokenLines(tokenResult)
+  const tokenLines = Array.isArray(tokenResult) ? tokenResult : tokenResult?.tokens
   return createRangesFromShikiTokens(resolvedLang, tokenLines, chOpt, token.content)
 }
 

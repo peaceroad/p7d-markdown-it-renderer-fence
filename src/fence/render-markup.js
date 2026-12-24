@@ -27,6 +27,8 @@ const markupPassthroughDisabledFeatures = Object.freeze([...markupHighlightPreDi
 // source, including any folded definitions, rather than losing the explanation.
 const renderOriginalFence = (context, md, opt, slf, keepHighlight) => {
   const original = prepareFenceRenderContext(context.noteSource, context.idx, opt, md.utils.unescapeAll)
+  if (keepHighlight && opt.onFenceDecision) context.noteSkip = { reason: 'highlighter-owned' }
+  original.noteSkip = context.noteSkip
   if (context.timings) {
     addTimingMs(context.timings, 'attrNormalizeMs', original.timings.attrNormalizeMs)
     original.timings = context.timings
@@ -37,6 +39,8 @@ const renderOriginalFence = (context, md, opt, slf, keepHighlight) => {
 
 const renderFenceMarkup = (context, md, opt, slf) => {
   const { token, lang, langAttrs, timings, isSamp, noteSource } = context
+  // An API fallback reports its own single decision, including any skipped notes.
+  const report = opt.onFenceDecision && !opt.customHighlight
   let highlighted
   if (canHighlightMarkup(md, opt, lang)) {
     if (noteSource && opt.useHighlightPre) return renderOriginalFence(context, md, opt, slf, true)
@@ -47,6 +51,11 @@ const renderFenceMarkup = (context, md, opt, slf) => {
   let content = highlighted || md.utils.escapeHtml(token.content)
   const wrapper = highlighted && parsePreCodeWrapper(content)
   const hasHighlightPre = !!wrapper
+  const useHighlightPre = opt.useHighlightPre && hasHighlightPre
+  const passthrough = !wrapper && highlighted && opt.useHighlightPre && hasPreTag(content)
+  if ((useHighlightPre || passthrough) && context.lineNotes && opt.onFenceDecision) {
+    context.noteSkip = { reason: 'highlighter-owned' }
+  }
   const preAttrs = wrapper ? parseHtmlAttrs(wrapper.preAttrsText, md.utils.unescapeAll) : []
   if (wrapper) {
     content = wrapper.content
@@ -54,8 +63,8 @@ const renderFenceMarkup = (context, md, opt, slf) => {
       token.attrs ??= []
       mergeAttrSets(token.attrs, parseHtmlAttrs(wrapper.codeAttrsText, md.utils.unescapeAll))
     }
-  } else if (highlighted && opt.useHighlightPre && hasPreTag(content)) {
-    if (opt.onFenceDecision) {
+  } else if (passthrough) {
+    if (report) {
       emitFenceDecision(opt, context, {
         renderer: 'markup',
         useHighlightPre: true,
@@ -70,12 +79,11 @@ const renderFenceMarkup = (context, md, opt, slf) => {
 
   orderTokenAttrs(token, opt)
 
-  const useHighlightPre = opt.useHighlightPre && hasHighlightPre
   const lines = useHighlightPre ? null : splitFenceBlockToLines(content, context, opt, 'markup', !!highlighted)
   if (noteSource && !lines?.lineNotePlan) return renderOriginalFence(context, md, opt, slf, false)
   buildPreAttrs(context, opt, lines, preAttrs)
   const tag = isSamp && !useHighlightPre ? 'samp' : 'code'
-  if (opt.onFenceDecision) {
+  if (report) {
     emitFenceDecision(opt, context, {
       renderer: 'markup',
       useHighlightPre,

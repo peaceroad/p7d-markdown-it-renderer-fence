@@ -137,6 +137,32 @@
     const blocks = gallery.querySelectorAll(`[data-rf-palette="${name}"] pre`)
     return { name, html: Array.from(blocks, pre => pre.outerHTML).join(''), colors: snapshot(blocks) }
   })
+  const checkLineBreaks = (page, name) => {
+    // Disabled numbering, an invalid start and highlighter-owned wrappers
+    // can all forward a start without emitting a single .pre-line.
+    const pre = page.body.appendChild(page.createElement('pre'))
+    const expected = 'if (n) {\n  run()\n\n}'
+    for (const tag of ['code', 'samp']) {
+      for (const start of ['1', 'invalid']) {
+        pre.innerHTML = '<' + tag + ' data-pre-start="' + start + '">if (n) {\n' +
+          '<span class="pre-lines-emphasis">  run()\n</span>\n}</' + tag + '>'
+        const code = pre.firstElementChild
+        const selection = page.getSelection()
+        selection.selectAllChildren(code)
+        check(code.innerText === expected && selection.toString().replace(/\r\n/g, '\n') === expected,
+          name + ' ' + tag + ' whitespace without line wrappers')
+        selection.removeAllRanges()
+      }
+      pre.innerHTML = '<' + tag + ' data-pre-start="1">' +
+        expected.split('\n').map(row => '<span class="pre-line">' + row + '\n</span>').join('') +
+        '</' + tag + '>'
+      const selection = page.getSelection()
+      selection.selectAllChildren(pre.firstElementChild)
+      check(selection.toString().replace(/\r\n/g, '\n').trimEnd() === expected, name + ' numbered blank row')
+      selection.removeAllRanges()
+    }
+    pre.remove()
+  }
   for (const { name, html, colors } of presets) {
     await new Promise(resolve => {
       frame.addEventListener('load', resolve, { once: true })
@@ -144,6 +170,7 @@
         <article data-rf-background="gray">${html}${notes}</article>`
     })
     const page = frame.contentDocument
+    checkLineBreaks(page, name)
     check(snapshot(page.querySelectorAll('article > pre')) === colors, name + ' preset colors')
     // A page can choose a different scheme from the code surface.
     page.documentElement.style.colorScheme = system === 'dark' ? 'light' : 'dark'
@@ -166,6 +193,7 @@
     frame.removeAttribute('srcdoc')
   })
   const mono = frame.contentDocument
+  checkLineBreaks(mono, 'monochrome')
   const choose = sample => {
     const select = mono.querySelector('#sample')
     select.value = sample

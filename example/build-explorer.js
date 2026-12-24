@@ -11,7 +11,7 @@ import { createTopics } from './recipes.js'
 import { buildPalettePage } from './build-palettes.js'
 
 const modes = ['shiki', 'hljs', 'plain', 'shiki-mono', 'hljs-mono', 'plain-mono', 'shiki-api', 'hljs-api']
-const langs = ['javascript', 'typescript', 'python', 'sql', 'css', 'bash', 'shellsession']
+const langs = ['javascript', 'typescript', 'python', 'sql', 'css', 'bash', 'shellsession', 'html']
 const highlighter = await createExampleHighlighter({
   langs,
   themes: [rfColorShikiTheme, rfMonochromeShikiTheme, 'github-light', 'github-dark'],
@@ -150,7 +150,13 @@ function render(id, variant, mode) {
     const script = source.startsWith('```bash\n') && !options.sampLang || source.startsWith('```shell {code}')
     assert.ok(html.includes(script ? '<code ' : '<samp '), source)
   }
-  if (id === 'diagnostics') assert.ok(decision)
+  if (id === 'diagnostics') {
+    assert.ok(decision)
+    if (options.lineNoteComments) {
+      assert.deepEqual(decision.lineNotes, { status: 'skipped', reason: 'invalid-target', line: 2 })
+      assert.match(html, /\[note\]/)
+    }
+  }
   return { setup, output: intern(outputs, html), payload, decision }
 }
 

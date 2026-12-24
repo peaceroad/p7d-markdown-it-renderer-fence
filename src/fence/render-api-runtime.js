@@ -515,7 +515,8 @@ const observeCustomHighlights = (root, options = {}) => {
   }
 
   const observer = new ObserverCtor((entries) => {
-    if (isDisposed || !Array.isArray(entries)) return
+    // A notification queued before disconnect can arrive after the first hit.
+    if (isObserverStopped || !Array.isArray(entries)) return
     let shouldApply = false
     for (let i = 0; i < entries.length; i++) {
       const entry = entries[i]
@@ -537,7 +538,7 @@ const observeCustomHighlights = (root, options = {}) => {
   })
 
   const observe = () => {
-    if (isDisposed || isObserverStopped) return 0
+    if (isObserverStopped) return 0
     const targets = queryRoot.querySelectorAll(selector)
     for (const target of targets) observer.observe(target)
     return targets.length

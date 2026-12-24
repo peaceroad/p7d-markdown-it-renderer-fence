@@ -125,8 +125,8 @@ console.log('A test.')
 console.log('A test.')
 ```
 [HTML]
-<pre><code class="language-js" data-pre-start="3" style="counter-set:pre-line-number 3;" aria-label="LABEL"><span class="pre-line">console.log('A test.')</span>
-</code></pre>
+<pre><code class="language-js" data-pre-start="3" style="counter-set:pre-line-number 3;" aria-label="LABEL"><span class="pre-line">console.log('A test.')
+</span></code></pre>
 
 
 [Markdown]

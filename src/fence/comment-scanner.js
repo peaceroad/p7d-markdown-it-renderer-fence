@@ -19,7 +19,6 @@ const unsupported = new Map([
 ])
 
 const jsDelimiter = /[</'"`]/
-const simpleDivisor = /^[ \t]*[\w$.]+[);,]*[ \t]*(?:\/\/|$)/
 const heredoc = /^<<(-?)[ \t]*(["']?)([A-Za-z_]\w*)\2[ \t]*$/
 
 // A fragment, an attribute or a tag delimiter is strong evidence of JSX.
@@ -30,7 +29,18 @@ const tagHead = /<\s*[$_\p{ID_Start}][$.:\p{ID_Continue}-]*/uy
 const tagBoundary = /\s*(?:[>{<.:]|\/[>*])|\s+[$_\p{ID_Start}]/uy
 const beforeExpression = /(?:^|[^$\p{ID_Continue}])(?:return|yield|await|throw|case|default|else|do|in|of|instanceof|typeof|void|delete|new|extends)$/u
 // A control statement can be followed directly by a JSX expression.
-const controlHead = /(?:^|[^$\p{ID_Continue}])(?:if|while|for|with)\s*\(/u
+const controlHead = /(?:^|[^$\p{ID_Continue}])(?:if|while|for(?:\s+await)?|with)\s*\(/u
+// A slash or angle bracket can be an operator after a value. A control
+// statement or a keyword such as return can introduce a new expression.
+const hasLeftOperand = (line, at, controlAt) => {
+  const left = line.slice(0, at).trimEnd()
+  if (left.endsWith(')')) {
+    controlAt ??= line.search(controlHead)
+    return controlAt < 0 || controlAt >= at
+  }
+  return /[$\p{ID_Continue}\]"'`]$/u.test(left) && !beforeExpression.test(left)
+}
+
 export const mayStartMarkup = (line, at) => {
   tagHead.lastIndex = at
   if (!tagHead.test(line)) return /^<(?:!--|\s*(?:[>/]|$))/.test(line.slice(at))
@@ -42,9 +52,7 @@ export const mayStartMarkup = (line, at) => {
     if (tagBoundary.test(line)) return true
     if (!/^\s*(?:\/\/.*)?$/.test(line.slice(end))) return false
   }
-  const left = line.slice(0, at).trimEnd()
-  if (left.endsWith(')')) return controlHead.test(left)
-  return !/[$\p{ID_Continue}\]"'`]$/u.test(left) || beforeExpression.test(left)
+  return !hasLeftOperand(line, at)
 }
 
 // Inside an HTML text element even a complete <!-- ... --> may be data.
@@ -59,10 +67,20 @@ const createDelimitedScanner = (name, guard, mark, close) => {
   let element
   let tag = false
   let quote = ''
+  let inComment = false
   return line => {
     if (guard.test(line)) return null
     let start = -1
     delimiter.lastIndex = 0
+    // A multiline markup comment stays in the code. Resume scanning after
+    // its closer without treating quotes, tags or markers inside it as code.
+    if (inComment) {
+      if (line.includes('--!>')) return null
+      const end = line.indexOf(close)
+      if (end < 0) return -1
+      inComment = false
+      delimiter.lastIndex = end + close.length
+    }
     while (delimiter.test(line)) {
       const i = delimiter.lastIndex - 1
       const c = line[i]
@@ -82,7 +100,11 @@ const createDelimitedScanner = (name, guard, mark, close) => {
         return null
       } else if (c === mark[0] && line.startsWith(mark, i)) {
         const end = line.indexOf(close, i + mark.length)
-        if (end < 0) return null
+        if (end < 0) {
+          if (!markup || line.includes('--!>') || /^-?>/.test(line.slice(i + mark.length))) return null
+          inComment = true
+          return -1
+        }
         start = i
         delimiter.lastIndex = end + close.length
       } else if (markup && c === '<') {
@@ -120,6 +142,7 @@ export const createCommentScanner = ({ name, marks, close, js }) => {
     // Skip ordinary JS until a string, comment, regex or possible tag.
     const first = js && !block && !template ? line.search(jsDelimiter) : 0
     if (first < 0) return -1
+    let controlAt
     let quote = template ? '`' : ''
     for (let i = first; i < line.length; i++) {
       const c = line[i]
@@ -189,9 +212,13 @@ export const createCommentScanner = ({ name, marks, close, js }) => {
       } else if (shell && (c === '`' || c === '\\')) {
         return null
       } else if (c === '/' && (js || name === 'ruby')) {
-        // Regex literals may contain a spaced comment marker. Only accept
-        // an unambiguous simple JS divisor such as "total / count // ...".
-        if (!js || !simpleDivisor.test(line.slice(i + 1))) return null
+        // A regex can contain a spaced marker. For division, keep scanning
+        // the right operand normally, including calls and further operators.
+        if (!js) return null
+        // Check the first control head once, even in a long chain of calls
+        // separated by division. A later statement cannot affect this slash.
+        controlAt ??= line.search(controlHead)
+        if (!hasLeftOperand(line, i, controlAt)) return null
       }
     }
     // An unclosed quote could put a marker on a later line inside a string.

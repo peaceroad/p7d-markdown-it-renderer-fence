@@ -1,11 +1,11 @@
 import { sanitizeHighlightName, uniqueHighlightName } from './scope-name.js'
 import { styleToHighlightCss } from './runtime-utils.js'
 
-export const sameArray = (previous, current) => {
+export const sameArray = (previous, current, equal) => {
   if (previous === current) return true
   if (!previous || !current || previous.length !== current.length) return false
   for (let i = 0; i < current.length; i++) {
-    if (previous[i] !== current[i]) return false
+    if (equal ? !equal(previous[i], current[i]) : previous[i] !== current[i]) return false
   }
   return true
 }

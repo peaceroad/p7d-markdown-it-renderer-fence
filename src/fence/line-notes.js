@@ -3,8 +3,8 @@ import { getInfoAttr } from '../utils/attr-utils.js'
 const lineNotesRuleName = 'renderer_fence_line_notes'
 const lineNotesMetaKey = '__rendererFenceLineNotes'
 const lineNotesInstalledKey = '__rendererFenceLineNotesInstalled'
-const lineNoteHeaderReg = /^\s*([1-9]\d*)(?:\s*-\s*([1-9]\d*))?\s*[:：]\s*(.*)$/
 // Two spaces or a tab introduce continuation text, even if it contains a colon.
+const lineNoteHeaderReg = /^ ?([1-9]\d*)(?:\s*-\s*([1-9]\d*))?\s*[:：]\s*(.*)$/
 const namedHeaderReg = /^ ?([\p{L}_][\p{L}\p{M}\p{Nd}_.-]*)[ \t]*[:：]\s*(.*)$/u
 const lineNoteFenceReg = /^[ \t\n\r\f]*notes(?=$|[ \t\n\r\f{])/
 const lineNoteAttrsOnlyReg = /^\{([^{}]+)\}\s*$/
@@ -79,13 +79,14 @@ const extendTokenMapWithImmediateFollower = (token, next) => {
   if (end > token.map[1]) token.map = [start, end]
 }
 
-const installLineNotesCoreRule = (md, readComments) => {
+const installLineNotesCoreRule = (md, readComments, skipped) => {
   const installed = md[lineNotesInstalledKey]
   if (installed) {
     installed.readComments = readComments
+    installed.skipped = skipped
     return
   }
-  const config = { readComments }
+  const config = { readComments, skipped }
   md[lineNotesInstalledKey] = config
   md.core.ruler.after('block', lineNotesRuleName, (state) => {
     const sidecars = typeof state?.src === 'string' && state.src.includes('notes')
@@ -108,10 +109,16 @@ const installLineNotesCoreRule = (md, readComments) => {
           // Numeric definitions always address the unmodified source.
           const notes = parseLineNotesContent(next.content)
           if (notes) data = { notes, sidecar: next.content }
+          else if (config.skipped && /^\s*\d/.test(next.content)) {
+            data = { source: token.content, skip: { reason: 'invalid-definitions' } }
+          }
         } else if (comments && token.content.includes('[note')) {
           data = config.readComments(token, named ? next.content : null)
         }
-        if (data && (token.meta == null || typeof token.meta === 'object')) {
+        if (data?.skip) {
+          // Rejected candidates never fold a fence or change token metadata.
+          config.skipped.set(token, data)
+        } else if (data && (token.meta == null || typeof token.meta === 'object')) {
           token.meta ??= {}
           token.meta[lineNotesMetaKey] = data
           foldNext = sidecar

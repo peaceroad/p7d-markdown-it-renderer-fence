@@ -32,6 +32,6 @@ a
 b
 ```
 [HTML]
-<pre><code class="language-js" data-pre-start="0" style="counter-set:pre-line-number 0;"><span class="pre-line">a</span>
-<span class="pre-line">b</span>
-</code></pre>
+<pre><code class="language-js" data-pre-start="0" style="counter-set:pre-line-number 0;"><span class="pre-line">a
+</span><span class="pre-line">b
+</span></code></pre>

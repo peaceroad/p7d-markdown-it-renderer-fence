@@ -283,12 +283,28 @@ const noteParsers = [
   } }), 'inline-script'],
 ]
 
-// The same comparison must stay annotatable when the author renames a
-// variable, supplies an argument or changes the semicolon style.
+// An ordinary multiline HTML comment must not swallow a later annotation.
+// Markers inside the comment are part of the original code.
+for (const [md, transport] of noteParsers) {
+  const comment = '<!--\n  <textarea title="quoted">\n  example [note]\n-->'
+  const code = '<div>\n' + comment + '\n  <p>本文</p>'
+  const env = {}
+  const html = md.render(block('html', code + ' <!-- 本文を表示する。 [note] -->\n</div>'), env)
+  const display = code + '\n</div>\n'
+  assert.equal(codeOf(html), display)
+  assert.deepEqual(rangesOf(html), ['6'])
+  if (transport) assert.equal(payloadOf(html, env, transport).textLength, display.length)
+  preserve('html', '<!--\n  unclosed [note]\n<p>Hello</p> <!-- literal [note] -->', '', md)
+}
+
+// Scan both comparisons and division as expressions, regardless of the
+// right operand, subsequent operators or semicolon style.
 for (const [md, transport] of noteParsers) {
   for (const lang of ['js', 'ts']) {
     for (const expression of ['count < limit', 'count<limit', 'count() < limit', 'count(items) < limit',
-      'count(items) < limit + 1', '件数 < 上限', '件数 < limit', 'items[note] < 上限']) {
+      'count(items) < limit + 1', '件数 < 上限', '件数 < limit', 'items[note] < 上限',
+      '(total / count) * 100', 'total / (count || 1)', 'total / Math.max(count, 1)',
+      'total / 1000 / 60', '合計 / 件数', 'values[index] / getCount() + 1', 'getTotal() / count']) {
       for (const semi of ['', ';']) {
         const line = 'const ok = ' + expression + semi
         const code = 'const n = items.length // count [note]\n' + line + ' // [note:test]'
@@ -310,6 +326,24 @@ for (const [md, transport] of noteParsers) {
       }
     }
   }
+}
+
+for (const lang of ['js', 'ts']) {
+  const code = 'const x = 1 // 初期値。 [note]\nconst pct = (total / count) * 100'
+  for (const suffix of [' // 割合を求める。 [note]', '\nprint(pct) // 結果。 [note]']) {
+    const html = plain.render(block(lang, code + suffix))
+    assert.deepEqual(rangesOf(html), ['1', suffix.startsWith('\n') ? '3' : '2'])
+    assert.equal(codeOf(html), 'const x = 1\nconst pct = (total / count) * 100' +
+      (suffix.startsWith('\n') ? '\nprint(pct)' : '') + '\n')
+  }
+  for (const prefix of ['return', 'throw', 'yield', 'const re =', '() =>', 'if (ok)', 'while (ok)', 'for (const x of xs)']) {
+    preserve(lang, prefix + ' /[ // ]/.test(raw) // sample [note]', '', plain)
+  }
+  const chain = 'const ratio = ' + 'getValue() / '.repeat(256) + 'count'
+  const line = chain + '; if (ok) display(ratio)'
+  assert.equal(codeOf(plain.render(block(lang, line + ' // result [note]'))), line + '\n')
+  preserve(lang, chain + '; if (ok) /[ // ]/.test(raw) // sample [note]', '', plain)
+  preserve(lang, 'if (total / count) /[ // ]/.test(raw) // sample [note]', '', plain)
 }
 
 // JSX children and attributes are displayed text. Preserve them even in a
@@ -626,6 +660,15 @@ preserve('ts', 'x // [note:a]', 'a: a', MarkdownIt().use(api, {
 const numeric = fromComments.render(block('ts', 'x // text [note]', '1: numeric'))
 assert.equal(codeOf(numeric), 'x // text [note]\n')
 assert.match(numeric, /role="note"[^>]*>numeric<\/span>/)
+for (const indent of ['  ', '\t']) {
+  for (const head of [' 1: time', ' key: time']) {
+    const code = head.includes('key') ? 'x // [note:key]\ny' : 'x\ny'
+    const defs = head + '\n' + indent + '2:30 pm\n' + indent + '12：30\n' + indent + '2-3: text'
+    const html = plain.render(block('js', code, defs))
+    assert.deepEqual(rangesOf(html), ['1'])
+    assert.ok(html.includes('time\n2:30 pm\n12：30\n2-3: text'))
+  }
+}
 const withMark = block(' {comment-mark="#"}', '# kept\n  # 先頭 [note]\nvalue = 1')
 for (const md of [MarkdownIt().use(attrs).use(markup, { lineNoteComments: true }),
   MarkdownIt().use(api, { lineNoteComments: true }).use(attrs)]) {
@@ -808,23 +851,116 @@ const disabled = MarkdownIt().use(api, {
 })
 assert.doesNotMatch(preTag(disabled.render(block('ts', 'a', '1: note'))), /wrap-indent|text-indent/)
 
-// A provider error cannot re-enable line features through the markup renderer.
-for (const fallback of ['plain', 'markup']) {
+// Disabling line features must also skip setup and counter styles. Keep the
+// author's styles, wrapping and forwarded attributes through both fallbacks.
+for (const fallback of [null, 'plain', 'markup']) {
   const decisions = []
+  const providerAttrs = []
   const md = MarkdownIt({ highlight: code => '<span>' + code + '</span>' }).use(api, {
-    lineNoteComments: true, wrapIndent: 2, lineEndSpanThreshold: 1,
+    lineNoteComments: true, wrapIndent: 2,
+    get lineEndSpanThreshold() { assert.fail('disabled threshold') },
+    get setLineEndSpan() { assert.fail('disabled threshold alias') },
+    get lineEndSpanClass() { assert.fail('disabled spacer class') },
     onFenceDecision: event => decisions.push(event),
     customHighlight: { provider: 'custom', lineFeatureStrategy: 'disable', fallback,
-      getRanges() { throw Error('unavailable') } },
+      getRanges(code, lang, { token }) {
+        providerAttrs.push(Object.fromEntries(token.attrs))
+        if (fallback) throw Error('unavailable')
+        return []
+      } },
   })
   const code = '// original [note]\nx'
-  const html = md.render(block('js {start=2 em-lines=1 comment-mark="//"}', code, '1: <explanation>'))
+  const html = md.render(block('js {start=2 em-lines=1 comment-mark="//" style="color:red"}', code, '1: <explanation>'))
   assert.equal(codeOf(html), code + '\n')
   assert.equal(html.includes('<span>'), fallback === 'markup')
   assert.equal(html.split('1: &lt;explanation&gt;').length, 2)
+  assert.equal(providerAttrs.length, 1)
+  assert.equal(providerAttrs[0].style, 'color:red')
+  assert.equal(providerAttrs[0]['data-pre-start'], '2')
+  assert.equal(providerAttrs[0]['data-pre-line-notes'], undefined)
+  assert.equal(providerAttrs[0]['data-pre-line-numbers'], undefined)
+  assert.match(html, /data-pre-start="2".*style="color:red"/)
   assert.doesNotMatch(html, /class="pre-line|data-pre-line-notes|data-pre-wrap-indent|pre-wrapper-line-notes/)
   assert.equal(decisions.length, 1)
+  assert.equal(decisions[0].lineNotes.reason, 'line-features-disabled')
   assert.ok(decisions[0].disabledFeatures.includes('line-notes'))
+  const wrapped = md.render(block('js {start=2 wrap}', code))
+  assert.match(wrapped, /data-pre-wrap-indent="2"/)
+  assert.doesNotMatch(wrapped, /counter-set/)
+  assert.equal(codeOf(wrapped), code + '\n')
+}
+
+// Report the original source row even after removing a standalone note.
+// Enabling diagnostics must never change extraction, HTML or provider calls.
+{
+  const annotated = 'const n = 1 // count [note]'
+  const unsafe = '// intro [note]\nrun()\nconst re = /x/\n' + annotated
+  for (const renderer of [markup, api]) {
+    for (const attrsFirst of [true, false]) {
+      const md = MarkdownIt()
+      const events = []
+      if (attrsFirst) md.use(attrs)
+      md.use(renderer, {
+        lineNoteComments: true, onFenceDecision: event => events.push(event),
+        customHighlight: { provider: 'custom', getRanges: () => [] },
+      })
+      if (!attrsFirst) md.use(attrs)
+      md.render(block('js {start=1}', unsafe))
+      assert.deepEqual(events[0].lineNotes, { status: 'skipped', reason: 'ambiguous-syntax', line: 3 })
+    }
+  }
+  const badProvider = { provider: 'custom', fallback: 'markup', getRanges() { throw Error('fallback') } }
+  const off = { ...badProvider, lineFeatureStrategy: 'disable' }
+  const failed = { highlighter: { getLanguage() { throw Error('unloaded') } } }
+  for (const [source, reason, line, opts = {}, highlight] of [
+    [block('js', annotated)], [block('js', 'const a = articles[note]')],
+    [block('js', unsafe), 'ambiguous-syntax', 3],
+    [block('js', 'x // [note]'), 'invalid-marker', 1],
+    [block('js', '// intro [note]\n\nrun()'), 'invalid-target', 2],
+    [block('js', 'x // [note-end]'), 'invalid-range', 1],
+    [block('js', 'x // first [note-start]'), 'invalid-range'],
+    [block('js', 'x // [note:absent]', 'key: text'), 'invalid-definitions', 1],
+    [block('js', 'x', '1: a\n1: b'), 'invalid-definitions'],
+    [block('js', 'x', '2: missing'), 'invalid-target'],
+    [block('jsx', annotated), 'unsupported-syntax'],
+    [block('js', annotated), 'grammar-error', undefined, { lineNoteComments: failed }],
+    [block('js', annotated), 'highlighter-owned', undefined, { useHighlightPre: true }, () => ''],
+    [block('js', annotated), 'line-count-mismatch', undefined, {}, () => 'one\ntwo\n'],
+    [block('js', annotated), 'line-features-disabled', undefined, { customHighlight: off }],
+    [block('js', 'x', '1: a'), 'line-features-disabled', undefined, { customHighlight: off }],
+    [block('js', 'x', '1: a'), 'line-features-disabled', undefined, { customHighlight: off, useHighlightPre: true },
+      text => '<pre><code>' + text + '</code></pre>'],
+    [block('js', annotated), 'highlighter-owned', undefined, { customHighlight: badProvider, useHighlightPre: true },
+      text => '<pre><code>' + text + '</code></pre>'],
+    [block('js', annotated), 'line-count-mismatch', undefined, { customHighlight: badProvider }, () => 'one\ntwo\n'],
+  ]) {
+    const calls = []
+    const render = onFenceDecision => {
+      const inputs = []
+      const md = MarkdownIt(highlight ? { highlight(code) { inputs.push(code); return highlight(code) } } : {})
+        .use(opts.customHighlight ? api : markup, { lineNoteComments: true, ...opts, onFenceDecision })
+      const env = {}
+      const tokens = md.parse(source, env)
+      const html = md.renderer.render(tokens, md.options, env)
+      if (onFenceDecision) assert.equal(calls.length, tokens.length)
+      return [html, inputs]
+    }
+    assert.deepEqual(render(event => calls.push(event)), render(), source)
+    const expected = reason && { status: 'skipped', reason, ...(line && { line }) }
+    assert.deepEqual(calls[0].lineNotes, expected, source)
+    if (opts.customHighlight) assert.equal(calls[0].reason, 'provider-error')
+  }
+  const calls = []
+  const md = MarkdownIt().use(markup, { lineNoteComments: true, onFenceDecision: event => calls.push(event) })
+  const tokens = md.parse(block('js', unsafe), {})
+  const render = () => md.renderer.render(tokens, md.options, {})
+  render()
+  calls[0].lineNotes.reason = 'modified'
+  render()
+  assert.equal(calls[1].lineNotes.reason, 'ambiguous-syntax')
+  tokens[0].content = 'plain\n'
+  render()
+  assert.equal(calls[2].lineNotes, undefined)
 }
 
 // A folded definition must survive every exit, including highlighter passthrough.

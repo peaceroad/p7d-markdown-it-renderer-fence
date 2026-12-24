@@ -76,7 +76,7 @@ const getFenceHtml = (context, md, opt, slf, env) => {
   if (timings) addTimingMs(timings, 'providerMs', getNowMs() - providerStartedAt)
 
   const html = !payload && chOpt.fallback === 'markup'
-    ? renderFenceMarkup(context, md, opt.onFenceDecision ? { ...opt, onFenceDecision: null } : opt, slf)
+    ? renderFenceMarkup(context, md, opt, slf)
     : renderApiFence(context, md, opt, slf, env, payload)
   if (opt.onFenceDecision) {
     const decision = {

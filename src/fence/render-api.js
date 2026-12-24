@@ -35,8 +35,7 @@ const shouldRuntimeFallback = (reason, opt = {}) => {
 }
 
 const mditRendererFenceCustomHighlight = (md, option) => {
-  const opt = createCommonFenceOptions(md, option)
-  opt.customHighlight = normalizeCustomHighlightOpt(option?.customHighlight, md)
+  const opt = createCommonFenceOptions(md, option, normalizeCustomHighlightOpt)
 
   if (!Object.hasOwn(md, fenceTransportKey)) {
     md.core.ruler.before('block', customHighlightEnvInitRuleName, (state) => {

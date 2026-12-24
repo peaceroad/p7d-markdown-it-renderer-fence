@@ -46,10 +46,10 @@
 6
 ```
 [HTML]
-<pre><code data-pre-emphasis="3" data-pre-start="4" style="counter-set:pre-line-number 4;"><span class="pre-line">1234567890<span class="pre-lineend-spacer"></span></span>
-<span class="pre-line">2</span>
-<span class="pre-lines-emphasis"><span class="pre-line">1234567890<span class="pre-lineend-spacer"></span></span>
-</span><span class="pre-line">4</span>
-<span class="pre-line">1234567890<span class="pre-lineend-spacer"></span></span>
-<span class="pre-line">6</span>
-</code></pre>
+<pre><code data-pre-emphasis="3" data-pre-start="4" style="counter-set:pre-line-number 4;"><span class="pre-line">1234567890<span class="pre-lineend-spacer"></span>
+</span><span class="pre-line">2
+</span><span class="pre-lines-emphasis"><span class="pre-line">1234567890<span class="pre-lineend-spacer"></span>
+</span></span><span class="pre-line">4
+</span><span class="pre-line">1234567890<span class="pre-lineend-spacer"></span>
+</span><span class="pre-line">6
+</span></code></pre>

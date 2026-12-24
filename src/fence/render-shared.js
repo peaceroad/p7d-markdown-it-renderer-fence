@@ -90,7 +90,7 @@ const finalizeFenceTimings = (timings, startedAtMs) => {
   return out
 }
 
-const createCommonFenceOptions = (md, option) => {
+const createCommonFenceOptions = (md, option, normalizeProvider) => {
   const opt = {
     attrsOrder: ['class', 'id', 'data-*', 'style'],
     setHighlight: true,
@@ -118,7 +118,15 @@ const createCommonFenceOptions = (md, option) => {
   opt.omitInlineStyles = opt.omitInlineStyles === true
   if (opt.omitInlineStyles) opt.setPreWrapStyle = false
   if (opt.wrapIndent != null) opt.wrapIndent = parseNonNegativeInteger(opt.wrapIndent)
-  opt.lineEndSpanThreshold = option?.lineEndSpanThreshold ?? option?.setLineEndSpan ?? 0
+  // Apply the API policy once for the provider and both fallback renderers.
+  // Markup-only installations never load or read the provider options.
+  if (normalizeProvider) opt.customHighlight = normalizeProvider(option?.customHighlight, md)
+  opt._lineFeaturesDisabled = opt.customHighlight?.lineFeatureStrategy === 'disable'
+  if (opt._lineFeaturesDisabled) {
+    opt.setLineNumber = false
+    opt.setEmphasizeLines = false
+  }
+  opt.lineEndSpanThreshold = opt._lineFeaturesDisabled ? 0 : option?.lineEndSpanThreshold ?? option?.setLineEndSpan ?? 0
   if (opt.lineEndSpanThreshold > 0) {
     const { lineEndSpanClass = 'pre-lineend-spacer' } = option
     opt._lineEndSpanTag = `<span class="${escapeHtmlAttr(lineEndSpanClass)}"></span>`
@@ -135,6 +143,7 @@ const createCommonFenceOptions = (md, option) => {
 }
 
 const emitFenceDecision = (opt, context, data) => {
+  if (context.noteSkip) data.lineNotes = { status: 'skipped', ...context.noteSkip }
   if (context.timings) data.timings = finalizeFenceTimings(context.timings, context.fenceStartedAt)
   try {
     opt.onFenceDecision(data)
@@ -315,7 +324,7 @@ const balanceLineTags = (lines, n, line, tagStack, split) => {
 }
 
 const splitFenceBlockToLines = (content, context, opt, mode, highlighted = false) => {
-  if (opt.customHighlight?.lineFeatureStrategy === 'disable') return null
+  if (opt._lineFeaturesDisabled) return null
   const { token, startNumber, lineNumberSkipValue, lineNumberSetValue, lineNotes, timings } = context
   const needLineNumber = startNumber >= 0
   const threshold = opt.lineEndSpanThreshold
@@ -366,6 +375,15 @@ const splitFenceBlockToLines = (content, context, opt, mode, highlighted = false
     // A simple offset cannot describe displayed numbers after a reset or skip.
     const offset = needLineNumber ? startNumber - 1 : 0
     lineNotePlan = createLineNotePlan(context, lineCount, advanced ? null : offset)
+  }
+  if (lineNotes && !lineNotePlan) {
+    if (opt.onFenceDecision) context.noteSkip = { reason: mapped ? 'invalid-target' : 'line-count-mismatch' }
+    // Markup will restore the original source. Do not balance or decorate
+    // highlighted lines that cannot be used.
+    if (context.noteSource) {
+      if (timings) addTimingMs(timings, 'lineSplitMs', getNowMs() - splitStartedAt)
+      return null
+    }
   }
   let noteIndex = 0
   let nextNote = lineNotePlan?.items[0]
@@ -423,9 +441,9 @@ const splitFenceBlockToLines = (content, context, opt, mode, highlighted = false
       }
       line = openPreLine(hidden, number, note, useLabels) + line
       if (note) line += closeNote(note)
-      // Grid whitespace between rows can collapse to spaces in selections.
-      // Inside the line it preserves the original break, including blank rows.
-      if (lineNotePlan && n < last) line += breaks ? breaks[n] : '\n'
+      // Breaks between block rows can collapse in selections. Give each
+      // row its own original break, including numbered blank lines.
+      if (n < last) line += breaks ? breaks[n] : '\n'
       line += closeTag
     }
     lines[n] = line
@@ -437,16 +455,15 @@ const splitFenceBlockToLines = (content, context, opt, mode, highlighted = false
       if (start > wrapCount) break
       const open = emphasisTag(lineNotePlan?.rowCount ? end - start + 1 : 1)
       lines[start - 1] = open + lines[start - 1]
-      if (lineNotePlan) lines[end - 1] += closeTag
-      else if (end < lines.length) lines[end] = closeTag + lines[end]
-      else lines[wrapCount - 1] += closeTag
+      if (!needLineWrap && end < lines.length) lines[end] = closeTag + lines[end]
+      else lines[Math.min(end, wrapCount) - 1] += closeTag
     }
   }
-  if (breaks && !lineNotePlan) {
+  if (breaks && !needLineWrap) {
     for (let i = 0; i < last; i++) lines[i] += breaks[i]
   }
   if (groups) wrapLineNoteGroups(lines, lineNotePlan, ranges ?? [])
-  const result = lines.join(breaks || lineNotePlan ? '' : '\n')
+  const result = lines.join(breaks || needLineWrap ? '' : '\n')
   if (timings) addTimingMs(timings, 'lineSplitMs', getNowMs() - splitStartedAt)
   return { content: result, lineNotePlan }
 }
@@ -543,27 +560,36 @@ const readFenceInfo = (token, opt, unescapeAll, readOnly) => {
 // A bare samp or an unlabelled fence never calls the markup highlighter.
 const canHighlightMarkup = (md, opt, lang) => opt.setHighlight && lang && lang !== 'samp' && md.options.highlight
 
+// Attribute plugins can move raw info into token.attrs without changing
+// the language or the comment syntax. Compare only the effective inputs.
+const sameCommentInput = (cached, source, { lang, isSamp, commentMarkValue }) =>
+  cached.source === source && cached.lang === lang && cached.isSamp === isSamp &&
+  (lang || isSamp || cached.commentMarkValue === commentMarkValue)
+
 const createCommentReader = (md, opt) => {
-  const { lineNoteComments, customHighlight: ch } = opt
-  if (ch?.lineFeatureStrategy === 'disable' || !lineNoteComments ||
+  const { lineNoteComments, customHighlight: ch, _lineFeaturesDisabled: disabled } = opt
+  if ((disabled && !opt.onFenceDecision) || !lineNoteComments ||
     (lineNoteComments !== true && typeof lineNoteComments !== 'object')) return null
 
   // Identify an installation without retaining the parser or highlighter on tokens.
   const profile = {}
+  const skip = opt.onFenceDecision ? (reason, line) => ({ skip: line ? { reason, line } : { reason } }) : null
   const getHighlighter = () => lineNoteComments.highlighter || (ch?.provider === 'shiki' ? ch.highlighter : null)
   return (token, sidecar, info = readFenceInfo(token, opt, md.utils.unescapeAll, true), cached) => {
     const { lang, isSamp } = info
     const commentMarkValue = !lang && !isSamp ? info.commentMarkValue : undefined
-    if (!ch && opt.useHighlightPre && canHighlightMarkup(md, opt, lang)) return null
+    const owned = !ch && opt.useHighlightPre && canHighlightMarkup(md, opt, lang)
+    if (owned && !skip) return null
     const source = token.content
-    if (cached?.profile === profile && cached.source === source && cached.lang === lang &&
-      cached.isSamp === isSamp && cached.commentMarkValue === commentMarkValue) return cached
+    if (cached?.profile === profile && sameCommentInput(cached, source, info)) return cached
 
     // A later rule can edit the source, change the language or filter comment-mark.
     // The extractor consumes the definitions, so each retry needs a fresh map.
     const definitions = sidecar ? parseNamedNotes(sidecar) : null
-    if (sidecar != null && !definitions) return null
-    const result = resolveCommentNotes(source, info, getHighlighter, definitions)
+    const disabledReason = disabled ? 'line-features-disabled' : owned ? 'highlighter-owned' : null
+    const result = sidecar != null && !definitions
+      ? skip?.('invalid-definitions')
+      : resolveCommentNotes(source, info, getHighlighter, definitions, skip, disabledReason)
     if (!result) return null
     return { ...result, source, sidecar, profile, lang, isSamp, commentMarkValue }
   }
@@ -573,7 +599,8 @@ const installFenceRenderer = (md, opt, render) => {
   // The API init rule stays installed if this instance switches back to markup.
   if (opt.customHighlight || Object.hasOwn(md, fenceTransportKey)) md[fenceTransportKey] = opt.customHighlight?.transport
   const reader = createCommentReader(md, opt)
-  installLineNotesCoreRule(md, reader)
+  if (opt.onFenceDecision) opt._skippedNotes = new WeakMap()
+  installLineNotesCoreRule(md, reader, opt._skippedNotes)
 
   md.renderer.rules.fence = (tokens, idx, options, env, slf) => {
     // A preview can render the same parsed tokens more than once. Preserve
@@ -601,7 +628,15 @@ const prepareFenceRenderContext = (source, idx, opt, unescapeAll, reader) => {
   const info = readFenceInfo(token, opt, unescapeAll, false)
   const { lang, langAttrs, isSamp, commentMarkValue } = info
   const noteData = hasComments ? reader?.(source, cached.sidecar, info, cached) : cached
-  const lineNotes = noteData?.notes
+  const lineNotes = opt._lineFeaturesDisabled ? undefined : noteData?.notes
+  let noteSkip = noteData?.skip
+  if (opt._lineFeaturesDisabled && noteData?.notes && opt.onFenceDecision) noteSkip = { reason: 'line-features-disabled' }
+  if (!cached && opt._skippedNotes) {
+    const failed = opt._skippedNotes.get(source)
+    if (failed && (failed.profile ? sameCommentInput(failed, source.content, info) : failed.source === source.content)) {
+      noteSkip = failed.skip
+    }
+  }
   if (noteData?.content !== undefined) token.content = noteData.content
   let startNumber = -1
   let emphasisValue
@@ -707,6 +742,7 @@ const prepareFenceRenderContext = (source, idx, opt, unescapeAll, reader) => {
     preWrapValue,
     commentMarkValue,
     lineNotes,
+    noteSkip,
     notesBelow,
     noteSource: hasComments && lineNotes ? source : null,
     sidecar: cached?.sidecar,

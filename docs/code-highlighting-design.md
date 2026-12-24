@@ -126,7 +126,9 @@ For normal HTML output use markup mode. For browser ranges see [highlight.js sty
 ### Custom Provider
 
 The custom provider is an escape hatch for precomputed ranges or application-specific highlighters.
-It must still follow the same payload invariants: valid range bounds, valid scope indexes, and safe sanitized scope names.
+With a `scopes` array, each numeric scope must be a valid index into a nonempty scope name. A bad index in either a custom or highlight.js result follows the same `provider-error` policy as an out-of-bounds range. Direct string names are independent of the array.
+
+For Shiki-compatible providers, offsets are source-relative UTF-16 positions. The renderer advances over line endings even when some tokens omit their offsets. Each token must match the display source at its position before whitespace filtering or role classification.
 
 ## 6. Role Mode Policy
 
@@ -247,7 +249,7 @@ Line features must preserve safe mapping from source lines to rendered lines.
 - In HTML and XML the built-in scanner tracks attribute quotes across lines. A backslash before a closing quote is literal. Both HTML paths protect the contents of text elements such as `title`, `textarea`, `script` and `style`. A matching end tag allows a later outer HTML comment to supply a note. For ambiguous script escapes the renderer keeps the source.
 - The core rule keeps the original `token.content` and stores the display source in token metadata. The map extends through a folded definition fence. The renderer passes a separate token with the cleaned code to the provider and line features. If a later rule changes the source, language, terminal mode or effective comment prefix, the renderer checks extraction again. A failed match leaves the edited code and any folded definitions visible.
 - A single `ol.pre-line-note-layer` follows `pre`. Each `li` contains the escaped text in a target with `role="note"` and a link back to the source. The `.pre-line-content` span points to that target through `aria-describedby`. It encloses the entire annotated range when the ranges are disjoint. The adjacent `.pre-line-note-ref` is a link with no text nodes. CSS draws the leader or the circled index.
-- Use `code.textContent` or `samp.textContent` for a copy button. This preserves the UTF-16 offsets and blank lines of the displayed code. Selection and `innerText` depend on how the browser lays out block rows. Each annotated block keeps the original newline inside its `.pre-line` span, after the empty reference if present. This preserves blank rows and avoids collapse to spaces during selection in Firefox.
+- Use `code.textContent` or `samp.textContent` for a copy button. This preserves the UTF-16 offsets and blank lines of the displayed code. Selection and `innerText` depend on how the browser lays out block rows. Each block with numbered or annotated rows keeps the original newline inside its `.pre-line` span, after the empty reference if present. This preserves blank rows and avoids collapse to spaces during native selection.
 - The note index follows source order within each fence. Source coordinates in `data-pre-line-note-from` and `data-pre-line-note-to` stay independent of visible counters. IDs use the source map and token position within a document. When assembling independent renders, keep their fragment identifiers distinct.
 - With the supplied CSS, the default is a list below the block. With container queries, subgrid and typed `attr()` support, blocks at least `42.5rem` wide share row heights between wrapped code and notes. With a 16px root font that leaves 456px for the code track and 224px for notes at the 680px threshold, before padding and line numbers. The same container query controls the color scheme of the return link. End alignment lets a multiline note use the height of the wrapped code. A rule at the column edge turns up toward the first line of the note. A `.pre-line-range` and its note share one grid row. Inside each range, a local grid fits the code and reserves space for a bracket and its leader. CSS draws both on the empty reference link. Overlapping numeric ranges keep the list layout with links on their starting lines.
 - A summary and its detail share one list item. In wide layouts, `data-pre-detail-count` extends the list grid below the code. Each `data-pre-detail` selects the full-width row for one explanation. Its link returns to the summary, whose backlink returns to the code. Narrow layouts show the same nodes in order with one return link. The detail index determines placement, while the link shows the original note number.
@@ -260,10 +262,20 @@ Line features must preserve safe mapping from source lines to rendered lines.
 - Malformed sidecars stay as separate fence tokens. A folded numeric sidecar retains its raw definitions for recovery. With `lineFeatureStrategy: 'disable'`, the same recovery applies on API success and both provider fallbacks. If any start is out of bounds or no layout is possible, render the whole sidecar once as escaped text after the block and omit the layout attributes. When the start is valid, clip the end to the final line.
 - When the highlighter changes the line count, skip line-number overrides, comment marks, spacers and notes. With extracted comments, restore the current source and any folded definitions. A trailing fragment without a corresponding source line cannot start an emphasis wrapper.
 - A highlighter may return LF, CRLF or CR, including mixed line endings. Preserve these separators when adding line wrappers.
-- `useHighlightPre` passthrough disables structural line splitting by design.
+- `useHighlightPre` passthrough disables structural line splitting by design. A forwarded `data-pre-start` alone does not imply that line wrappers exist. Keep preformatted whitespace and inline emphasis until the code or sample contains actual rows.
 - `comment-mark` should avoid extra scans unless the feature is enabled and line splitting is safe.
 
-This conservative behavior is better than visually plausible but semantically wrong annotations.
+With `lineFeatureStrategy: 'disable'`, the provider still receives the original code and normalized attributes such as `data-pre-start`. The renderer omits its counter style and note layout flags from both the callback token and the HTML. Author styles and explicit wrapping remain available. If a numeric sidecar was folded, the decision reports `line-features-disabled` even when markup fallback returns its own wrapper.
+
+### Line note diagnostics
+
+The existing `onFenceDecision` callback can include `lineNotes` when a candidate was skipped. Its `status` is `skipped`. The optional `line` counts original lines in the code fence from one. A block-level failure has no line. A provider fallback and a skipped note can both appear in one decision. Diagnostics do not change the HTML or invoke another highlighter.
+
+- `ambiguous-syntax`, `unsupported-syntax` and `grammar-error` indicate an uncertain lexical context, unsupported syntax or a grammar failure.
+- `invalid-marker`, `invalid-target`, `invalid-range` and `invalid-definitions` indicate malformed or conflicting annotations, unavailable lines or unmatched definitions.
+- `highlighter-owned`, `line-features-disabled` and `line-count-mismatch` indicate that the rendering path cannot place the notes.
+
+Unmarked code and successful notes have no `lineNotes` field. Literal text can resemble a marker without being a comment. The hook does not warn on every occurrence of `[note]`.
 
 ## 9. Performance Policy
 

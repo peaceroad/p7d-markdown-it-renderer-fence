@@ -1530,6 +1530,11 @@ const runRuntimeLazyObserverTest = () => {
       assert.ok(appliedName)
       assert.ok(store.has(appliedName))
       assert.strictEqual(observerInstance.disconnected, true)
+      const firstHighlight = store.get(appliedName)
+      assert.strictEqual(lazy.observe(), 0)
+      observerInstance.trigger([{ target: runtime.blocks[0], isIntersecting: true }])
+      assert.strictEqual(store.get(appliedName), firstHighlight, 'queued intersection after once')
+      assert.deepStrictEqual(lazy.applyNow(), { appliedBlocks: 1, appliedRanges: 1 })
     })
     console.log('Test: custom-highlight-runtime-lazy-observer >>>')
     return true
@@ -2834,7 +2839,7 @@ const runApiAdvancedLineNumberTest = () => {
     const env = {}
     const markdown = '```js {start="2" line-number-skip="2" line-number-set="3:10"}\na\nb\nc\n```\n'
     const html = mdApiCustom.render(markdown, env)
-    const expected = '<pre data-pre-highlight="hl-1"><code class="language-js" data-pre-start="2" data-pre-line-number-skip="2" data-pre-line-number-set="3:10" style="counter-set:pre-line-number 2;"><span class="pre-line">a</span>\n<span class="pre-line pre-line-no-number">b</span>\n<span class="pre-line" style="counter-set:pre-line-number 10;">c</span>\n</code></pre>\n'
+    const expected = '<pre data-pre-highlight="hl-1"><code class="language-js" data-pre-start="2" data-pre-line-number-skip="2" data-pre-line-number-set="3:10" style="counter-set:pre-line-number 2;"><span class="pre-line">a\n</span><span class="pre-line pre-line-no-number">b\n</span><span class="pre-line" style="counter-set:pre-line-number 10;">c\n</span></code></pre>\n'
     assert.strictEqual(html, expected)
     assert.ok(env.rendererFenceCustomHighlights)
     assert.ok(env.rendererFenceCustomHighlights['hl-1'])
@@ -2863,7 +2868,7 @@ const runAdvancedLineNumberTaggedMarkupTest = () => {
     }).use(mditRendererFence, opt).use(mditAttrs)
 
     const markdown = '```mock {start="2" line-number-skip="2" line-number-set="3:10"}\na\nb\nc\n```\n'
-    const expected = '<pre><code class="language-mock" data-pre-start="2" data-pre-line-number-skip="2" data-pre-line-number-set="3:10" style="counter-set:pre-line-number 2;"><span class="pre-line"><span class="tok">a</span></span>\n<span class="pre-line pre-line-no-number"><span class="tok">b</span></span>\n<span class="pre-line" style="counter-set:pre-line-number 10;"><span class="tok">c</span></span>\n</code></pre>\n'
+    const expected = '<pre><code class="language-mock" data-pre-start="2" data-pre-line-number-skip="2" data-pre-line-number-set="3:10" style="counter-set:pre-line-number 2;"><span class="pre-line"><span class="tok">a</span>\n</span><span class="pre-line pre-line-no-number"><span class="tok">b</span>\n</span><span class="pre-line" style="counter-set:pre-line-number 10;"><span class="tok">c</span>\n</span></code></pre>\n'
     assert.strictEqual(mdTagged.render(markdown), expected)
     console.log('Test: advanced-line-number-tagged-markup >>>')
     return true
@@ -2881,7 +2886,7 @@ const runAdvancedLineNumberSetOverlapInvalidTest = () => {
     const html = md.render('```txt {start="1" line-number-skip="3" line-number-set="3:136"}\na\nb\nc\nd\n```\n')
     assert.ok(html.includes('data-pre-line-number-skip="3"'))
     assert.ok(html.includes('data-pre-line-number-set="3:136"'))
-    assert.ok(html.includes('<span class="pre-line pre-line-no-number">c</span>'))
+    assert.ok(html.includes('<span class="pre-line pre-line-no-number">c\n</span>'))
     assert.ok(!html.includes('counter-set:pre-line-number 136;'))
     console.log('Test: advanced-line-number-set-overlap-invalid >>>')
     return true
@@ -2944,7 +2949,7 @@ console.log('shiki-classic-final-line')
 console.log('===========================================================')
 console.log('mixed-newline-inline')
 const mixedNewlineMarkdown = '```txt {start=\"1\" comment-mark=\"#\"}\r\n# a\nline\r\n# b\n```\r\n'
-const mixedNewlineExpected = '<pre><code class=\"language-txt\" data-pre-start=\"1\" data-pre-comment-mark=\"#\" style=\"counter-set:pre-line-number 1;\"><span class=\"pre-line\"><span class=\"pre-line-comment\"># a</span></span>\n<span class=\"pre-line\">line</span>\n<span class=\"pre-line\"><span class=\"pre-line-comment\"># b</span></span>\n</code></pre>\n'
+const mixedNewlineExpected = '<pre><code class="language-txt" data-pre-start="1" data-pre-comment-mark="#" style="counter-set:pre-line-number 1;"><span class="pre-line"><span class="pre-line-comment"># a</span>\n</span><span class="pre-line">line\n</span><span class="pre-line"><span class="pre-line-comment"># b</span>\n</span></code></pre>\n'
 try {
   assert.strictEqual(md.render(mixedNewlineMarkdown), mixedNewlineExpected)
   console.log('Test: mixed-newline-inline >>>')
@@ -3018,8 +3023,8 @@ console.log('api-emphasis-options-and-fallback')
   const tokens = mdApiCustom.parse('~~~txt {start=1 em-lines="2,4-" comment-mark="#"}\nx\n~~~\n', rawEnv)
   tokens[0].content = '😀\r\n <&\rb\n\n# note'
   const html = mdApiCustom.renderer.render(tokens, mdApiCustom.options, rawEnv)
-  assert.ok(html.includes('<span class="pre-lines-emphasis"><span class="pre-line"> &lt;&amp;</span>\r</span>'))
-  assert.ok(html.endsWith('<span class="pre-lines-emphasis"><span class="pre-line"></span>\n<span class="pre-line"># note</span></span></code></pre>\n'))
+  assert.ok(html.includes('<span class="pre-lines-emphasis"><span class="pre-line"> &lt;&amp;\r</span></span>'))
+  assert.ok(html.endsWith('<span class="pre-lines-emphasis"><span class="pre-line">\n</span><span class="pre-line"># note</span></span></code></pre>\n'))
   const { scopes, ranges } = rawEnv.rendererFenceCustomHighlights['hl-1']
   const emphasis = scopes.indexOf('hl-pre-lines-emphasis')
   assert.deepStrictEqual(ranges.filter(([idx]) => idx === emphasis), [[emphasis, 4, 7], [emphasis, 10, 17]])
@@ -3197,7 +3202,7 @@ const runDisabledLineNumberNoCounterStyleTest = () => {
     assert.strictEqual(html.includes('class="pre-line"'), !useHighlightPre)
     for (const fragment of ['<pre-view>a</pre-view>', '<span title="<pre>">a</span>', '<!-- <pre> -->a']) {
       parser.options.highlight = () => fragment + '\nb\n'
-      assert.ok(parser.render(input).includes(`<span class="pre-line">${fragment}</span>`))
+      assert.ok(parser.render(input).includes(`<span class="pre-line">${fragment}\n</span>`))
     }
     if (useHighlightPre) {
       parser.options.highlight = () => '<div><pRE>a\nb\n</pRE></div>'
@@ -3260,10 +3265,10 @@ const runTrimmedHighlightLineFeatureTest = () => {
   const parser = mdit({ highlight: (code, language) => highlightjs.highlight(code, { language }).value }).use(mditRendererFence)
   const markdown = '~~~js {start=1}\n/* first\nsecond */\n~~~\n'
   const html = parser.render(markdown)
-  assert.ok(html.includes('<span class="pre-line"><span class="hljs-comment">second */</span></span>'))
+  assert.ok(html.includes('<span class="pre-line"><span class="hljs-comment">second */</span>\n</span>'))
   parser.options.highlight = () => '<span id="once"><span style="color:red">a\nb</span></span>\n'
   const nested = parser.render(markdown)
-  assert.ok(nested.includes('<span class="pre-line"><span><span style="color:red">b</span></span></span>'))
+  assert.ok(nested.includes('<span class="pre-line"><span><span style="color:red">b</span></span>\n</span>'))
   assert.strictEqual(nested.match(/id="once"/g).length, 1)
   console.log('Test: multiline-highlight-styles >>>')
 }
@@ -3272,9 +3277,9 @@ const runTrimmedHighlightLineFeatureTest = () => {
   const parser = mdit({ highlight: () => 'a\r\n# b\nc\rd' }).use(mditRendererFence)
   const html = parser.render('~~~txt {start=1 line-number-skip=2,4 line-number-set=2:5,3:0 comment-mark="#" em-lines=2-3}\na\n# b\nc\nd\n~~~\n')
   assert.ok(html.includes(
-    '<span class="pre-line">a</span>\r\n' +
-    '<span class="pre-lines-emphasis"><span class="pre-line pre-line-no-number"><span class="pre-line-comment"># b</span></span>\n' +
-    '<span class="pre-line" style="counter-set:pre-line-number 0;">c</span>\r' +
+    '<span class="pre-line">a\r\n</span>' +
+    '<span class="pre-lines-emphasis"><span class="pre-line pre-line-no-number"><span class="pre-line-comment"># b</span>\n</span>' +
+    '<span class="pre-line" style="counter-set:pre-line-number 0;">c\r</span>' +
     '</span><span class="pre-line pre-line-no-number">d</span>',
   ))
   console.log('Test: mixed-highlight-newlines >>>')
@@ -3285,7 +3290,7 @@ const runTrimmedHighlightLineFeatureTest = () => {
   for (const attrs of ['em-lines=1 data-pre-emphasis=2', 'data-pre-emphasis=1 emphasize-lines=2']) {
     const html = parser.render(`~~~js {${attrs} start=3 data-pre-start=4 pre-start=5}\na\nb\n~~~\n`)
     assert.ok(html.includes('data-pre-emphasis="2" data-pre-start="5" style="counter-set:pre-line-number 5;"'))
-    assert.ok(html.includes('<span class="pre-lines-emphasis"><span class="pre-line">b</span>'))
+    assert.ok(html.includes('<span class="pre-lines-emphasis"><span class="pre-line">b\n</span>'))
     assert.strictEqual(html.match(/data-pre-emphasis=/g).length, 1)
     assert.strictEqual(html.match(/data-pre-start=/g).length, 1)
   }

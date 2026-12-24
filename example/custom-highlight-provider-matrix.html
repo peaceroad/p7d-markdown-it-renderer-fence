@@ -101,7 +101,7 @@ pre samp {
   box-decoration-break: clone;
 }
 
-pre [data-pre-start] .pre-lines-emphasis {
+pre [data-pre-start]:where(:has(.pre-line)) .pre-lines-emphasis {
   display: block;
 }
 
@@ -196,7 +196,8 @@ pre [data-pre-start]:not([data-pre-line-numbers="false"]) .pre-line {
   background-position: calc(var(--line-number-width) + var(--line-number-rule-gap)) 0;
 }
 
-pre :is(code, samp)[data-pre-start] {
+/* A forwarded start can survive even when the renderer emits no line wrappers. */
+pre :is(code, samp)[data-pre-start]:where(:has(.pre-line)) {
   white-space: normal;
 }
 
