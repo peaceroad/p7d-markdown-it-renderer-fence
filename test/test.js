@@ -2736,7 +2736,7 @@ const runApiLineNotesTest = () => {
     assert.strictEqual(blocks.length, 2)
     for (const [, code] of blocks) {
       assert.strictEqual(code.replace(/<[^>]+>/g, ''), 'first\n😀\n\nlast\n')
-      assert.deepStrictEqual([...code.matchAll(/aria-label="(\d+)"/g)].map(match => match[1]), ['1', '2', '3'])
+      assert.deepStrictEqual([...code.matchAll(/data-pre-note-index="(\d+)"/g)].map(match => match[1]), ['1', '2', '3'])
     }
   }
   const unsafeWidth = md.render(src + '~~~notes\n1: end {width="1rem;color:red"}\n~~~\n')
@@ -3107,24 +3107,54 @@ try {
 }
 
 {
+  // The caption plugin owns each figure. Only a placed note gets an inner
+  // layout wrapper, even when an API payload follows it inside the figure.
   const markdown = [
     'Code. Logging example.', '',
     '~~~js {start=2}', 'log(1)', '~~~',
     '~~~notes', '1: message', '~~~', '',
     'Terminal. Working directory.', '',
-    '~~~samp', '$ pwd', '~~~',
+    '~~~samp', '$ pwd', '~~~', '',
+    'リスト2　記事数を表示する', '',
+    '~~~ts', 'console.log(count)', '~~~', '',
+    '端末2　実行結果', '',
+    '~~~samp {notes=below}', '42  # 件数。 [note:count]', '~~~',
+    '~~~notes', 'count: 公開記事のみ。', '~~~',
   ].join('\n')
   for (const plugins of [
     [mditFigureWithPCaption, mditRendererFence, mditAttrs],
     [mditAttrs, mditRendererFence, mditFigureWithPCaption],
   ]) {
-    const parser = mdit()
-    for (const plugin of plugins) parser.use(plugin)
-    const html = parser.render(markdown)
-    assert.match(html, /<figure class="f-pre-code">\n<figcaption>.* Logging example\.<\/figcaption>\n<div class="pre-wrapper-line-notes"/)
-    assert.ok(html.includes('<code class="language-js" data-pre-start="2" data-pre-line-notes="true"'))
-    assert.match(html, /role="note"[^>]*>message<\/span><a class="pre-line-note-back"[^>]*>1<\/a><\/li><\/ol><\/div>\n<\/figure>/)
-    assert.match(html, /<figure class="f-pre-samp">\n<figcaption>.* Working directory\.<\/figcaption>\n<pre><samp>\$ pwd\n<\/samp><\/pre>\n<\/figure>/)
+    for (const mode of ['markup', 'env', 'inline-script']) {
+      const parser = mdit()
+      const options = { lineNoteComments: true }
+      if (mode !== 'markup') {
+        options.highlightRenderer = 'api'
+        options.customHighlight = { provider: 'custom', transport: mode, getRanges: () => [] }
+      }
+      for (const plugin of plugins) parser.use(plugin, plugin === mditRendererFence ? options : undefined)
+      const env = { locale: 'ja' }
+      const html = parser.render(markdown, env)
+      const figures = [...html.matchAll(/<figure class="f-pre-(code|samp)">\n<figcaption>(.*?)<\/figcaption>\n([\s\S]*?)\n<\/figure>/g)]
+      assert.deepEqual(figures.map(m => m[1]), ['code', 'samp', 'code', 'samp'])
+      const titles = ['Logging example.', 'Working directory.', '記事数を表示する', '実行結果']
+      const bodies = figures.map(([, , caption, body], i) => {
+        assert.ok(caption.endsWith(titles[i]))
+        const script = /\n<script type="application\/json" [^>]*>.*<\/script>$/
+        assert.equal(script.test(body), mode === 'inline-script')
+        return body.replace(script, '')
+      })
+      const [codeNotes, terminal, code, terminalNotes] = bodies
+      assert.match(codeNotes, /^<div class="pre-wrapper-line-notes" data-pre-line-notes-layout="grid"[^>]*><pre[^>]*><code class="language-js" data-pre-start="2"/)
+      assert.match(codeNotes, /<\/code><\/pre><ol [^>]*>.*>message<\/span>.*<\/ol><\/div>$/)
+      assert.match(terminal, /^<pre[^>]*><samp>\$ pwd\n<\/samp><\/pre>$/)
+      assert.match(code, /^<pre[^>]*><code class="language-ts">console\.log\(count\)\n<\/code><\/pre>$/)
+      assert.match(terminalNotes, /^<div class="pre-wrapper-line-notes" data-pre-line-notes-layout="list"><pre[^>]*><samp /)
+      assert.match(terminalNotes, /<\/samp><\/pre><ol [^>]*>.*件数。.*公開記事のみ。.*<\/ol><\/div>$/)
+      assert.equal((html.match(/<figure\b/g) || []).length, 4)
+      assert.equal((html.match(/<ol class="pre-line-note-layer"/g) || []).length, 2)
+      if (mode === 'env') assert.equal(Object.keys(env.rendererFenceCustomHighlights).length, 4)
+    }
   }
   console.log('Test: figure-caption-fence-integration >>>')
 }

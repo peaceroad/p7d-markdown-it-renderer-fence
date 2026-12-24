@@ -45,7 +45,7 @@ const renderApiFence = (context, md, opt, slf, env, payload) => {
   let inlinePayloadScript = ''
 
   if (payload) {
-    const id = nextCustomHighlightId(env, opt.customHighlight.idPrefix)
+    const id = nextCustomHighlightId(env, context.idPrefix + opt.customHighlight.idPrefix)
     preAttrs.push([customHighlightPreAttr, id])
 
     if (opt.customHighlight.transport === 'env' && env && typeof env === 'object') {

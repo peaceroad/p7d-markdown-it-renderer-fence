@@ -28,6 +28,12 @@ const heredoc = /^<<(-?)[ \t]*(["']?)([A-Za-z_]\w*)\2[ \t]*$/
 const tagHead = /<\s*[$_\p{ID_Start}][$.:\p{ID_Continue}-]*/uy
 const tagBoundary = /\s*(?:[>{<.:]|\/[>*])|\s+[$_\p{ID_Start}]/uy
 const beforeExpression = /(?:^|[^$\p{ID_Continue}])(?:return|yield|await|throw|case|default|else|do|in|of|instanceof|typeof|void|delete|new|extends)$/u
+// In a TS fence require the arrow as well as the parameter list. A bare
+// <T> can still introduce a JSX child, even in a TypeScript grammar.
+// Read only a signature, which may span lines and include a callback type.
+// A quote or comment ends this check before any unrelated arrow.
+const genericArrow = /(?:(?:\s+extends\b|\s*=)[^/()"`']*)?>\s*\((?:[^/;()"`']|\([^/;()"`']*\))*\)\s*(?::[^/;()"`']+)?=>/y
+const simpleCall = /(?:^|[^$\p{ID_Continue}])([$\p{ID_Start}][$\p{ID_Continue}]*)\([$\p{ID_Continue}., \t]*\)$/u
 // A control statement can be followed directly by a JSX expression.
 const controlHead = /(?:^|[^$\p{ID_Continue}])(?:if|while|for(?:\s+await)?|with)\s*\(/u
 // A slash or angle bracket can be an operator after a value. A control
@@ -36,17 +42,28 @@ const hasLeftOperand = (line, at, controlAt) => {
   const left = line.slice(0, at).trimEnd()
   if (left.endsWith(')')) {
     controlAt ??= line.search(controlHead)
-    return controlAt < 0 || controlAt >= at
+    if (controlAt < 0 || controlAt >= at) return true
+    // A preceding control statement does not make a later call its head.
+    // Limit the search to the last call in a division chain. Nested
+    // arguments remain ambiguous and are left to a grammar.
+    const call = simpleCall.exec(left.slice(left.lastIndexOf(')', left.length - 2) + 1))
+    return !!call && call[1] !== 'await' && !controlHead.test(call[0])
   }
   return /[$\p{ID_Continue}\]"'`]$/u.test(left) && !beforeExpression.test(left)
 }
 
-export const mayStartMarkup = (line, at) => {
+export const mayStartMarkup = (line, at, tsSource, offset) => {
   tagHead.lastIndex = at
   if (!tagHead.test(line)) return /^<(?:!--|\s*(?:[>/]|$))/.test(line.slice(at))
   const end = tagHead.lastIndex
-  const typeCall = line[end] === '>' && at && /[$\p{ID_Continue}]/u.test(line[at - 1]) &&
-    /^\s*[=(]/.test(line.slice(end + 1))
+  const attached = at > 0 && /[$\p{ID_Continue}]/u.test(line[at - 1])
+  if (tsSource) {
+    // A type argument attached to a name can itself contain other types.
+    if (attached && hasLeftOperand(line, at)) return false
+    genericArrow.lastIndex = offset + end
+    if (genericArrow.test(tsSource)) return false
+  }
+  const typeCall = attached && line[end] === '>' && /^\s*[=(]/.test(line.slice(end + 1))
   if (!typeCall) {
     tagBoundary.lastIndex = end
     if (tagBoundary.test(line)) return true
@@ -120,7 +137,7 @@ const createDelimitedScanner = (name, guard, mark, close) => {
   }
 }
 
-export const createCommentScanner = ({ name, marks, close, js }) => {
+export const createCommentScanner = ({ name, marks, close, js, tsSource }) => {
   const guard = unsupported.get(name)
   const [mark, alternate] = marks
   if (close) return createDelimitedScanner(name, guard, mark, close)
@@ -133,7 +150,7 @@ export const createCommentScanner = ({ name, marks, close, js }) => {
   let delimiter
 
   // -1 means this line has no usable comment. null cancels the whole fence.
-  return line => {
+  return (line, offset) => {
     if (delimiter) {
       if ((delimiter[1] ? line.replace(/^\t+/, '') : line) === delimiter[3]) delimiter = null
       return -1
@@ -179,7 +196,7 @@ export const createCommentScanner = ({ name, marks, close, js }) => {
       }
       if (js && c === '<') {
         if (line[i + 1] === '<') i++ // shift operator
-        else if (mayStartMarkup(line, i)) return null
+        else if (mayStartMarkup(line, i, tsSource, offset)) return null
         continue
       }
       if (terminal) {

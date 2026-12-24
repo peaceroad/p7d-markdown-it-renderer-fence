@@ -342,8 +342,103 @@ for (const lang of ['js', 'ts']) {
   const chain = 'const ratio = ' + 'getValue() / '.repeat(256) + 'count'
   const line = chain + '; if (ok) display(ratio)'
   assert.equal(codeOf(plain.render(block(lang, line + ' // result [note]'))), line + '\n')
+  const controlled = 'if (ok) { ' + chain + ' }'
+  assert.equal(codeOf(plain.render(block(lang, controlled + ' // ratio [note]'))), controlled + '\n')
   preserve(lang, chain + '; if (ok) /[ // ]/.test(raw) // sample [note]', '', plain)
+  preserve(lang, 'if (ok) sum() / count; if (check(x)) /[ // ]/.test(raw) // literal [note]', '', plain)
   preserve(lang, 'if (total / count) /[ // ]/.test(raw) // sample [note]', '', plain)
+}
+
+// Each fragment has a stable namespace for navigation and API payloads.
+for (const [md, transport] of noteParsers) {
+  const tokens = md.parse(block('ts', 'const n = 1 // 数。 [note:key]', 'key: 詳細。'), {})
+  for (const prefix of ['part-1', '章2', 'part-1']) {
+    const env = { rendererFenceIdPrefix: prefix, locale: prefix === '章2' ? 'ja-JP' : 'en' }
+    const html = md.renderer.render(tokens, md.options, env)
+    const id = prefix + '-pre-line-note-1-1-1'
+    for (const ending of ['', '-ref', '-detail']) {
+      assert.ok(html.includes('id="' + id + ending + '"'))
+      assert.ok(html.includes('href="#' + id + ending + '"'))
+    }
+    assert.ok(html.includes('aria-describedby="' + id + '"'))
+    assert.ok(html.includes(prefix === '章2' ? 'aria-label="注1の詳細を読む"' : 'aria-label="Read details for note 1"'))
+    assert.equal(codeOf(html), 'const n = 1\n')
+    if (transport) {
+      assert.ok(html.includes('data-pre-highlight="' + prefix + '-hl-1"'))
+      if (transport === 'env') assert.ok(env.rendererFenceCustomHighlights[prefix + '-hl-1'])
+    }
+  }
+  assert.throws(() => md.renderer.render(tokens, md.options, { rendererFenceIdPrefix: 'bad"#' }), /rendererFenceIdPrefix/)
+  assert.ok(md.renderer.render(tokens, md.options, {}).includes('id="pre-line-note-1-1-1"'))
+
+  const range = (extra, notes = '1-2: A\n3-4: B', locale = 'en') => {
+    const html = md.render(block('ts {start=10 ' + extra + '}', 'a\nb\nc\nd', notes), { locale })
+    return [...html.matchAll(/data-pre-note-lines="([^"]+)"/g)].map(m => m[1])
+  }
+  assert.deepEqual(range('line-number-set="4:20"'), ['10–11', '2 lines'])
+  assert.deepEqual(range('line-number-set="3:20"'), ['10–11', '20–21'])
+  assert.deepEqual(range('line-number-set="2:11,4:13"'), ['10–11', '12–13'])
+  assert.deepEqual(range('line-number-skip=2 line-number-set="2:50"'), ['2 lines', '11–12'])
+  assert.deepEqual(range('line-number-skip=1-2', undefined, 'ja_JP'), ['2行分', '10–11'])
+  assert.deepEqual(range('line-number-set="3:0" notes=below', '1-4: A\n2-3: B\n3-8: C'), ['4 lines', '2 lines', '0–1'])
+  for (const attrs of ['wrap="false"', 'data-pre-wrap="false"', 'wrap pre-wrap="false"']) {
+    assert.doesNotMatch(md.render(block('ts {start=1 ' + attrs + '}', 'x')), /data-pre-wrap=|white-space: pre-wrap/)
+  }
+}
+
+{
+  const md = MarkdownIt().use(markup, {
+    omitInlineStyles: true,
+    lineNoteLabel: (kind, n, env) => kind + ' "' + env.name + '" <' + n + '>',
+  })
+  const html = md.render(block('ts {start=10 line-number-set="3:50"}', 'a\nb\nc\nd', '1-2: first\n3-4: last'),
+    { name: 'A&B', get locale() { assert.fail('custom labels own their locale') } })
+  assert.match(html, /aria-label="note &quot;A&amp;B&quot; &lt;1&gt;"/)
+  assert.match(html, /data-pre-note-lines="10–11"/)
+  assert.match(html, /data-pre-note-lines="50–51"/)
+  assert.match(html, /data-pre-line-label="51"/)
+  assert.doesNotMatch(html, /style=/)
+  assert.throws(() => MarkdownIt().use(markup, { lineNoteLabel: 'ignored' }), /lineNoteLabel/)
+}
+
+// The same TS type syntax must work with the built-in scanner and grammar.
+for (const [md, transport] of noteParsers) {
+  const statements = [
+    'interface Box<T> { readonly value: T }',
+    'type PickId<T extends Base> = Pick<T, "id">',
+    'const table: Map<string, Array<User>> = new Map()',
+    'const identity = <T>(x: T) => x',
+    'const read = <T extends Record<string, unknown>>(item: T): T => item',
+    'const get = <T extends { id: number }>(item: T) => item.id',
+    'function wrap<T extends object>(x: T): Box<T> { return { value: x } }',
+    'const rows = await load<Array<Box<User>>>()',
+    'if (active) { const avg = sum(items) / count }',
+  ]
+  for (const lang of ['ts', 'typescript']) {
+    const env = {}
+    const source = statements.map(line => line + ' // 説明 [note]').join('\n')
+    const html = md.render(block(lang + ' {start=10 em-lines=5}', source), env)
+    const display = statements.join('\n') + '\n'
+    assert.equal(codeOf(html), display)
+    assert.equal(rangesOf(html).length, statements.length)
+    if (transport) {
+      const payload = payloadOf(html, env, transport)
+      const [, start, end] = payload.ranges.find(([i]) => payload.scopes[i] === 'hl-pre-lines-emphasis')
+      assert.equal(display.slice(start, end), statements[4])
+    }
+  }
+  const multiline = [
+    'const values = <T extends Record<string, unknown>>(',
+    '  rows: T[],',
+    '  test: (row: T) => boolean,',
+    ') => rows.filter(test)',
+  ].join('\n')
+  const typed = md.render(block('ts', multiline + ' // 条件で絞る。 [note]'))
+  assert.equal(codeOf(typed), multiline + '\n')
+  assert.deepEqual(rangesOf(typed), ['4'])
+  preserve('ts', 'const el = <T>(text) // visible [note]\n</T>', '', md)
+  preserve('ts', 'const el = <T>(text) // () => visible [note]\n</T>', '', md)
+  preserve('ts', 'export default<Card>hello // visible [note]\n</Card>', '', md)
 }
 
 // JSX children and attributes are displayed text. Preserve them even in a
@@ -568,7 +663,7 @@ for (const md of [plain, fromComments, withHljs, MarkdownIt().use(api, {
   assert.deepEqual(pairs.map(m => m[2]), ['1', '3'])
   for (const [, id, index] of pairs) {
     assert.ok(html.includes('id="' + id + '-detail" tabindex="-1">'))
-    assert.ok(html.includes('href="#' + id + '" aria-label="↑ ' + index + '"'))
+    assert.ok(html.includes('href="#' + id + '" aria-label="Back to summary for note ' + index + '"'))
   }
   preserve('ts', '// [note:key]\n\nx', 'key: explanation', md)
   preserve('ts', 'x // valid [note]\ny // [note:missing]', '', md)

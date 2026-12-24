@@ -15,14 +15,18 @@ const needsList = block => {
 
 const selector = '.pre-wrapper-line-notes[data-pre-line-notes-layout="grid"]'
 
+const inactive = () => {}
+inactive.refresh = inactive
+
 export const observeLineNotes = (root = document) => {
   const blocks = [...root.querySelectorAll(selector)]
   if (root.matches?.(selector)) blocks.unshift(root)
-  if (!blocks.length) return () => {}
+  if (!blocks.length) return inactive
 
   const doc = blocks[0].ownerDocument
   const view = doc.defaultView
-  if (!view) return () => {}
+  if (!view) return inactive
+  let observer, pending, frame
   const restore = block => {
     if (block.dataset.preLineNotesLayout === 'list') block.dataset.preLineNotesLayout = 'grid'
   }
@@ -34,19 +38,24 @@ export const observeLineNotes = (root = document) => {
   const refresh = () => fit(blocks)
   doc.fonts?.addEventListener('loadingdone', refresh)
   const stop = () => {
+    observer?.disconnect()
+    if (frame != null) view.cancelAnimationFrame(frame)
+    pending?.clear()
     doc.fonts?.removeEventListener('loadingdone', refresh)
     blocks.forEach(restore)
     blocks.length = 0
   }
+  // Keep the callable cleanup API. Hosts can remeasure after changing
+  // typography or text without replacing blocks or installing an observer.
+  stop.refresh = refresh
   if (!view.ResizeObserver) {
     refresh()
     return stop
   }
 
   const widths = new WeakMap()
-  const pending = new Set()
-  let frame
-  const observer = new view.ResizeObserver(entries => {
+  pending = new Set()
+  observer = new view.ResizeObserver(entries => {
     if (!blocks.length) return
     for (const { target, contentRect } of entries) {
       // Switching layouts changes the height. Retrying on height would loop.
@@ -64,11 +73,5 @@ export const observeLineNotes = (root = document) => {
     }
   })
   blocks.forEach(block => observer.observe(block))
-  return () => {
-    if (!blocks.length) return
-    observer.disconnect()
-    if (frame != null) view.cancelAnimationFrame(frame)
-    pending.clear()
-    stop()
-  }
+  return stop
 }

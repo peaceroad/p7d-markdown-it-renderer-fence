@@ -97,6 +97,34 @@
     check(pairs.textContent === full && !pairs.querySelector('ol [style]'), 'content and geometry')
   }
 
+  const listing = doc.querySelector('#captions .preview > figure.f-pre-code')
+  const caption = listing.querySelector(':scope > figcaption')
+  const annotated = caption.nextElementSibling
+  const terminal = doc.querySelector('#captions .preview > figure.f-pre-samp')
+  check(annotated.matches('.pre-wrapper-line-notes') && annotated.firstElementChild.matches('pre') &&
+    annotated.lastElementChild.matches('ol.pre-line-note-layer'), 'code and notes share their own container')
+  check(terminal.querySelector(':scope > figcaption + pre > samp')?.textContent === '$ node count.mjs\n42\n',
+    'unannotated terminal directly follows its caption')
+  const checkCaption = wide => {
+    const pre = annotated.firstElementChild
+    const notes = annotated.lastElementChild
+    check(box(caption).bottom < box(pre).top, 'caption stays above the code')
+    check(style(notes).display === (wide ? 'grid' : 'flex'), 'captioned note layout')
+    if (wide) {
+      const lines = pre.querySelectorAll('.pre-line')
+      for (const [i, note] of [...notes.children].entries()) {
+        check(Math.abs(center(lines[i]) - center(note)) < 1, 'caption does not shift note ' + i)
+      }
+    } else check(box(notes).top >= box(pre).bottom - 1, 'captioned list follows code')
+  }
+  checkCaption(supportsGrid)
+  const captionHeight = box(caption).height
+  caption.style.maxInlineSize = '7em'
+  check(box(caption).height > captionHeight, 'caption wraps independently')
+  checkCaption(supportsGrid)
+  caption.style.removeProperty('max-inline-size')
+  await checkLinks(annotated.querySelector('code'))
+
   if (!supportsGrid) {
     checkBelow()
     check(style(list).display === 'flex' && box(list).top >= box(block.querySelector('pre')).bottom - 1, 'fallback list')
@@ -208,14 +236,40 @@
     preview.style.removeProperty('width')
     check(Math.abs(box(range).left - shortPosition) < 1 && source === code.textContent, 'range follows resize')
 
-    // The threshold follows the root font size, independently of viewport width.
+    // Local typography and the viewport can change independently.
+    const settings = doc.getElementById('settings')
+    const change = (name, value) => {
+      settings.elements[name].value = value
+      settings.dispatchEvent(new doc.defaultView.Event('change'))
+    }
+    preview.style.width = '680px'
+    change('base-size', '18px')
+    check(style(list).display === 'flex', 'local 18px base')
+    preview.style.width = '765px'
+    check(style(list).display === 'grid', 'local 42.5em threshold')
+    change('base-size', '16px')
+    change('code-font-size', '15px')
+    change('anchor-font-size', '16px')
+    change('row-height', '1.7em')
+    change('column-width', '16em')
+    check(style(single).fontSize === '15px' && style(list.firstElementChild).fontSize === '16px', 'independent sizes')
+    check(Math.abs(parseFloat(style(single).lineHeight) - 27.2) < 0.1 &&
+      style(single).lineHeight === style(list.firstElementChild).lineHeight, 'common line height')
+    check(Math.abs(box(list).width - 256) < 1 && code.textContent === source, 'local column width')
+    settings.reset()
+    await tick()
+    const example = doc.querySelector('#types .preview')
+    check(example.querySelector('[data-pre-note-lines="10–11"]') && example.querySelector('code').textContent.includes('Record<string, unknown>'), 'TS note and numbering reset')
+    check(example.querySelector('.pre-line-note-ref').getAttribute('aria-label') === '注1を読む', 'localized link label')
+
+    // With inherited type the threshold also follows the root font size.
     const root = doc.documentElement
     const priorSize = root.style.fontSize
     root.style.fontSize = '18px'
     preview.style.width = '680px'
     check(style(list).display === 'flex', 'larger type keeps narrow code in the list layout')
     preview.style.width = '765px'
-    check(style(list).display === 'grid' && code.textContent === source, '42.5rem at 18px')
+    check(style(list).display === 'grid' && code.textContent === source, '42.5em at 18px')
     root.style.fontSize = priorSize
     preview.style.removeProperty('width')
 
@@ -263,8 +317,20 @@
     doc.fonts.dispatchEvent(new doc.defaultView.Event('loadingdone'))
     await tick()
     check(tall.dataset.preLineNotesLayout === 'grid', 'font load rechecks a fixed width')
+    tall.style.setProperty('--line-note-code-font-size', '15px')
+    tall.style.setProperty('--line-note-anchor-font-size', '16px')
+    stop.refresh()
+    check(tall.dataset.preLineNotesLayout === 'grid', 'one line at different font sizes')
+    tall.style.setProperty('--line-note-anchor-font-size', '24px')
+    stop.refresh()
+    check(tall.dataset.preLineNotesLayout === 'list', 'fixed-width resize to large type')
+    tall.style.removeProperty('--line-note-code-font-size')
+    tall.style.removeProperty('--line-note-anchor-font-size')
+    stop.refresh()
+    check(tall.dataset.preLineNotesLayout === 'grid', 'fixed-width resize back to normal')
     body.data = originalNote
     stop()
+    stop.refresh()
     fit.click()
     await tick()
     await tick()
@@ -282,6 +348,8 @@
     await tick()
     check(code.textContent === source && box(list).top >= box(block.querySelector('pre')).bottom - 1, 'narrow list')
     checkBelow()
+    checkCaption(false)
+    await checkLinks(annotated.querySelector('code'))
     await checkLinks(pairedCode)
     checkSelection()
     await checkLinks()
@@ -289,6 +357,7 @@
     await tick()
     check(style(list).display === 'grid' && code.textContent === source, 'wide again')
     await checkDetails()
+    checkCaption(true)
     check(tall.dataset.preLineNotesLayout === 'list', 'tall note after resize')
     await checkLinks()
   }

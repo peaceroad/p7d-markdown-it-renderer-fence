@@ -20,6 +20,11 @@ const marked = citation
   .replace('  }', '  } // [note-end]')
   .replace('+ title', '+ title // Keep the original author order. [note]')
 const noteInfo = 'typescript {start=1 em-lines=5-7 wrap}'
+export const typeNotes = fence('typescript {start=10 line-number-set="4:20" wrap}',
+  `const keys = <T extends Record<string, unknown>>(row: T) => // 列名を取り出す。 [note-start]
+  Object.keys(row) // [note-end]
+const rows: Array<Record<string, string>> = readRows() // 各行を読み込む。 [note]
+const names = rows.map(keys) // 行ごとに列名を求める。 [note]`)
 export const articleNotes = fence('typescript {start=1 wrap}',
   `const titles = articles.filter(article => article.published).map(article => article.title.trim()).filter(title => title.length > 0) // 公開記事から空でないタイトルを集める。 [note:titles]
 const count = titles.length // 記事数を確定する。 [note:count]
@@ -267,6 +272,7 @@ const count = articles.length // 下書きはここまでに除外済み。`,
       choice(['SQL', 'SQL'], fence('sql {wrap}', 'SELECT title, pages\nFROM books\nWHERE pages > 300  -- 長編に絞る。 [note]\nORDER BY title;'), notes),
       choice(['CSS', 'CSS'], fence('css {wrap}', '.book {\n  max-width: 60ch; /* 行の長さを制限する。 [note] */\n}'), notes),
       choice(['No language', '言語なし'], fence(' {comment-mark="#" wrap}', '# 表示件数を制限する。 [note]\nlimit = 12'), notes),
+      choice(['TypeScript', 'TypeScript'], typeNotes, notes),
       choice(['JavaScript', 'JavaScript'], fence('js {wrap}', 'const x = 1 // 初期値。 [note]\nconst pct = (total / count) * 100 // 割合を求める。 [note]'), notes),
       choice(['HTML', 'HTML'], fence('html {wrap}', '<div>\n  <!--\n    既存のコメント\n  -->\n  <p>本文</p> <!-- 本文を表示する。 [note] -->\n</div>'), notes),
     ]),

@@ -58,9 +58,9 @@ const unsafeLines = new Map([
 
 // A TS grammar can parse JSX tags as type assertions. Ignore literal angle
 // brackets in strings and comments, but distrust a possible tag in code.
-const containsMarkup = (line, { tokens }) => tokens.some(({ startIndex, scopes }) =>
-  line[startIndex] === '<' && mayStartMarkup(line, startIndex) &&
-  !scopes.some(s => s.startsWith('string.') || s.startsWith('comment.')))
+const containsMarkup = (line, { tokens }, tsSource, offset) => tokens.some(({ startIndex, scopes }) =>
+  line[startIndex] === '<' && !scopes.some(s => s.startsWith('string.') || s.startsWith('comment.')) &&
+  mayStartMarkup(line, startIndex, tsSource, offset))
 
 const isContinuation = (code, name) => code.endsWith('\\') ||
   (name === 'powershell' && code.endsWith('`'))
@@ -104,7 +104,7 @@ const commentAtEnd = (line, tokens, syntax, start) => {
 
 // Resolve the grammar only after discovery. An unavailable grammar must
 // preserve the source even if a less precise scanner could handle it.
-export const createCommentDetector = ({ name, marks }, getHighlighter, markerPrefix) => {
+export const createCommentDetector = ({ name, marks }, getHighlighter, markerPrefix, source) => {
   let grammar
   if (name && name !== 'samp') {
     const highlighter = getHighlighter()
@@ -118,7 +118,8 @@ export const createCommentDetector = ({ name, marks }, getHighlighter, markerPre
   if (!marks) return null
   const js = name === 'javascript' || name === 'typescript'
   const close = name === 'css' ? '*/' : name === 'html' || name === 'xml' ? '-->' : ''
-  const syntax = { name, marks, grammar, js, close }
+  const tsSource = name === 'typescript' ? source : null
+  const syntax = { name, marks, grammar, js, close, tsSource }
   // TextMate can assign an HTML comment scope inside a text element.
   const scanLine = name && (!grammar || name === 'html') ? createCommentScanner(syntax) : null
   const unsafeLine = js ? jsSeparators : unsafeLines.get(name)
@@ -127,14 +128,14 @@ export const createCommentDetector = ({ name, marks }, getHighlighter, markerPre
 
   // Each call advances exactly one line of lexical state. null means
   // unsafe, false means ordinary source, otherwise return { code, body }.
-  const read = (line, needsTarget) => {
+  const read = (line, needsTarget, offset) => {
     if (unsafeLine?.test(line)) return null
-    const start = scanLine ? scanLine(line) : 0
+    const start = scanLine ? scanLine(line, offset) : 0
     if (start === null) return null
     const scan = grammar?.tokenizeLine(line, stack)
     if (grammar) {
       if (!scan || scan.stoppedEarly) return null
-      if (js && line.includes('<') && containsMarkup(line, scan)) return null
+      if (js && line.includes('<') && containsMarkup(line, scan, tsSource, offset)) return null
       stack = scan.ruleStack
     }
 

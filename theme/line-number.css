@@ -32,11 +32,11 @@ pre :is(code, samp)[data-pre-start]:where(:has(.pre-line)) {
   white-space: normal;
 }
 
-pre:not([data-pre-wrap]) :is(code, samp)[data-pre-start] .pre-line {
+pre:not([data-pre-wrap="true"]) :is(code, samp)[data-pre-start] .pre-line {
   white-space: pre;
 }
 
-pre[data-pre-wrap] :is(code, samp)[data-pre-start] .pre-line {
+pre[data-pre-wrap="true"] :is(code, samp)[data-pre-start] .pre-line {
   white-space: break-spaces;
   overflow-wrap: anywhere;
 }

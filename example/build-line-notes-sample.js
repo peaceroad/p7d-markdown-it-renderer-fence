@@ -1,7 +1,8 @@
 import { comparisonNav } from './comparison-nav.js'
-import { articleNotes } from './recipes.js'
+import { articleNotes, typeNotes } from './recipes.js'
 import { writeFileSync } from 'node:fs'
 import MarkdownIt from 'markdown-it'
+import figureWithPCaption from '@peaceroad/markdown-it-figure-with-p-caption'
 import hljs from 'highlight.js'
 import { createExampleHighlighter } from './build-shiki.js'
 import rendererFence from '@peaceroad/markdown-it-renderer-fence/markup-highlight'
@@ -165,6 +166,12 @@ function formatAuthors(book?: Book) {
 ~~~`,
   },
   {
+    id: 'types',
+    title: 'TypeScript generics and a numbering reset',
+    lang: 'ja',
+    source: typeNotes,
+  },
+  {
     title: 'Comments on plain sample output',
     lang: 'ja',
     source: `~~~samp
@@ -175,34 +182,48 @@ dist/assets/book.css  # [note-end]
 Finished in 1.2s
 ~~~`,
   },
+  {
+    id: 'captions',
+    title: 'Captions on code and terminal output',
+    lang: 'ja',
+    source: `リスト1　公開記事の件数を表示する
+
+~~~typescript {start=1 wrap}
+const published = articles.filter(isPublished) // 下書きを除く。 [note]
+console.log(published.length) // 公開記事の件数を出力する。 [note]
+~~~
+
+端末1　実行結果
+
+~~~samp
+$ node count.mjs
+42
+~~~`,
+  },
 ]
 
 const shiki = await createExampleHighlighter({ langs: ['typescript', 'python'], themes: [rfColorShikiTheme] })
 const md = MarkdownIt({
   highlight: (code, lang) => shiki.codeToHtml(code, { lang, theme: rfColorShikiTheme.name }),
-}).use(rendererFence, { omitInlineStyles: true, lineNoteComments: { highlighter: shiki } })
+}).use(figureWithPCaption)
+  .use(rendererFence, { omitInlineStyles: true, lineNoteComments: { highlighter: shiki } })
 
 const withHljs = MarkdownIt({
   highlight: (code, language) => hljs.highlight(code, { language }).value,
 }).use(rendererFence, { omitInlineStyles: true, lineNoteComments: true })
 const plain = MarkdownIt().use(rendererFence, { omitInlineStyles: true, lineNoteComments: true })
 
-// Keep distinct fragment IDs for every preview, including alternate renderers.
-const tokens = md.parse(samples.map(sample => sample.source).join('\n\n'), {})
-if (tokens.length !== samples.length) throw new Error('Expected one folded fence per sample')
-const renderPreview = (renderer, i, lang) => {
-  const html = renderer.renderer.rules.fence(tokens, i, renderer.options, {}, renderer.renderer).trimEnd()
-  return `<div class="preview"${lang ? ` lang="${lang}"` : ''}>${html}</div>
-  <details><summary>HTML</summary><pre><code>${md.utils.escapeHtml(html)}</code></pre></details>`
-}
+// Each preview is a separate render, with stable IDs even when the source repeats.
 const sections = samples.map(({ id, title, lang, source }, i) => {
-  let preview = renderPreview(md, i, lang)
+  const compare = (renderer, engine) => {
+    const env = { locale: lang, rendererFenceIdPrefix: (id || 'example-' + (i + 1)) + '-' + engine }
+    const html = renderer.render(source, env).trimEnd()
+    if (!html.includes('<div class="pre-wrapper-line-notes"')) throw new Error('Expected line notes in ' + title)
+    return `<div class="preview"${lang ? ` lang="${lang}"` : ''}>${html}</div>
+  <details><summary>HTML</summary><pre><code>${md.utils.escapeHtml(html)}</code></pre></details>`
+  }
+  let preview = compare(md, 'shiki')
   if (i === 0) {
-    const compare = renderer => {
-      const parsed = renderer.parse(source, {})
-      if (parsed.length !== 1) throw new Error('Expected folded comment notes')
-      return renderPreview(renderer, tokens.push(parsed[0]) - 1, lang)
-    }
     preview = `<fieldset>
     <legend>Highlighting</legend>
     <input type="radio" name="engine" id="shiki" checked> <label for="shiki">Shiki</label>
@@ -210,8 +231,8 @@ const sections = samples.map(({ id, title, lang, source }, i) => {
     <input type="radio" name="engine" id="plain"> <label for="plain">None</label>
     <input type="checkbox" id="indent"> <label for="indent">Indent wrapped lines (4ch)</label>
     <div class="render-shiki">${preview}</div>
-    <div class="render-hljs">${compare(withHljs)}</div>
-    <div class="render-plain">${compare(plain)}</div>
+    <div class="render-hljs">${compare(withHljs, 'hljs')}</div>
+    <div class="render-plain">${compare(plain, 'plain')}</div>
   </fieldset>`
   }
   return `<section${id ? ` id="${id}"` : ''}>
@@ -247,11 +268,28 @@ const page = `<!doctype html>
   #indent:checked ~ div { --line-note-wrap-indent: 4ch; }
   #shiki:not(:checked) ~ .render-shiki, #hljs:not(:checked) ~ .render-hljs, #plain:not(:checked) ~ .render-plain { display: none; }
   .preview { font-size: 1rem; margin-block-end: 0.75rem; }
-  .preview pre { font-size: 0.975rem; line-height: 1.7; }
+  #captions figure { margin: 0; min-inline-size: 0; }
+  #captions figure + figure { margin-block-start: 1.5rem; }
+  #captions figcaption { line-height: 1.5; font-weight: 600; text-wrap: pretty; }
+  #captions figcaption > span { color: var(--rf-accent); }
+  #captions figcaption + :is(pre, .pre-wrapper-line-notes) { margin-block-start: 0.5rem; }
+  .settings {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 0.8rem 1.25rem;
+    margin-block-start: 1rem;
+    padding-block: 1rem;
+    border-block: 1px solid var(--rf-code-border);
+  }
+  .settings label { display: grid; gap: 0.25rem; color: inherit; font-size: 0.875rem; }
+  .settings :is(select, button) { font: inherit; padding: 0.3em 0.5em; }
+  .settings button { cursor: pointer; }
+  .settings output { flex-basis: 100%; font: 0.875rem/1.5 monospace; white-space: pre-wrap; }
   #compact:checked ~ section .preview { max-inline-size: 25rem; }
   summary { width: fit-content; padding: 0.25em 0; font-size: 0.9rem; }
   details pre { margin-block: 0.5rem 1rem; font-size: 0.875rem; white-space: pre-wrap; overflow-wrap: anywhere; }
-  @media print { input, label, details { display: none; } }
+  @media print { .settings, input, label, details { display: none; } }
 </style>
 <link rel="stylesheet" href="./comparison-nav.css">
 </head>
@@ -262,14 +300,50 @@ ${comparisonNav('notes')}
 <p>Follow a leader to its note. A number beside a summary links to the full explanation below the code. In a narrow column, the same list keeps each summary with its detail. Select the matching number to return.</p>
 <input id="compact" type="checkbox"> <label for="compact">Preview in a narrow column</label>
 <label hidden><input id="fit" type="checkbox"> Move notes below when they would add space between lines</label>
+<form id="settings" class="settings">
+  <label>Base size
+    <select name="base-size"><option value="">Inherit</option><option>14px</option><option>15px</option><option>16px</option><option>18px</option><option>20px</option></select>
+  </label>
+  <label>Code
+    <select name="code-font-size"><option value="">Inherit</option><option>14px</option><option>15px</option><option>16px</option><option>18px</option></select>
+  </label>
+  <label>Side notes
+    <select name="anchor-font-size"><option value="">Inherit</option><option>14px</option><option>15px</option><option>16px</option><option>18px</option></select>
+  </label>
+  <label>Line height
+    <select name="row-height"><option value="">Auto</option><option>1.4em</option><option>1.55em</option><option>1.7em</option><option>1.9em</option></select>
+  </label>
+  <label>Note column
+    <select name="column-width"><option value="">Auto</option><option>14em</option><option>16em</option><option>18em</option><option>21em</option><option>40%</option></select>
+  </label>
+  <button type="reset">Reset</button>
+  <output></output>
+</form>
 ${sections.join('\n')}
 </main>
 <script>
+  const settings = document.getElementById('settings')
+  const main = document.querySelector('main')
+  let stop
+  const update = () => {
+    const css = []
+    for (const [key, value] of new FormData(settings)) {
+      const name = '--line-note-' + key
+      main.style.setProperty(name, value)
+      if (value) css.push('  ' + name + ': ' + value + ';')
+    }
+    const base = parseFloat(getComputedStyle(main.querySelector('.pre-wrapper-line-notes')).fontSize)
+    settings.querySelector('output').textContent = 'Side notes from ' + +(42.5 * base).toFixed(1) + 'px (42.5em)' +
+      (css.length ? '\\n.pre-wrapper-line-notes {\\n' + css.join('\\n') + '\\n}' : '')
+    stop?.refresh()
+  }
+  settings.onchange = update
+  settings.onreset = () => queueMicrotask(update)
+  update()
   if (location.protocol !== 'file:') {
     window.notesReady = import('../src/entry/line-notes-runtime.js').then(({ observeLineNotes }) => {
       const fit = document.getElementById('fit')
       fit.parentNode.hidden = false
-      let stop
       fit.onchange = () => {
         stop?.()
         stop = fit.checked ? observeLineNotes(document) : null

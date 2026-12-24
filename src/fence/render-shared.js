@@ -11,9 +11,9 @@ import {
   parseNamedNotes,
 } from './line-notes.js'
 import { resolveCommentNotes } from './comment-notes.js'
-import { createLineNotePlan } from './line-note-layout.js'
+import { createLineNotePlan, createRangeLabeler } from './line-note-layout.js'
 import {
-  closeNote, emphasisTag, openNote, preLineHasEndNoteClass,
+  closeNote, createNoteLabel, emphasisTag, openNote, preLineHasEndNoteClass,
   renderAnnotatedFence, renderUnplacedNotes, wrapLineNoteGroups,
 } from './render-line-notes.js'
 
@@ -101,6 +101,7 @@ const createCommonFenceOptions = (md, option, normalizeProvider) => {
     wrapIndent: null,
     useHighlightPre: false,
     lineNoteComments: false,
+    lineNoteLabel: null,
     onFenceDecision: null,
     onFenceDecisionTiming: false,
     sampLang: 'shell,console',
@@ -130,6 +131,9 @@ const createCommonFenceOptions = (md, option, normalizeProvider) => {
   if (opt.lineEndSpanThreshold > 0) {
     const { lineEndSpanClass = 'pre-lineend-spacer' } = option
     opt._lineEndSpanTag = `<span class="${escapeHtmlAttr(lineEndSpanClass)}"></span>`
+  }
+  if (opt.lineNoteLabel != null && typeof opt.lineNoteLabel !== 'function') {
+    throw new TypeError('lineNoteLabel must be a function')
   }
   if (typeof opt.onFenceDecision !== 'function') opt.onFenceDecision = null
   opt.onFenceDecisionTiming = !!(opt.onFenceDecision && opt.onFenceDecisionTiming)
@@ -394,6 +398,7 @@ const splitFenceBlockToLines = (content, context, opt, mode, highlighted = false
   // Ordinary numbering starts at 1 in CSS. For custom sequences, explicit
   // labels also work in browsers with only string-valued attr().
   const useLabels = needLineNumber && opt.omitInlineStyles && (startNumber !== 1 || !!sets?.length)
+  const labelThrough = advanced && lineNotePlan?.hasRanges ? createRangeLabeler(lineNotePlan.items) : null
   let nextLabel = startNumber
   let skipIndex = 0
   let skip = skipRanges?.[0]
@@ -429,9 +434,13 @@ const splitFenceBlockToLines = (content, context, opt, mode, highlighted = false
       if (skip && n >= skip[1]) skip = skipRanges[++skipIndex]
       const hidden = skip && n + 1 >= skip[0]
       let number = hidden ? undefined : sets?.[n]
-      if (useLabels && !hidden) {
-        number ??= nextLabel
-        nextLabel = number + 1
+      if (labelThrough && (hidden || (number != null && number !== nextLabel))) {
+        labelThrough(n, nextLabel, hidden)
+      }
+      if ((useLabels || labelThrough) && !hidden) {
+        const visible = number ?? nextLabel
+        if (useLabels) number = visible
+        nextLabel = visible + 1
       }
       let note = null
       if (nextNote && nextNote.from === n + 1) {
@@ -440,7 +449,7 @@ const splitFenceBlockToLines = (content, context, opt, mode, highlighted = false
         nextNote = lineNotePlan.items[++noteIndex]
       }
       line = openPreLine(hidden, number, note, useLabels) + line
-      if (note) line += closeNote(note)
+      if (note) line += closeNote(note, lineNotePlan.noteLabel)
       // Breaks between block rows can collapse in selections. Give each
       // row its own original break, including numbered blank lines.
       if (n < last) line += breaks ? breaks[n] : '\n'
@@ -449,6 +458,7 @@ const splitFenceBlockToLines = (content, context, opt, mode, highlighted = false
     lines[n] = line
   }
 
+  if (labelThrough) labelThrough(wrapCount, nextLabel)
   if (ranges && !groups) {
     for (const [start, end] of ranges) {
       // A trailing fragment without a matching source line cannot start a wrapper.
@@ -489,12 +499,12 @@ const orderTokenAttrs = (token, opt) => {
   if (token.attrs?.length > 1) token.attrs.sort(opt._compareAttrs)
 }
 
-const buildPreAttrs = ({ preWrapValue, wrapEnabled, wrapIndent }, opt, lines, attrs = []) => {
+const buildPreAttrs = ({ wrapEnabled, wrapIndent }, opt, lines, attrs = []) => {
   const hasAttrs = attrs.length > 0
-  if (preWrapValue !== undefined) {
+  if (wrapEnabled) {
     const wrap = hasAttrs && attrs.find(attr => attr[0] === 'data-pre-wrap')
-    if (wrap) wrap[1] = preWrapValue
-    else attrs.push(['data-pre-wrap', preWrapValue])
+    if (wrap) wrap[1] = 'true'
+    else attrs.push(['data-pre-wrap', 'true'])
   }
   // The note column can wrap code even without an explicit wrap attribute.
   const indentEnabled = wrapIndent != null && (wrapEnabled || !!lines?.lineNotePlan)
@@ -609,6 +619,14 @@ const installFenceRenderer = (md, opt, render) => {
     const attrs = token.attrs
     try {
       const context = prepareFenceRenderContext(token, idx, opt, md.utils.unescapeAll, reader)
+      if (context.lineNotes || opt.customHighlight) {
+        const prefix = env?.rendererFenceIdPrefix
+        if (prefix != null && (typeof prefix !== 'string' || /[^\p{L}\p{N}_.-]/u.test(prefix))) {
+          throw new TypeError('rendererFenceIdPrefix must contain only letters, numbers, underscores, dots or hyphens')
+        }
+        context.idPrefix = prefix ? prefix + '-' : ''
+      }
+      if (context.lineNotes) context.noteLabel = createNoteLabel(opt.lineNoteLabel, env)
       return render(context, md, opt, slf, env)
     } finally {
       token.attrs = attrs
@@ -644,7 +662,6 @@ const prepareFenceRenderContext = (source, idx, opt, unescapeAll, reader) => {
   let lineNumberSetValue
   let wrapEnabled = false
   let notesBelow = false
-  let preWrapValue
   let wrapIndent = opt.wrapIndent
   const attrNormalizeStartedAt = timingEnabled ? getNowMs() : 0
 
@@ -691,8 +708,7 @@ const prepareFenceRenderContext = (source, idx, opt, unescapeAll, reader) => {
         case 'data-pre-wrap':
         case 'wrap':
         case 'pre-wrap':
-          if (name === 'data-pre-wrap') preWrapValue = val
-          if (val === '' || val === 'true') wrapEnabled = true
+          wrapEnabled = val === '' || val === 'true'
           continue
       }
 
@@ -722,7 +738,6 @@ const prepareFenceRenderContext = (source, idx, opt, unescapeAll, reader) => {
       // Notes still need line wrappers, even with an inactive start attribute.
       token.attrSet('data-pre-line-numbers', 'false')
     }
-    if (wrapEnabled) preWrapValue = 'true'
   }
 
   if (timingEnabled) addTimingMs(timings, 'attrNormalizeMs', getNowMs() - attrNormalizeStartedAt)
@@ -739,7 +754,6 @@ const prepareFenceRenderContext = (source, idx, opt, unescapeAll, reader) => {
     lineNumberSetValue,
     wrapEnabled,
     wrapIndent,
-    preWrapValue,
     commentMarkValue,
     lineNotes,
     noteSkip,

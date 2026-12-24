@@ -91,6 +91,17 @@
     check(color(0) === 'rgb(255, 0, 0)' && color(1) === 'rgb(0, 0, 255)', 'distinct computed colors')
     check([...CSS.highlights.get(name(1))][0].toString() === 'b', 'styled terminal range')
   }
+  const firstPre = targets[0].parentElement
+  firstPre.removeAttribute('data-pre-highlight')
+  paint(true)
+  check(!name(0) && CSS.highlights.get(name(1)).size === 1, 'clear an inactive sibling')
+  firstPre.dataset.preHighlight = 'a'
+  paint(true)
+  targets[0].replaceWith(targets[0].cloneNode(true))
+  paint(true)
+  check(firstPre.dataset.preHighlightApplied && name(1), 'preserve the replacement registration')
+  firstPre.firstElementChild.replaceWith(targets[0])
+  paint(true)
   styled.a.scopeStyles = []
   paint(true)
   check(name(0) === 'tone' && name(1) !== 'tone' && style().sheet.cssRules.length === 1, 'free external scope')

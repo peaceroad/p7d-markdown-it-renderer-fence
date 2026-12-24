@@ -7,44 +7,41 @@ Default mode is **markup**. Custom Highlight API mode is available for advanced 
 ## Install
 
 ```bash
-npm i @peaceroad/markdown-it-renderer-fence markdown-it markdown-it-attrs
+npm i @peaceroad/markdown-it-renderer-fence markdown-it
 ```
-
-Install a highlighter separately when you need syntax highlighting, for example `highlight.js` or `shiki`.
 
 ## Quick Start (Markup Mode)
 
 ```js
 import MarkdownIt from 'markdown-it'
-import markdownItAttrs from 'markdown-it-attrs'
-import hljs from 'highlight.js'
 import rendererFence from '@peaceroad/markdown-it-renderer-fence/markup-highlight'
 
+const md = MarkdownIt().use(rendererFence)
+const html = md.render('~~~ts {start=1 em-lines=2}\nconst n = 1\nconsole.log(n)\n~~~')
+```
+
+Load a [preset stylesheet](#entry-points) such as `@peaceroad/markdown-it-renderer-fence/theme/rf-color-syu.css` to see the line numbers and emphasis. The renderer reads fence attributes directly. You can also use `markdown-it-attrs` if your document needs attributes on other elements.
+
+### highlight.js in Markup Mode
+
+Install `highlight.js` to add syntax colors. Keep the imports above and replace the `md` initialization.
+
+```js
+import hljs from 'highlight.js'
+
 const md = MarkdownIt({
-  html: true,
-  langPrefix: 'language-',
-  highlight: (code, lang) => {
-    if (lang && hljs.getLanguage(lang)) {
-      try {
-        return hljs.highlight(code, { language: lang }).value
-      } catch (e) {}
-    }
-    return md.utils.escapeHtml(code)
-  },
-})
-  .use(markdownItAttrs)
-  .use(rendererFence)
+  highlight: (code, lang) => lang && hljs.getLanguage(lang)
+    ? hljs.highlight(code, { language: lang }).value
+    : '',
+}).use(rendererFence)
 ```
 
 ### Shiki in Markup Mode
 
-Preload the languages you render, then return Shiki HTML from `md.options.highlight`.
+Install `shiki` and preload the languages you render. Returning an empty string lets the renderer escape unknown languages.
 
 ```js
-import MarkdownIt from 'markdown-it'
-import markdownItAttrs from 'markdown-it-attrs'
 import { createHighlighter } from 'shiki'
-import rendererFence from '@peaceroad/markdown-it-renderer-fence/markup-highlight'
 
 const highlighter = await createHighlighter({
   themes: ['github-light'],
@@ -52,18 +49,14 @@ const highlighter = await createHighlighter({
 })
 
 const md = MarkdownIt({
-  html: true,
-  langPrefix: 'language-',
-  highlight: (code, lang) => {
+  highlight(code, lang) {
     try {
-      return highlighter.codeToHtml(code, { lang: lang || 'text', theme: 'github-light' })
-    } catch (e) {
-      return md.utils.escapeHtml(code)
+      return highlighter.codeToHtml(code, { lang, theme: 'github-light' })
+    } catch {
+      return ''
     }
   },
-})
-  .use(markdownItAttrs)
-  .use(rendererFence)
+}).use(rendererFence)
 ```
 
 ## Entry Points
@@ -145,7 +138,7 @@ index.js
 
 ### Wrapped lines
 
-The default adds no indentation to a soft wrap. To indent just the continuation rows of one block, set `wrap-indent` in units of `ch` (the width of a zero in the current font).
+Enable wrapping with `{wrap}`. The spellings `wrap`, `pre-wrap` and `data-pre-wrap` take the last supplied value. An empty value or `true` enables wrapping. The default adds no indentation to a soft wrap. To indent just the continuation rows of one block, set `wrap-indent` in units of `ch` (the width of a zero in the current font).
 
 ~~~md
 ```ts {wrap wrap-indent=2}
@@ -172,7 +165,7 @@ import rendererFence from '@peaceroad/markdown-it-renderer-fence/markup-highligh
 const md = MarkdownIt().use(rendererFence, { lineNoteComments: true })
 ```
 
-With [highlight.js](#quick-start-markup-mode), keep your existing `highlight` callback and add the same option to `.use(rendererFence, …)`. The callback receives the code after extraction. For hybrid API output, set `lineNoteComments` at the top level alongside `customHighlight`. If another plugin wraps `md.renderer.rules.fence`, it must call the installed renderer to include folded definitions. Return an empty string from the highlight callback for unknown languages so that unmatched `notes` blocks remain readable.
+With [highlight.js](#highlightjs-in-markup-mode), keep your existing `highlight` callback and add the same option to `.use(rendererFence, …)`. The callback receives the code after extraction. For hybrid API output, set `lineNoteComments` at the top level alongside `customHighlight`. If another plugin wraps `md.renderer.rules.fence`, it must call the installed renderer to include folded definitions. Return an empty string from the highlight callback for unknown languages so that unmatched `notes` blocks remain readable.
 
 The built-in scanner uses the fence language and checks common string and comment boundaries. It leaves the fence intact when it encounters syntax it cannot safely interpret, such as Python triple quotes or a YAML block scalar. For more complex code, use a numeric sidecar or pass a loaded [Shiki instance](#shiki-in-markup-mode) as `lineNoteComments: { highlighter }`. The Shiki API provider reuses its highlighter automatically when enabled.
 
@@ -226,6 +219,16 @@ Missing, unused or duplicate definitions, unmatched ranges and competing targets
 Supported forms include `//` in JavaScript, TypeScript, C, C++, C#, Java, Go, Rust and PHP, `#` in Python, shell scripts, PowerShell, Ruby, YAML, TOML and PHP, and `--` in Lua and SQL. Clojure, MATLAB, Visual Basic and free-form Fortran use `;`, `%`, `'` and `!` respectively. HTML and XML accept `<!-- text [note] -->` and CSS accepts `/* text [note] */` on a single line. A tag override such as `ts {samp}` keeps the language’s comment syntax.
 
 Code such as `const article = articles[note]` stays intact. With `const article = articles[note] // Select the article. [note]`, only the marked comment moves to the note. A literal comment that ends in the same syntax is indistinguishable from an intentional annotation. Use [numbered definitions](#notes-by-line-number) when you need to preserve it.
+
+In a `ts` or `typescript` fence, attached type arguments and generic arrow functions can carry notes. The [TypeScript example](example/line-notes-sample.html#types) combines a constrained parameter, a nested type and a numbering reset.
+
+~~~md
+```ts
+const keys = <T extends Record<string, unknown>>(row: T) => Object.keys(row) // Collect field names. [note]
+```
+~~~
+
+A bare angle-bracket assertion such as `<User>value` can look like JSX text. Use `value as User` or a numbered definition if extraction is skipped.
 
 For JSX and TSX, label the fence `jsx` or `tsx` and use [numbered definitions](#notes-by-line-number). Both languages keep all comment markers intact, including `//` in JSX text and `{/* … */}` in an expression. In HTML, a marked HTML comment after `</script>` or `</style>` can supply a note. Content inside those elements stays literal. Use numbered definitions to annotate the embedded JavaScript or CSS.
 
@@ -285,11 +288,72 @@ Count source lines from 1, even with `start`, skipped numbers or resets. A numer
 
 If a starting line is missing, the renderer preserves the entire list of definitions as escaped text below the block. It does the same when the highlighter owns the wrapper, changes the number of lines or API line features are disabled. A range that starts in the block and ends past the last line stops at the last line.
 
+A list shows the visible start and end of a range when its numbers are consecutive. A skip or reset outside the range leaves its label intact. If the range crosses a numbering gap, the list shows how many code lines it covers.
+
+#### Code and terminal captions
+
+The optional [markdown-it-figure-with-p-caption](https://www.npmjs.com/package/@peaceroad/markdown-it-figure-with-p-caption) plugin places a caption on a code listing or terminal transcript. Install it separately and use it with the [markup renderer](#quick-start-markup-mode).
+
+```js
+import figureWithPCaption from '@peaceroad/markdown-it-figure-with-p-caption'
+
+const md = MarkdownIt()
+  .use(figureWithPCaption)
+  .use(rendererFence, { lineNoteComments: true })
+```
+
+~~~md
+リスト1　公開記事の件数を表示する
+
+```typescript {start=1 wrap}
+const published = articles.filter(isPublished) // 下書きを除く。 [note]
+console.log(published.length) // 公開記事の件数を出力する。 [note]
+```
+~~~
+
+Without notes, `pre` follows `figcaption` directly. With notes, `div.pre-wrapper-line-notes` follows the caption and contains `pre` and one `ol`. A caption can wrap independently of the code and note rows. The same structure works for `samp`.
+
+To give the two forms the same spacing, style the body immediately after the caption. The [live example](example/line-notes-sample.html#captions) shows an annotated listing followed by a terminal transcript.
+
+```css
+figure:is(.f-pre-code, .f-pre-samp) > figcaption + :is(pre, .pre-wrapper-line-notes) {
+  margin-block-start: 0.5rem;
+}
+```
+
+#### Combining renders and naming links
+
+When assembling chapters in one page, pass a unique, stable `rendererFenceIdPrefix` in each render's environment. Use letters, digits, dots, underscores or hyphens. The renderer adds a hyphen after the prefix. Omitting it preserves the original IDs for a single document.
+
+```js
+const html = chapters.map(({ id, source }) =>
+  md.render(source, { rendererFenceIdPrefix: id, locale: 'ja' })
+).join('\n')
+```
+
+The prefix applies to note links, descriptions, detail targets and Custom Highlight API block IDs. For API mode, use the `inline-script` transport or combine the separately collected payload maps before emitting one aggregate script.
+
+Link labels and range counts use Japanese for `env.locale` values such as `ja` or `ja-JP`, and English by default. To supply your own text, pass `lineNoteLabel(kind, n, env)` to the plugin. Return plain text for each kind. The renderer escapes it for HTML. For `note`, `back`, `more` and `summary`, `n` is the note number. For `lines`, it is the number of source lines in a discontinuously numbered range.
+
 #### Layout
 
 The preset uses a numbered list below the code in narrow columns, for overlapping numeric ranges and when you specify `{notes=below}` on the code fence. Add `wrap` to wrap long code in the list layout. Select a number to follow the note or return to the code.
 
-Notes can appear on the right when the block is at least `42.5rem` wide and the browser supports container queries, row subgrids and [typed `attr()`](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Values/attr). The threshold scales with the root font size, from 680px at 16px to 765px at 18px. The leader starts after the last wrapped character and turns up to the start of a multiline note. Each range has its own bracket. A summary stays beside the code and its numbered link points to the full explanation below.
+Notes can appear on the right when the block is at least `42.5em` wide and the browser supports container queries, row subgrids and [typed `attr()`](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Values/attr). The threshold follows the local base size, from 680px at 16px to 765px at 18px. The leader starts after the last wrapped character and turns up to the start of a multiline note. Each range has its own bracket. A summary stays beside the code and its numbered link points to the full explanation below.
+
+Set the scale on a document, section or individual wrapper. Try the controls in the [responsive example](example/line-notes-sample.html) and copy the generated CSS.
+
+```css
+article {
+  --line-note-base-size: 1rem;
+  --line-note-code-font-size: 0.9375em;
+  --line-note-anchor-font-size: 1em;
+  --line-note-row-height: 1.65em;
+  --line-note-column-width: 16em;
+}
+```
+
+The base size inherits the surrounding text size by default. At a 16px base, this example uses 15px code, 16px side notes, a shared 26.4px line height and a 256px note column. Specify the row height as a length. The default is `1.55em`, with a minimum of `1.25em` of each line's own type size to accommodate larger text. The default column is `clamp(14em, 32%, 21em)`. The column stays within 45% of the block. A definition's `width` limits its text within that column. Use `--line-note-font-size` and `--line-note-line-height` for the list and details below the code.
 
 CSS alone can expand a row when the note is taller than its code. To keep code spacing even, write a short summary, set `{notes=below}` or load this optional browser helper after inserting the HTML and CSS.
 
@@ -297,6 +361,7 @@ CSS alone can expand a row when the note is taller than its code. To keep code s
 import { observeLineNotes } from '@peaceroad/markdown-it-renderer-fence/line-notes-runtime'
 
 const stop = observeLineNotes(document)
+// Call stop.refresh() after changing type sizes or note text at a fixed width.
 // Call stop() before replacing the content, then observe the new blocks.
 ```
 
@@ -325,6 +390,7 @@ For emitted HTML contracts and visual samples, see the files listed in [Docs and
 | --- | --- |
 | `attrsOrder` | output attribute order; supports `data-*` wildcard |
 | `setHighlight` | call `md.options.highlight` when available |
+| `lineNoteLabel` | optional plain-text formatter for [note links and range counts](#combining-renders-and-naming-links) |
 | `lineNoteComments` | extract [experimental line notes](#line-notes-experimental) from comments with `true` or supply `{ highlighter }` to use Shiki grammars. Defaults to `false` |
 | `setLineNumber` | enable line wrapping when `start` / `line-number-start` is valid |
 | `setEmphasizeLines` | enable `em-lines` / `emphasize-lines` |
@@ -352,7 +418,7 @@ Line features fail closed when highlighter output line counts do not match sourc
 | `highlightRenderer` | dispatcher mode: `markup`, `api`, or `custom-highlight-api` |
 | `customHighlight.provider` | `shiki`, `hljs`, or `custom` |
 | `customHighlight.highlighter` | Shiki highlighter with synchronous `codeToTokens` |
-| `customHighlight.hljsHighlight` | highlight.js-style function for the `hljs` provider |
+| `customHighlight.hljsHighlight` | highlight.js-style function for the `hljs` provider. Return the result, HTML or ranges. An empty string or empty range array intentionally leaves text unstyled. Invalid results such as `undefined` and `{}` use the `provider-error` policy. |
 | `customHighlight.getRanges` | synchronous custom range provider |
 | `customHighlight.theme` | Shiki theme name or `{ light, dark, default? }` |
 | `customHighlight.shikiScopeMode` | `auto`, `color`, `semantic`, or `role` |
@@ -366,7 +432,7 @@ For detailed API-mode styling, runtime, role-mode, and payload guidance, see [Cu
 
 ## Custom Highlight API Mode
 
-API mode renders escaped code text and emits payload ranges. Call the runtime in the browser to apply syntax colors and comment marks.
+API mode renders escaped code text and emits payload ranges. The smaller DOM can help interactive pages. Compare the compressed HTML including the payload against markup on your own samples. Repeated markup can compress particularly well. For CSS-managed Shiki roles that only set text color, try `shikiRoleSkipWhitespace: true` to reduce the number of ranges. Keep the default when standalone spaces and tabs need their own decorations. Call the runtime in the browser to apply syntax colors and comment marks.
 
 With `em-lines`, markup and hybrid API output both wrap each merged group of lines in `.pre-lines-emphasis`. The preset draws a rule in the leading margin, even before the runtime runs. Regenerate existing API HTML when upgrading the preset CSS to get this wrapper.
 
@@ -374,7 +440,6 @@ With numbering or line notes, each `.pre-line` includes its own original line br
 
 ```js
 import MarkdownIt from 'markdown-it'
-import markdownItAttrs from 'markdown-it-attrs'
 import { createHighlighter } from 'shiki'
 import rendererFenceApi, {
   renderCustomHighlightPayloadScript,
@@ -390,8 +455,7 @@ const highlighter = await createHighlighter({
   langs: ['javascript', 'typescript', 'json'],
 })
 
-const md = MarkdownIt({ html: true })
-  .use(markdownItAttrs)
+const md = MarkdownIt()
   .use(rendererFenceApi, {
     customHighlight: createRfColorShikiRoleCustomHighlightOptions({
       highlighter,

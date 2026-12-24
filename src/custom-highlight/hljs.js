@@ -161,7 +161,10 @@ const createRangesFromHljsResult = (result, lang, text) => {
   const html = typeof result === 'string' ? result : result?.value
   if (typeof html !== 'string' || !html) {
     if (emitterError) throw emitterError
-    return []
+    // The markdown-it callback can explicitly decline via an empty string.
+    // A valid emitter without scopes also represents unstyled text.
+    if (html === '' || emitter) return []
+    throw new TypeError('highlight.js must return HTML, a highlight result or ranges')
   }
   // Plaintext may have no scopes. If spans exist, try the HTML in case a
   // changed emitter kept its text leaves but no longer exposed scope names.

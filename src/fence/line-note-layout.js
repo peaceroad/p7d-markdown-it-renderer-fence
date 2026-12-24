@@ -5,7 +5,25 @@ const getLineNoteIdPrefix = (token, idx) => {
   return `pre-line-note-${mapStart}-${tokenIndex}`
 }
 
-export const createLineNotePlan = ({ lineNotes, token, idx, notesBelow }, maxLine, numberOffset) => {
+const rangeLabel = ({ from, to }, offset) => (from + offset) + '–' + (to + offset)
+
+// A reset or skipped number ends a run of consecutive visible labels.
+// Resolve all ranges starting in that run, including overlapping notes,
+// in one forward pass. A range crossing a break keeps its line count.
+export const createRangeLabeler = items => {
+  let cursor = 0
+  let first = 1
+  return (end, nextNumber, skipped) => {
+    const offset = nextNumber - end - 1
+    while (cursor < items.length && items[cursor].from <= end) {
+      const note = items[cursor++]
+      if (note.from >= first && note.to > note.from && note.to <= end) note.rangeLabel = rangeLabel(note, offset)
+    }
+    first = end + (skipped ? 2 : 1)
+  }
+}
+
+export const createLineNotePlan = ({ lineNotes, token, idx, notesBelow, idPrefix, noteLabel }, maxLine, numberOffset) => {
   if (maxLine <= 0) return null
   // The parsed notes can be rendered again. Sort and replace entries only in this copy.
   const items = lineNotes.slice()
@@ -21,7 +39,8 @@ export const createLineNotePlan = ({ lineNotes, token, idx, notesBelow }, maxLin
 
   // References follow the source, independently of displayed line numbers.
   if (needsSort) items.sort((a, b) => a.from - b.from)
-  const noteIdPrefix = getLineNoteIdPrefix(token, idx)
+  const noteIdPrefix = idPrefix + getLineNoteIdPrefix(token, idx)
+  let hasRanges = false
   let overlap = false
   let collapsed = 0
   let groups = null
@@ -43,7 +62,8 @@ export const createLineNotePlan = ({ lineNotes, token, idx, notesBelow }, maxLin
     }
     items[i] = item
     if (to > from) {
-      if (numberOffset != null) item.rangeLabel = (from + numberOffset) + '–' + (to + numberOffset)
+      hasRanges = true
+      if (numberOffset != null) item.rangeLabel = rangeLabel(item, numberOffset)
       if (!overlap) {
         groups ??= []
         groups.push(item)
@@ -52,5 +72,5 @@ export const createLineNotePlan = ({ lineNotes, token, idx, notesBelow }, maxLin
     }
   }
   // Overlaps use the list layout with a reference at each start line.
-  return { items, rowCount: overlap || notesBelow ? 0 : maxLine - collapsed, groups: overlap ? null : groups }
+  return { items, hasRanges, noteLabel, rowCount: overlap || notesBelow ? 0 : maxLine - collapsed, groups: overlap ? null : groups }
 }

@@ -3,11 +3,19 @@
 .pre-wrapper-line-notes {
   --_note-ink: var(--line-note-label-color, var(--rf-accent, currentColor));
   --_note-stroke: color-mix(in srgb, currentColor 72%, transparent);
+  /* One local scale for the width threshold, column and shared line box. */
+  font-size: var(--line-note-base-size, inherit);
+  line-height: var(--line-note-row-height, 1.55em);
   min-inline-size: 0;
+}
+
+:where(.pre-wrapper-line-notes > pre) {
+  font-size: var(--line-note-code-font-size, inherit);
 }
 
 .pre-wrapper-line-notes > pre {
   margin: 0;
+  overflow: auto;
 }
 
 .pre-wrapper-line-notes > pre:where(:not([data-pre-wrap-indent])) {
@@ -18,7 +26,7 @@
   --_note-rows: attr(data-pre-row-count type(<integer>));
   container: rf-line-notes / inline-size;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) min(45%, var(--line-note-column-width, clamp(14rem, 32%, 21rem)));
+  grid-template-columns: minmax(0, 1fr) min(45%, var(--line-note-column-width, clamp(14em, 32%, 21em)));
 }
 
 [data-pre-line-notes-layout] > pre {
@@ -112,7 +120,7 @@
 }
 
 .pre-line-note-ref::after {
-  content: attr(aria-label);
+  content: attr(data-pre-note-index);
 }
 
 .pre-line-note-back {
@@ -156,7 +164,7 @@
 
 /* Share rows, including their actual wrapped heights. Each note stays in flow. */
 @supports (grid-template-rows: subgrid) and (grid-row: span attr(data-pre-row-span type(<integer>))) {
-  @container rf-line-notes (min-width: 42.5rem) {
+  @container rf-line-notes (min-width: 42.5em) {
     /* Only the side column sits over the code surface. Keep the return
        link on its scheme at the same breakpoint, including inverted samp. */
     @media screen {
@@ -177,6 +185,9 @@
       --_rule: 1px solid var(--line-note-border-color, var(--_note-stroke));
       padding-inline-start: 1rem;
       overflow: visible;
+      /* In line-height, 1lh resolves against the parent, even with a
+         different font size. Leave room for unusually large glyphs. */
+      line-height: max(1.25em, 1lh);
     }
 
     .pre-wrapper-line-notes pre > :is(code, samp),
@@ -303,7 +314,7 @@
       align-self: end;
       color: var(--line-note-color, var(--rf-line-note-fg, inherit));
       font-size: var(--line-note-anchor-font-size, 1em);
-      line-height: var(--line-note-anchor-line-height, 1.55);
+      line-height: var(--line-note-anchor-line-height, max(1.25em, 1lh));
     }
 
     .pre-line-note:not([data-pre-line-note-label*="-"]):not([data-pre-detail])::before,
@@ -367,6 +378,8 @@
       grid-row-end: calc(var(--_note-rows) + 2 + attr(data-pre-detail type(<integer>)));
       grid-template: subgrid / subgrid;
       column-gap: normal;
+      font-size: inherit;
+      line-height: inherit;
     }
 
     .pre-line-note-summary {
@@ -375,6 +388,8 @@
 
     .pre-line-note-detail {
       display: grid;
+      font-size: var(--line-note-font-size, 1em);
+      line-height: var(--line-note-line-height, 1.6);
       grid-template-columns: max-content minmax(0, 1fr);
       gap: 0.55rem;
       grid-column: 1 / -1;

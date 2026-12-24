@@ -83,18 +83,25 @@ const invalidateChangedBlocks = (blocks, records) => {
   }
 }
 
-const sameBlockNodes = (previous, current) => {
-  if (previous.size !== current.size) return false
-  for (const node of current.keys()) {
-    if (!previous.has(node)) return false
-  }
-  return true
-}
-
 const updateBlockObserver = (state, blocks, Observer) => {
   const previous = state.blocks
   state.blocks = blocks
-  if (!Observer || (state.observer && sameBlockNodes(previous, blocks))) return
+  // A pre can stop matching the selector while its siblings stay active.
+  // Replacing only its code child must keep the new child's registration.
+  let retired
+  if (previous) {
+    for (const [node, { pre }] of previous) {
+      if (blocks.get(node)?.pre !== pre) {
+        retired ??= new Set()
+        retired.add(pre)
+      }
+    }
+    if (retired) {
+      for (const { pre } of blocks.values()) retired.delete(pre)
+      for (const pre of retired) pre.removeAttribute(customHighlightAppliedAttr)
+    }
+  }
+  if (!Observer || (state.observer && !retired && previous.size === blocks.size)) return
   state.observer?.disconnect()
   if (!blocks.size) return
   state.observer ??= new Observer(records => invalidateChangedBlocks(state.blocks, records))
@@ -270,6 +277,7 @@ const applyCustomHighlights = (root, options = {}) => {
     if (!pre) continue
     const blockId = getCustomHighlightBlockId(pre)
     if (!blockId) {
+      pre.removeAttribute(customHighlightAppliedAttr)
       if (emitDiag) emitDiag({ type: 'block-skip', reason: 'missing-block-id' })
       continue
     }

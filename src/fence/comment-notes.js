@@ -57,7 +57,7 @@ const extractCommentNotes = (source, definitions, lastMarker, { read, allowRange
       offset = end + 1
     }
     const line = source.slice(begin, end)
-    const comment = read(line, !!pending)
+    const comment = read(line, !!pending, begin)
     if (comment === null) return skip?.(pending ? 'invalid-target' : 'ambiguous-syntax', lineNumber)
     const suffix = comment && noteSuffix.exec(comment.body)
     if (!suffix) {
@@ -123,7 +123,7 @@ export const resolveCommentNotes = (source, info, getHighlighter, definitions, s
   if (disabledReason) return skip?.(disabledReason)
   if (!syntax) return skip?.('unsupported-syntax')
   try {
-    const detector = createCommentDetector(syntax, getHighlighter, markerPrefix)
+    const detector = createCommentDetector(syntax, getHighlighter, markerPrefix, source)
     if (!detector) return skip?.('unsupported-syntax')
     return extractCommentNotes(source, definitions, lastMarker, detector, skip)
   } catch {

@@ -85,6 +85,24 @@ assert.deepEqual(names(from('<span class="hljs-title function_">a<span>b</span>c
 assert.deepEqual(names(from('<span class="hljs-built_in">echo</span>', 'echo')), [['hl-hljs-built_in', 0, 4]])
 assert.deepEqual(names(from(hljs.highlight('plain\n', { language: 'plaintext' }), 'plain')), [])
 assert.deepEqual(names(from('', 'plain')), [])
+assert.deepEqual(names(from([], 'plain')), [])
+for (const bad of [undefined, null, {}, { value: 42 }]) {
+  assert.throws(() => from(bad), /highlight\.js must return/)
+  for (const fallback of ['plain', 'markup']) {
+    const events = []
+    const md = MarkdownIt({ highlight }).use(rendererFence, {
+      highlightRenderer: 'api',
+      onFenceDecision: event => events.push(event),
+      customHighlight: { provider: 'hljs', fallback, hljsHighlight: () => bad },
+    })
+    const { html, payload } = render(md, 'js', 'const x = 1')
+    assert.equal(payload, undefined)
+    assert.equal(html.includes('hljs-keyword'), fallback === 'markup')
+    assert.equal(events.length, 1)
+    assert.equal(events[0].reason, 'provider-error')
+    assert.equal(events[0].fallback, fallback)
+  }
+}
 
 // In-bounds offsets can still select different source characters. Respect the
 // existing provider-error policy and discard all ranges from a failed attempt.
