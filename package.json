@@ -36,7 +36,8 @@
     ]
   },
   "scripts": {
-    "test": "node test/test.js && node test/line-note-comments.test.js && node test/custom-highlight/provider-contract.test.js && node test/custom-highlight/highlightjs.test.js && node test/theme/contrast-check.js && node test/custom-highlight/provider-role-coverage.test.js && node test/custom-highlight/provider-role-holdout-parity.test.js && node test/custom-highlight/provider-matrix-audit.js && node -e \"console.log('Passed all test.')\"",
+    "test": "node test/test.js && node test/attrs-integration.test.js && node test/line-note-comments.test.js && node test/custom-highlight/provider-contract.test.js && node test/custom-highlight/highlightjs.test.js && node test/theme/contrast-check.js && node test/custom-highlight/provider-role-coverage.test.js && node test/custom-highlight/provider-role-holdout-parity.test.js && node test/custom-highlight/provider-matrix-audit.js && node -e \"console.log('Passed all test.')\"",
+    "test:attrs": "node test/attrs-integration.test.js",
     "test:provider:contract": "node test/custom-highlight/provider-contract.test.js && node test/custom-highlight/highlightjs.test.js",
     "test:provider:role": "node test/custom-highlight/provider-role-coverage.test.js",
     "test:provider:role:holdout": "node test/custom-highlight/provider-role-holdout-parity.test.js",
@@ -62,12 +63,13 @@
   "repository": "https://github.com/peaceroad/p7d-markdown-it-renderer-fence",
   "license": "MIT",
   "devDependencies": {
+    "@peaceroad/markdown-it-attrs": "^5.0.1-p7d.2",
     "@peaceroad/markdown-it-figure-with-p-caption": "^0.24.0",
     "@peaceroad/markdown-it-footnote-here": "^0.8.1",
     "apca-w3": "0.1.9",
     "highlight.js": "^11.13.0",
-    "markdown-it": "^15.1.0",
+    "markdown-it": "^15.2.1",
     "markdown-it-attrs": "^5.0.1",
-    "shiki": "^4.6.1"
+    "shiki": "^4.8.2"
   }
 }

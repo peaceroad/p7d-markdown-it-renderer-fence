@@ -60,7 +60,7 @@ In markup mode:
 
 Design rules:
 
-- For a named language, pass the remaining fence info to `md.options.highlight` as the third argument. Preserve internal whitespace and decode escapes and entities with the active markdown-it instance. Attributes already consumed by `markdown-it-attrs` are available on the token.
+- For a named language, pass the remaining fence info to `md.options.highlight` as the third argument. Preserve internal whitespace and decode escapes and entities with the active markdown-it instance. Attributes consumed by either attrs package are available on the token.
 - Do not require a package-specific highlighter helper for normal markup mode.
 - Treat `<samp>` as an output semantics decision, not as a syntax language. Use `sampLang` for site-wide terminal defaults and `{samp}` / `{code}` for per-fence overrides.
 - If `useHighlightPre` passes through highlighter-owned `<pre><code>`, structural line features must be skipped.
@@ -68,6 +68,14 @@ Design rules:
 - Attribute parsing should be conservative; unusual highlighter wrapper HTML should fall back safely.
 
 Markup mode is the right choice when the output needs to work in static environments or when the host page already has highlighter CSS.
+
+### Fence attributes
+
+Use one group after the language. For `js {start=7} {#demo}`, only `#demo` supplies attributes. With the default delimiters, either attrs plugin consumes the final group and passes the remaining info to the renderer. The earlier group stays in the highlighter's third argument. An empty attribute list can mean that filtering rejected every attribute.
+
+The core rule `renderer_fence_attr_groups` runs before `inline`. It trims trailing whitespace after a final `}` so attrs sees the delimiter. When a closing brace precedes more info, the rule remembers the original info by token identity. This lets the renderer recognize a remaining prefix without inspecting private rules or calling filters again. Render the tokens returned by `md.parse()` on the same instance to preserve this information.
+
+Without an attrs plugin, the built-in parser reads the last brace group. Repeated classes and CSS modules accumulate. The last value wins for a repeated ID or start number. A companion's filters apply only to syntax it consumes. If the companion uses custom delimiters, a standalone `{…}` group still uses the built-in parser. For consistent filtering, use the default delimiters and double-quoted values. Upstream 5.0.1 can retain the match position of global and sticky regular expressions across renders.
 
 ## 4. Custom Highlight API Mode
 

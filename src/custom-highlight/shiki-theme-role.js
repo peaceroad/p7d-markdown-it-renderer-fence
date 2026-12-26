@@ -2,6 +2,10 @@ const freezeScopeGroups = (groups) => Object.freeze(Object.fromEntries(
   Object.entries(groups).map(([key, scopes]) => [key, Object.freeze(scopes.slice())]),
 ))
 
+// Newer Rust grammars moved these type names out of entity.name.type.
+// Keep the broader storage.type scope for declarations such as let and struct.
+const rustPrimitiveTypeScopes = Object.freeze(['storage.type.numeric.rust', 'storage.type.primitive.rust'])
+
 const rendererFenceShikiThemeScopeGroups = freezeScopeGroups({
   comment: [
     'comment',
@@ -57,6 +61,7 @@ const rendererFenceShikiThemeScopeGroups = freezeScopeGroups({
   type: [
     'entity.name.class',
     'entity.name.type',
+    ...rustPrimitiveTypeScopes,
     'entity.name.namespace',
     'support.class',
     'support.type',
@@ -171,6 +176,7 @@ const resolveRendererFenceShikiThemeRoleBucket = (lowerScopeCandidates) => {
 }
 
 export {
+  rustPrimitiveTypeScopes,
   rendererFenceShikiThemeScopeGroups,
   resolveRendererFenceShikiThemeRoleBucket,
 }

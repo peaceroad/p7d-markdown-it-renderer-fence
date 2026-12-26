@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import mdit from 'markdown-it'
-import mditAttrs from 'markdown-it-attrs'
+import mditAttrs from '@peaceroad/markdown-it-attrs'
 import { createHighlighter } from 'shiki'
 
 import mditRendererFence from '../../index.js'
@@ -82,7 +82,11 @@ const metricsRole = []
 const expectedRoles = {
   'jsx-list': [['className', 'attribute'], ['amp', 'literal']],
   'tsx-generics': [['aria-label', 'attribute'], ['strong', 'tag']],
-  'vue-component': [['import', 'keyword'], ['button', 'tag'], ['0.7', 'number']],
+  'vue-component': [
+    ['import', 'keyword'], ['button', 'tag'], ['0.7', 'number'],
+    [':disabled', 'attribute', 'disabled'], ['count > 9', 'variable-plain', 'count'],
+    ['count > 9', 'number', '9'], ['{{ doubled }}', 'variable-plain', 'doubled'],
+  ],
   'svelte-component': [['export', 'keyword'], ['each', 'keyword'], ['color', 'type']],
   'markdown-fences': [['const', 'keyword'], ['#345', 'punctuation', '#'], ['345', 'number']],
   'javascript-regexp': [['^', 'keyword'], ['|', 'keyword'], ['+', 'keyword']],

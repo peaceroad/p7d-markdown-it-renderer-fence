@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import MarkdownIt from 'markdown-it'
-import attrs from 'markdown-it-attrs'
+import attrs from '@peaceroad/markdown-it-attrs'
 import footnotes from '@peaceroad/markdown-it-footnote-here'
 import figure from '@peaceroad/markdown-it-figure-with-p-caption'
 import { createHighlighter } from 'shiki'

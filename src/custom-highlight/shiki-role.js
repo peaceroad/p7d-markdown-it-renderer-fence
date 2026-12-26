@@ -2,7 +2,7 @@ import {
   applyRoleV4Rules,
   applyShikiRoleLegacyPostRules,
 } from './shiki-role-rules.js'
-import { resolveRendererFenceShikiThemeRoleBucket } from './shiki-theme-role.js'
+import { resolveRendererFenceShikiThemeRoleBucket, rustPrimitiveTypeScopes } from './shiki-theme-role.js'
 
 const shikiRoleBucketScore = {
   comment: 210,
@@ -186,7 +186,7 @@ const classifyShikiScopeRoleSingle = (s) => {
   else if (s.includes('entity.name.function') || s.includes('support.function')) bucket = 'title-function'
   else if (s.includes('entity.name.class') || s.includes('entity.name.type.class')) bucket = 'title-class'
   else if (s.includes('storage.type.built-in.primitive')) bucket = 'type-primitive'
-  else if (s.includes('entity.name.type') || s.includes('support.class')) bucket = 'type-name'
+  else if (s.includes('entity.name.type') || s.includes('support.class') || rustPrimitiveTypeScopes.includes(s)) bucket = 'type-name'
   else if (s.includes('support.type')) bucket = 'type'
   else if (s.startsWith('meta.')) bucket = 'meta'
   else if (s.includes('storage') || s.includes('keyword') || s.includes('operator') || s.includes('control') || s.includes('modifier')) bucket = 'keyword'

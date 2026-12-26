@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import mdit from 'markdown-it'
-import mditAttrs from 'markdown-it-attrs'
+import mditAttrs from '@peaceroad/markdown-it-attrs'
 import highlightjs from 'highlight.js'
 import { createHighlighter } from 'shiki'
 
@@ -164,7 +164,7 @@ for (const [scopeName, colorVar] of Object.entries(rfColorShikiRoleScopeColorVar
 
 const shikiHighlighter = await createHighlighter({
   themes: [rfColorShikiTheme, 'github-dark'],
-  langs: ['javascript', 'typescript', 'python', 'json'],
+  langs: ['javascript', 'typescript', 'python', 'json', 'rust'],
 })
 prewarmShikiHighlighter(shikiHighlighter, [
   { lang: 'javascript', code: 'const a = 1\nconsole.log(a)\n' },
@@ -317,6 +317,22 @@ const renderPayload = (md, lang, code) => {
   const ids = Object.keys(map)
   assert.strictEqual(ids.length, 1, `expected one payload block for ${lang}`)
   return { payload: map[ids[0]], text: normalized, html }
+}
+
+// A change in grammar can move a type to the keyword color in both modes.
+// Check the intended role and its markup color at the source offset.
+{
+  const source = 'fn show(s: &str, n: i32) { let ok: bool = true; }'
+  const { payload } = renderPayload(mdShikiRole, 'rust', source)
+  const [tokens] = shikiHighlighter.codeToTokens(source, { lang: 'rust', theme: rfColorShikiThemeName }).tokens
+  for (const part of ['str', 'i32', 'bool', 'fn', 'let']) {
+    const role = 'hl-shiki-role-' + (part === 'fn' || part === 'let' ? 'keyword' : 'type-name')
+    const start = source.indexOf(part)
+    const range = payload.ranges.find(([, from, to]) => from <= start && to >= start + part.length)
+    assert.equal(payload.scopes[range?.[0]], role, part)
+    const token = tokens.find(t => t.offset <= start && start < t.offset + t.content.length)
+    assert.equal(token?.color, rfColorShikiRoleScopeColorVars[role], part)
+  }
 }
 
 const validatePayloadContract = (label, payload, text) => {

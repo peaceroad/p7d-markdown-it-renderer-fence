@@ -23,7 +23,7 @@ import {
 import mditRendererFenceMarkup from '../src/entry/markup-highlight.js'
 import { parseHtmlAttrs } from '../src/utils/attr-utils.js'
 import { parsePreCodeWrapper } from '../src/utils/pre-code-wrapper-parser.js'
-import mditAttrs from 'markdown-it-attrs'
+import mditAttrs from '@peaceroad/markdown-it-attrs'
 import highlightjs from 'highlight.js'
 import { createHighlighter } from 'shiki'
 import { prewarmShikiHighlighter } from './custom-highlight/shiki-prewarm.js'
@@ -3060,46 +3060,6 @@ try {
   assert.ok(mdApiCustom.render('```bash {samp}\na\n```\n', {}).includes('<samp class="language-bash">'))
   assert.ok(mdApiCustom.render('```shell {code}\na\n```\n', {}).includes('<code class="language-shell">'))
   console.log('Test: samp-lang-option-inline >>>')
-} catch (e) {
-  pass = false
-  console.log('incorrect:')
-  console.log(e)
-}
-
-console.log('===========================================================')
-console.log('markdown-it-attrs-install-order-inline')
-const attrsOrderMarkdown = '```js {#demo .extra start="2" em-lines="1" data-x="ok"}\nconst x = 1\n```\n\n```samp\n$ pwd\n```\n\n```bash {samp}\n$ echo hi\n```\n\n```samp {code}\nnot terminal\n```\n'
-const assertAttrsOrderOutput = (label, html) => {
-  assert.ok(/data-pre-start="2"/.test(html), label)
-  assert.ok(/<code[^>]*id="demo"/.test(html), label)
-  assert.ok(/<code[^>]*class="[^"]*extra/.test(html), label)
-  assert.ok(/<code[^>]*class="[^"]*language-js/.test(html), label)
-  assert.ok(/<code[^>]*data-x="ok"/.test(html), label)
-  assert.ok(/data-pre-emphasis="1"/.test(html) || /pre-line-em/.test(html), label)
-  assert.ok(/<samp>\$ pwd/.test(html), label)
-  assert.ok(/<samp[^>]*>\$ echo hi/.test(html), label)
-  assert.ok(/<code>not terminal/.test(html), label)
-  assert.ok(!/<pre\s+id="demo"/.test(html), label)
-}
-try {
-  const attrsBeforeCompat = mdit({ html: true, langPrefix: 'language-' })
-    .use(mditAttrs)
-    .use(mditRendererFence, { setHighlight: false, setLineNumber: true, setEmphasizeLines: true })
-  const compatBeforeAttrs = mdit({ html: true, langPrefix: 'language-' })
-    .use(mditRendererFence, { setHighlight: false, setLineNumber: true, setEmphasizeLines: true })
-    .use(mditAttrs)
-  const attrsBeforeMarkupSubpath = mdit({ html: true, langPrefix: 'language-' })
-    .use(mditAttrs)
-    .use(mditRendererFenceMarkup, { setHighlight: false, setLineNumber: true, setEmphasizeLines: true })
-  const attrsOptoutBeforeCompat = mdit({ html: true, langPrefix: 'language-' })
-    .use(mditAttrs, { fenceAttrsOnPre: false })
-    .use(mditRendererFence, { setHighlight: false, setLineNumber: true, setEmphasizeLines: true })
-
-  assertAttrsOrderOutput('attrs-before-compat', attrsBeforeCompat.render(attrsOrderMarkdown))
-  assertAttrsOrderOutput('compat-before-attrs', compatBeforeAttrs.render(attrsOrderMarkdown))
-  assertAttrsOrderOutput('attrs-before-markup-subpath', attrsBeforeMarkupSubpath.render(attrsOrderMarkdown))
-  assertAttrsOrderOutput('attrs-optout-before-compat', attrsOptoutBeforeCompat.render(attrsOrderMarkdown))
-  console.log('Test: markdown-it-attrs-install-order-inline >>>')
 } catch (e) {
   pass = false
   console.log('incorrect:')

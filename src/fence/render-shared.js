@@ -22,7 +22,10 @@ const lineFeatures = Object.freeze([
   'setLineNumber', 'line-number-skip', 'line-number-set', 'setEmphasizeLines',
   'lineEndSpanThreshold', 'comment-mark', 'line-notes',
 ])
-const infoAttrsReg = /^([^{\s]*)\s*\{(.*)\}$/
+// Repeating the group captures just the final one. Braces inside a quoted
+// value belong to the value, including a literal "} {".
+const infoAttrsReg = /^[^{\s]*\s*(?:\{((?:[^{}"']|"[^"]*"|'[^']*')*)\}\s*)+$/
+const originalInfoKey = Symbol('rendererFenceOriginalInfo')
 const infoSpaceReg = /\s/
 const infoAttrBoundaryReg = /[\s{]/
 const lineBreakReg = /\r\n?|\n/g
@@ -533,9 +536,30 @@ const copyFence = token => Object.assign(
   { attrs: token.attrs ? copyAttrs(token.attrs) : null },
 )
 
+// Both attrs packages require a delimiter at the very end of the info string.
+// They remove the final group even when all its attributes were filtered out.
+// Remember possible prefixes so rendering cannot activate an earlier group.
+const prepareFenceAttrs = md => {
+  if (md[originalInfoKey]) return md[originalInfoKey]
+  const originals = new WeakMap()
+  md[originalInfoKey] = originals
+  md.core.ruler.before('inline', 'renderer_fence_attr_groups', state => {
+    if (state.inlineMode) return
+    for (const token of state.tokens) {
+      if (token.type !== 'fence') continue
+      const close = token.info.indexOf('}')
+      if (close < 0) continue
+      const info = token.info.trimEnd()
+      if (info.endsWith('}') && info !== token.info) token.info = info
+      if (close < info.length - 1) originals.set(token, info.trimStart())
+    }
+  })
+  return originals
+}
+
 // Resolve the language and comment syntax during parsing without building any
 // renderer attributes. Later plugins may still change the fence before render.
-const readFenceInfo = (token, opt, unescapeAll, readOnly) => {
+const readFenceInfo = (token, opt, unescapeAll, readOnly, source = token) => {
   const rawInfo = token.info.trim()
   // Only literal braces introduce plugin attributes. Other info follows markdown-it.
   const match = rawInfo.endsWith('}') ? infoAttrsReg.exec(rawInfo) : null
@@ -544,9 +568,14 @@ const readFenceInfo = (token, opt, unescapeAll, readOnly) => {
   let lang = langEnd < 0 ? info : info.slice(0, langEnd)
   const langAttrs = langEnd < 0 ? '' : info.slice(langEnd).trimStart()
 
-  if (match?.[2]) {
+  const original = match && opt._originalInfo?.get(source)
+  const consumed = original && original !== rawInfo && original.startsWith(rawInfo)
+  if (match?.[1] && !consumed) {
     if (readOnly) token = copyFence(token)
-    for (const [name, value] of getInfoAttr(match[2])) token.attrJoin(name, value)
+    for (const [name, value] of getInfoAttr(match[1])) {
+      if (name === 'class' || name === 'css-module') token.attrJoin(name, value)
+      else token.attrSet(name, value)
+    }
   }
   const addLangClass = lang && lang !== 'samp'
   let commentMarkValue
@@ -606,6 +635,7 @@ const createCommentReader = (md, opt) => {
 }
 
 const installFenceRenderer = (md, opt, render) => {
+  opt._originalInfo = prepareFenceAttrs(md)
   // The API init rule stays installed if this instance switches back to markup.
   if (opt.customHighlight || Object.hasOwn(md, fenceTransportKey)) md[fenceTransportKey] = opt.customHighlight?.transport
   const reader = createCommentReader(md, opt)
@@ -643,7 +673,7 @@ const prepareFenceRenderContext = (source, idx, opt, unescapeAll, reader) => {
   const fenceStartedAt = timingEnabled ? getNowMs() : 0
   const timings = timingEnabled ? {} : null
 
-  const info = readFenceInfo(token, opt, unescapeAll, false)
+  const info = readFenceInfo(token, opt, unescapeAll, false, source)
   const { lang, langAttrs, isSamp, commentMarkValue } = info
   const noteData = hasComments ? reader?.(source, cached.sidecar, info, cached) : cached
   const lineNotes = opt._lineFeaturesDisabled ? undefined : noteData?.notes

@@ -20,7 +20,11 @@ const md = MarkdownIt().use(rendererFence)
 const html = md.render('~~~ts {start=1 em-lines=2}\nconst n = 1\nconsole.log(n)\n~~~')
 ```
 
-Load a [preset stylesheet](#entry-points) such as `@peaceroad/markdown-it-renderer-fence/theme/rf-color-syu.css` to see the line numbers and emphasis. The renderer reads fence attributes directly. You can also use `markdown-it-attrs` if your document needs attributes on other elements.
+Load a [preset stylesheet](#entry-points) such as `@peaceroad/markdown-it-renderer-fence/theme/rf-color-syu.css` to see the line numbers and emphasis.
+
+Fence attributes work on their own. For document-wide attributes, register either `@peaceroad/markdown-it-attrs` or upstream `markdown-it-attrs` before or after this renderer. Install only one of the two on a parser. This renderer places the fence ID and classes on `code` or `samp` in either order.
+
+Write one group, for example `js {#demo .example start=2 title="My book"}`. Only the final group supplies attributes. Use double quotes for values containing spaces. When sharing filters between the two packages, avoid the `g` and `y` flags on regular expressions. See [attribute handling](docs/code-highlighting-design.md#fence-attributes).
 
 ### highlight.js in Markup Mode
 
@@ -566,6 +570,7 @@ Examples are demonstration and verification assets. Do not import runtime or the
 
 ```bash
 npm test
+npm run test:attrs
 npm run test:provider:contract
 npm run test:provider:role
 npm run test:provider:role:holdout

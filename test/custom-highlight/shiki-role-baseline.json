@@ -1,5 +1,5 @@
 {
-  "shiki": "4.6.1",
+  "shiki": "4.8.2",
   "samples": {
     "javascript-holdout-advanced": {
       "source": "4fe7176a19350a57",
@@ -87,7 +87,7 @@
     },
     "vue-component": {
       "source": "f38aaacfb0c6d027",
-      "roles": "c9960cc8e5d6f529",
+      "roles": "a09ecab61830ebfa",
       "total": 262,
       "differences": 0
     },
@@ -141,7 +141,7 @@
     },
     "vue-prose-expression": {
       "source": "c8c49a9b7c79d64d",
-      "roles": "44a49350a8a793bb",
+      "roles": "ed7ef338af4cdaac",
       "total": 145,
       "differences": 0
     },

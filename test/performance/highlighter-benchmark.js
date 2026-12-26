@@ -1,6 +1,6 @@
 import { performance } from 'node:perf_hooks'
 import mdit from 'markdown-it'
-import mditAttrs from 'markdown-it-attrs'
+import mditAttrs from '@peaceroad/markdown-it-attrs'
 import highlightjs from 'highlight.js'
 import { createHighlighter } from 'shiki'
 import mditRendererFence from '../../index.js'
