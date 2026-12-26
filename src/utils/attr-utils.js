@@ -1,5 +1,15 @@
 const htmlAttrReg = /([^\s=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g
 
+const nonNegativeIntReg = /^\d+$/
+
+const parseNonNegativeInteger = (val) => {
+  const str = String(val ?? '')
+  if (!nonNegativeIntReg.test(str)) return null
+  const num = Number(str)
+  if (!Number.isSafeInteger(num) || num < 0) return null
+  return num
+}
+
 const attrOrderRankCacheMaxSize = 256
 
 const createAttrComparator = (order) => {
@@ -125,4 +135,5 @@ export {
   getLangFromClassAttr,
   mergeAttrSets,
   parseHtmlAttrs,
+  parseNonNegativeInteger,
 }

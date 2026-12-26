@@ -345,6 +345,8 @@ The preset uses a numbered list below the code in narrow columns, for overlappin
 
 Notes can appear on the right when the block is at least `42.5em` wide and the browser supports container queries, row subgrids and [typed `attr()`](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Values/attr). The threshold follows the local base size, from 680px at 16px to 765px at 18px. The leader starts after the last wrapped character and turns up to the start of a multiline note. Each range has its own bracket. A summary stays beside the code and its numbered link points to the full explanation below.
 
+With `theme/line-notes.css` alone or a preset, set vertical padding and borders on `pre`. The grid accounts for both edges automatically, even when the top and bottom padding differ.
+
 Set the scale on a document, section or individual wrapper. Try the controls in the [responsive example](example/line-notes-sample.html) and copy the generated CSS.
 
 ```css
@@ -393,7 +395,7 @@ For emitted HTML contracts and visual samples, see the files listed in [Docs and
 | Option | Summary |
 | --- | --- |
 | `attrsOrder` | output attribute order; supports `data-*` wildcard |
-| `setHighlight` | call `md.options.highlight` when available |
+| `setHighlight` | enable `md.options.highlight` for markup and API fallback to markup. Defaults to `true`. API providers run independently. |
 | `lineNoteLabel` | optional plain-text formatter for [note links and range counts](#combining-renders-and-naming-links) |
 | `lineNoteComments` | extract [experimental line notes](#line-notes-experimental) from comments with `true` or supply `{ highlighter }` to use Shiki grammars. Defaults to `false` |
 | `setLineNumber` | enable line wrapping when `start` / `line-number-start` is valid |
@@ -413,7 +415,9 @@ For emitted HTML contracts and visual samples, see the files listed in [Docs and
 
 Fence attributes accept single or double quotes around values containing spaces, for example `{title="My book" .guide}`. The spacer estimates width before escaping or highlighting. Each Unicode code point up to U+00FF counts as one column and other code points count as two. This estimate is independent of the actual font and tab stops.
 
-Line features fail closed when highlighter output line counts do not match source line counts. In `useHighlightPre` passthrough, line-splitting features and `<samp>` conversion are intentionally skipped. Emphasis ranges are normalized before rendering: reversed ranges are corrected, ranges are sorted, and overlapping or adjacent ranges are coalesced.
+A markup highlighter must return an HTML string synchronously. An empty string, another falsy result or a non-string result displays the escaped source. A synchronous exception propagates to the caller.
+
+Keep one output line per source line. A missing final newline is fine. A line-count change disables numbering, emphasis, comment decoration, spacers and note placement on the highlighted HTML. The renderer restores the original source for extracted comments. `useHighlightPre` passthrough also skips line splitting and `<samp>` conversion. Reversed emphasis ranges are corrected and overlapping or adjacent ranges are merged.
 
 ### Custom Highlight API options
 
@@ -422,14 +426,14 @@ Line features fail closed when highlighter output line counts do not match sourc
 | `highlightRenderer` | dispatcher mode: `markup`, `api`, or `custom-highlight-api` |
 | `customHighlight.provider` | `shiki`, `hljs`, or `custom` |
 | `customHighlight.highlighter` | Shiki highlighter with synchronous `codeToTokens` |
-| `customHighlight.hljsHighlight` | highlight.js-style function for the `hljs` provider. Return the result, HTML or ranges. An empty string or empty range array intentionally leaves text unstyled. Invalid results such as `undefined` and `{}` use the `provider-error` policy. |
+| `customHighlight.hljsHighlight` | synchronous callback for the `hljs` provider. At setup it selects the first function among `hljsHighlight`, `customHighlight.highlight` and `md.options.highlight`, even with `setHighlight: false`. Return a result object, HTML or ranges. `''` and `[]` leave text unstyled. Invalid results such as `undefined` and `{}` use the `provider-error` policy. |
 | `customHighlight.getRanges` | synchronous custom range provider |
 | `customHighlight.theme` | Shiki theme name or `{ light, dark, default? }` |
 | `customHighlight.shikiScopeMode` | `auto`, `color`, `semantic`, or `role` |
 | `customHighlight.shikiRoleSkipWhitespace` | Opt in to omitting space-only and tab-only tokens in CSS-managed Shiki role mode. Defaults to `false`. |
 | `customHighlight.includeScopeStyles` | include payload `scopeStyles` when available |
 | `customHighlight.transport` | `env` or `inline-script` |
-| `customHighlight.fallback` | provider-error fallback: `plain` or `markup` |
+| `customHighlight.fallback` | on `provider-error`, `plain` (default) escapes the code and `markup` uses the markup renderer. Both retain `comment-mark` in `hybrid` mode when the lines match. |
 | `customHighlight.lineFeatureStrategy` | `hybrid` (default) keeps line wrappers and line feature ranges. `disable` skips both, including line notes and generated counter styles, even on `plain` or `markup` fallback. Explicit wrapping and author styles still apply. |
 
 For detailed API-mode styling, runtime, role-mode, and payload guidance, see [Custom Highlight Styling Guide](docs/custom-highlight-styling-guide.md) and [Code Highlighting Design](docs/code-highlighting-design.md).

@@ -5,7 +5,7 @@ import {
 import {
   addTimingMs,
   buildPreAttrs,
-  canHighlightMarkup,
+  getMarkupHighlighter,
   emitFenceDecision,
   prepareFenceRenderContext,
   getNowMs,
@@ -34,7 +34,9 @@ const renderOriginalFence = (context, md, opt, slf, keepHighlight) => {
     original.timings = context.timings
     original.fenceStartedAt = context.fenceStartedAt
   }
-  return renderFenceMarkup(original, md, keepHighlight ? opt : { ...opt, setHighlight: false }, slf)
+  // The API fallback reports from the same context after this retry.
+  Object.assign(context, original)
+  return renderFenceMarkup(context, md, keepHighlight ? opt : { ...opt, setHighlight: false }, slf)
 }
 
 const renderFenceMarkup = (context, md, opt, slf) => {
@@ -42,28 +44,30 @@ const renderFenceMarkup = (context, md, opt, slf) => {
   // An API fallback reports its own single decision, including any skipped notes.
   const report = opt.onFenceDecision && !opt.customHighlight
   let highlighted
-  if (canHighlightMarkup(md, opt, lang)) {
+  const highlight = getMarkupHighlighter(md, opt, lang)
+  if (highlight) {
     if (noteSource && opt.useHighlightPre) return renderOriginalFence(context, md, opt, slf, true)
     const highlightStartedAt = timings ? getNowMs() : 0
-    highlighted = md.options.highlight(token.content, lang, langAttrs)
+    highlighted = highlight.call(md.options, token.content, lang, langAttrs)
     if (timings) addTimingMs(timings, 'highlightMs', getNowMs() - highlightStartedAt)
+    if (highlighted && typeof highlighted !== 'string') {
+      // Rendering is synchronous. A rejected async result must not surface
+      // later as an unhandled rejection after we have shown the source.
+      if (highlighted instanceof Promise) highlighted.catch(() => {})
+      if (opt.onFenceDecision) context.markupIssue = 'invalid-highlight-result'
+      highlighted = undefined
+    }
   }
   let content = highlighted || md.utils.escapeHtml(token.content)
   const wrapper = highlighted && parsePreCodeWrapper(content)
   const hasHighlightPre = !!wrapper
   const useHighlightPre = opt.useHighlightPre && hasHighlightPre
   const passthrough = !wrapper && highlighted && opt.useHighlightPre && hasPreTag(content)
-  if ((useHighlightPre || passthrough) && context.lineNotes && opt.onFenceDecision) {
-    context.noteSkip = { reason: 'highlighter-owned' }
+  if (opt.onFenceDecision && (useHighlightPre || passthrough)) {
+    context.disabledFeatures = passthrough ? markupPassthroughDisabledFeatures : markupHighlightPreDisabledFeatures
+    if (context.lineNotes) context.noteSkip = { reason: 'highlighter-owned' }
   }
-  const preAttrs = wrapper ? parseHtmlAttrs(wrapper.preAttrsText, md.utils.unescapeAll) : []
-  if (wrapper) {
-    content = wrapper.content
-    if (wrapper.codeAttrsText) {
-      token.attrs ??= []
-      mergeAttrSets(token.attrs, parseHtmlAttrs(wrapper.codeAttrsText, md.utils.unescapeAll))
-    }
-  } else if (passthrough) {
+  if (passthrough) {
     if (report) {
       emitFenceDecision(opt, context, {
         renderer: 'markup',
@@ -71,16 +75,20 @@ const renderFenceMarkup = (context, md, opt, slf) => {
         passthrough: true,
         passthroughReason: 'pre-code-parse-failed',
         hasHighlightPre: false,
-        disabledFeatures: markupPassthroughDisabledFeatures,
       })
     }
     return (content.endsWith('\n') ? content : content + '\n') + renderUnplacedNotes(context.sidecar)
   }
 
-  orderTokenAttrs(token, opt)
-
-  const lines = useHighlightPre ? null : splitFenceBlockToLines(content, context, opt, 'markup', !!highlighted)
+  if (wrapper) content = wrapper.content
+  const lines = useHighlightPre ? null : splitFenceBlockToLines(content, context, opt, highlighted ? 'markup' : 'plain')
   if (noteSource && !lines?.lineNotePlan) return renderOriginalFence(context, md, opt, slf, false)
+  if (wrapper?.codeAttrsText) {
+    token.attrs ??= []
+    mergeAttrSets(token.attrs, parseHtmlAttrs(wrapper.codeAttrsText, md.utils.unescapeAll))
+  }
+  orderTokenAttrs(token, opt)
+  const preAttrs = wrapper ? parseHtmlAttrs(wrapper.preAttrsText, md.utils.unescapeAll) : []
   buildPreAttrs(context, opt, lines, preAttrs)
   const tag = isSamp && !useHighlightPre ? 'samp' : 'code'
   if (report) {
@@ -88,7 +96,6 @@ const renderFenceMarkup = (context, md, opt, slf) => {
       renderer: 'markup',
       useHighlightPre,
       hasHighlightPre,
-      disabledFeatures: useHighlightPre ? markupHighlightPreDisabledFeatures : [],
     })
   }
   return renderFencePre(context, tag, content, lines, preAttrs, opt, slf)

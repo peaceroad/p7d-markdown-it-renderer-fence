@@ -1792,6 +1792,119 @@ const runMarkupFalsyHighlightFallbackTest = () => {
   }
 }
 
+// The markup renderer and API markup fallback share the same HTML contract.
+for (const api of [false, true]) {
+  const decisions = []
+  const options = {
+    highlightRenderer: api ? 'api' : 'markup',
+    customHighlight: { provider: 'custom', fallback: 'markup', getRanges() { throw Error('unavailable') } },
+    onFenceDecision: event => decisions.push(event),
+  }
+  const input = '~~~js {start=7 em-lines=1 comment-mark="//" wrap style="color:red"}\n// <title>\nx & y\n~~~\n'
+  const plain = mdit().use(mditRendererFenceMarkup).render(input)
+  const parser = mdit().use(mditRendererFence, options)
+  for (const highlight of [
+    () => ({ value: '<b>wrong shape</b>' }), async () => '<b>async</b>',
+    async () => { throw Error('async failure') }, () => true,
+  ]) {
+    parser.options.highlight = highlight
+    decisions.length = 0
+    assert.strictEqual(parser.render(input), plain)
+    assert.strictEqual(decisions.length, 1)
+    assert.strictEqual(decisions[0].markupIssue, 'invalid-highlight-result')
+    if (api) assert.strictEqual(decisions[0].reason, 'provider-error')
+  }
+  parser.options.highlight = () => null
+  assert.strictEqual(parser.render(input), plain)
+  assert.strictEqual(decisions.at(-1).markupIssue, undefined)
+  parser.options.highlight = () => { throw Error('sync failure') }
+  assert.throws(() => parser.render(input), /sync failure/)
+
+  for (const wrapper of ['parsed', 'passthrough', 'invalid']) {
+    const original = 'x // meaning [note]\n'
+    const owned = mdit({ highlight(code) {
+      assert.strictEqual(this, owned.options)
+      assert.strictEqual(code, original)
+      if (wrapper === 'invalid') return { value: code }
+      return wrapper === 'parsed' ? '<pre><code>' + code + '</code></pre>' : '<pre>' + code + '</pre>'
+    } }).use(mditRendererFence, { ...options, lineNoteComments: true, useHighlightPre: true })
+    decisions.length = 0
+    const html = owned.render('~~~js {start=1 wrap}\n' + original + '~~~\n')
+    assert.ok(html.includes(original))
+    assert.strictEqual(decisions.length, 1)
+    const [event] = decisions
+    assert.strictEqual(event.lineNotes.reason, 'highlighter-owned')
+    if (api) assert.strictEqual(event.reason, 'provider-error')
+    assert.strictEqual(event.disabledFeatures.includes('setLineNumber'), wrapper !== 'invalid')
+    assert.strictEqual(event.disabledFeatures.includes('samp'), wrapper !== 'invalid')
+    assert.strictEqual(event.disabledFeatures.includes('wrap'), wrapper === 'passthrough')
+    assert.strictEqual(event.markupIssue, wrapper === 'invalid' ? 'invalid-highlight-result' : undefined)
+  }
+
+  for (const [info, output] of [
+    ['start=7', 'second\n'], ['em-lines=1', 'second\n'],
+    ['start=7', '<span class="line">second</span>\n<span class="line"></span>'],
+    ['em-lines=1', '<span class="hljs-comment">second\r\n</span>'],
+    ['start=7 em-lines=1', 'extra\r\nfirst\nsecond\r'],
+    ['start=7 em-lines=1 line-number-skip=1 line-number-set=2:42', 'second'],
+  ]) {
+    parser.options.highlight = () => output
+    const source = '~~~js {' + info + '}\nfirst\nsecond\n~~~\n'
+    decisions.length = 0
+    const html = parser.render(source)
+    assert.ok(html.endsWith('>' + output + '</code></pre>\n'))
+    assert.doesNotMatch(html, /class="pre-line|counter-set/)
+    assert.strictEqual(decisions.length, 1)
+    assert.strictEqual(decisions[0].markupIssue, 'line-count-mismatch')
+    assert.ok(decisions[0].disabledFeatures.includes('setEmphasizeLines'))
+    if (api) assert.strictEqual(decisions[0].reason, 'provider-error')
+  }
+  const wrapped = mdit({ highlight: () =>
+    '<pre class="outer"><code style="color:blue"><i>second</i>\n</code></pre>',
+  }).use(mditRendererFence, { ...options, lineEndSpanThreshold: 1 })
+  const tokens = wrapped.parse(input + '~~~notes\n1: <note>\n~~~\n', {})
+  const before = JSON.stringify(tokens)
+  const render = () => wrapped.renderer.render(tokens, wrapped.options, {})
+  const html = render()
+  assert.strictEqual(render(), html)
+  assert.strictEqual(JSON.stringify(tokens), before)
+  assert.match(html, /class="outer" data-pre-wrap="true"/)
+  assert.match(html, /data-pre-start="7".*style="color:red; color:blue;"><i>second<\/i>/)
+  assert.doesNotMatch(html, /counter-set|class="pre-line|data-pre-line-notes|pre-lineend-spacer/)
+  assert.strictEqual(html.split('1: &lt;note&gt;').length, 2)
+  assert.strictEqual(decisions.at(-1).lineNotes.reason, 'line-count-mismatch')
+}
+
+{
+  const source = '~~~js {start=2 comment-mark="//" em-lines=2}\n  // <test>\nx\n~~~\n'
+  const plain = mdit().use(mditRendererFenceMarkup).render(source)
+  assert.match(plain, /class="pre-line-comment">  \/\/ &lt;test&gt;<\/span>/)
+  const reject = async () => { throw Error('async failure') }
+  for (const customHighlight of [
+    { provider: 'custom', getRanges: reject },
+    { provider: 'hljs', fallback: 'markup' },
+    { provider: 'shiki', highlighter: { codeToTokens: reject } },
+  ]) {
+    const parser = mdit({ highlight: reject }).use(mditRendererFence, { highlightRenderer: 'api', customHighlight })
+    assert.strictEqual(parser.render(source), plain)
+  }
+  for (const fallback of ['plain', 'markup']) {
+    const args = []
+    const parser = mdit({ highlight(code, lang, context) {
+      args.push(context)
+      return null
+    } }).use(mditRendererFence, {
+      highlightRenderer: 'api', setHighlight: false, customHighlight: { provider: 'hljs', fallback },
+    })
+    const env = {}
+    assert.strictEqual(parser.render(source, env), plain)
+    assert.deepStrictEqual(env.rendererFenceCustomHighlights, {})
+    assert.strictEqual(args.length, 1)
+    assert.strictEqual(args[0].md, parser)
+  }
+  console.log('Test: markup output validation and fallback line features >>>')
+}
+
 const runMarkupHighlightLangAttrsTest = () => {
   console.log('===========================================================')
   console.log('markup-highlight-lang-attrs')
@@ -2941,9 +3054,21 @@ console.log('shiki-classic-final-line')
   assert.strictEqual((html.match(/class="pre-line(?: |")/g) || []).length, 2)
   assert.doesNotMatch(mdShikiClassicPass.render(source), /class="pre-line/)
 
+  const text = mdit({ highlight: code => shikiHighlighter.codeToHtml(code, { lang: 'text', theme: 'github-light' }) })
+    .use(mditRendererFenceMarkup)
+  const settings = text.render('~~~text {start=1 comment-mark="#" em-lines=3}\n  # Settings\n\nlimit = 12\n~~~\n')
+  assert.strictEqual((settings.match(/class="pre-line"/g) || []).length, 3)
+  assert.match(settings, /class="pre-line-comment">.*# Settings/)
+  assert.match(settings, /class="pre-lines-emphasis">.*limit = 12/)
+
   // An extra visible line still invalidates source-relative features.
   const changed = mdit({ highlight: code => code + '<span class="line">extra</span>' }).use(mditRendererFence)
-  assert.doesNotMatch(changed.render(source), /pre-line-comment|pre-line-no-number/)
+  assert.doesNotMatch(changed.render(source), /class="pre-line|counter-set/)
+
+  // An actual blank source line still receives its row after a removed final LF.
+  const blank = mdit({ highlight: () => 'first\n<span class="line"></span>' }).use(mditRendererFence)
+  const htmlBlank = blank.render('~~~js {start=1}\nfirst\n\n~~~\n')
+  assert.strictEqual((htmlBlank.match(/class="pre-line"/g) || []).length, 2)
 }
 
 console.log('===========================================================')
@@ -3029,6 +3154,20 @@ console.log('api-emphasis-options-and-fallback')
   const emphasis = scopes.indexOf('hl-pre-lines-emphasis')
   assert.deepStrictEqual(ranges.filter(([idx]) => idx === emphasis), [[emphasis, 4, 7], [emphasis, 10, 17]])
   assert.deepStrictEqual(ranges.at(-1), [scopes.indexOf('hl-pre-line-comment'), 11, 17])
+
+  // Empty rows retain structural emphasis. Later comments still need ranges
+  // when the final selected line is blank or lies outside the source.
+  for (const spec of ['1,3', '1,3,7-']) {
+    const editor = mdApiCustom.parse('~~~txt {em-lines="' + spec + '" comment-mark="#"}\nx\n~~~\n', {})
+    editor[0].content = 'a\r\nb\n\r# end\r\n'
+    const env = {}
+    const html = mdApiCustom.renderer.render(editor, mdApiCustom.options, env)
+    assert.strictEqual((html.match(/class="pre-lines-emphasis"/g) || []).length, 2)
+    const { scopes, ranges } = env.rendererFenceCustomHighlights['hl-1']
+    assert.deepStrictEqual(ranges.slice(1).map(([i, start, end]) => [scopes[i], start, end]), [
+      ['hl-pre-lines-emphasis', 0, 1], ['hl-pre-line-comment', 6, 11],
+    ])
+  }
 }
 
 console.log('===========================================================')
@@ -3240,6 +3379,9 @@ const runTrimmedHighlightLineFeatureTest = () => {
 {
   const parser = mdit({ highlight: str => `<span class="hljs">${str}</span>` }).use(mditRendererFence)
   // A final closing tag on its own line is not another source line.
+  const numbered = parser.render('~~~js {start=2 em-lines=2}\na\nb\n~~~\n')
+  assert.strictEqual((numbered.match(/class="pre-line"/g) || []).length, 2)
+  assert.match(numbered, /class="pre-lines-emphasis"><span class="pre-line"><span class="hljs">b<\/span>\n<\/span><\/span><\/code>/)
   assert.strictEqual(
     parser.render('~~~js {em-lines="2"}\na\n~~~\n'),
     '<pre><code class="language-js" data-pre-emphasis="2"><span class="hljs">a\n</span></code></pre>\n',

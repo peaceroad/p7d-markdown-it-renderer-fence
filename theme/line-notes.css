@@ -178,7 +178,9 @@
     }
 
     [data-pre-line-notes-layout="grid"] > pre {
-      grid-row: 1 / span var(--_note-rows);
+      /* Let the outer tracks absorb pre's own padding and borders. Only
+         the inner rows are shared between the code and the note column. */
+      grid-row: 1 / span calc(var(--_note-rows) + 2);
       display: grid;
       grid-template: subgrid / subgrid;
       --_gap: var(--line-note-inline-gap, 0.8em);
@@ -199,7 +201,7 @@
     }
 
     .pre-wrapper-line-notes pre > :is(code, samp) {
-      grid-row: 1 / -1;
+      grid-row: 2 / -2;
       overflow: auto;
       /* Leave room inside the scroll area for the emphasis rule. */
       margin-inline-start: calc(-0.5rem - 2px);
@@ -295,11 +297,11 @@
     }
 
     .pre-wrapper-line-notes .pre-line-note-layer {
-      grid-area: 1 / 2 / span var(--_note-rows) / 3;
+      grid-area: 2 / 2 / span var(--_note-rows) / 3;
       display: grid;
       grid-template: subgrid / subgrid;
       gap: normal;
-      padding: calc(1rem + 1px) 1rem calc(1rem + 1px) 0;
+      padding: 0 1rem 0 0;
     }
 
     .pre-wrapper-line-notes .pre-line-note {
@@ -350,20 +352,11 @@
       align-self: center;
     }
 
-    /* A pair spans from its source to its own row below pre. The empty
-       final row inside pre reserves the bottom padding of the code surface. */
-    [data-pre-line-notes-layout="grid"] > pre:has(+ [data-pre-detail-count]) {
-      grid-row-end: span calc(var(--_note-rows) + 1);
-    }
-
-    .pre-wrapper-line-notes pre:has(+ [data-pre-detail-count]) > :is(code, samp) {
-      grid-row-end: span var(--_note-rows);
-    }
-
+    /* A pair spans the last inset track to reach its detail below pre. */
     .pre-wrapper-line-notes .pre-line-note-layer[data-pre-detail-count] {
       grid-column: 1 / -1;
       grid-row-end: span calc(var(--_note-rows) + 1 + attr(data-pre-detail-count type(<integer>)));
-      padding: calc(1rem + 1px) 0 0;
+      padding: 0;
       pointer-events: none;
     }
 

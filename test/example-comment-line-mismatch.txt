@@ -5,14 +5,14 @@ run
 # c2
 ```
 [HTML]
-<pre><code class="language-mock" data-pre-start="1" data-pre-comment-mark="#" style="counter-set:pre-line-number 1;"><span class="pre-line"><span># c1</span>
-</span><span class="pre-line"><span class="extra">X</span>
-</span><span class="pre-line"><span>run</span>
-</span><span class="pre-line"><span class="extra">X</span>
-</span><span class="pre-line"><span># c2</span>
-</span><span class="pre-line"><span class="extra">X</span>
-</span><span class="pre-line"><span></span>
-</span><span class="extra">X</span></code></pre>
+<pre><code class="language-mock" data-pre-start="1" data-pre-comment-mark="#"><span># c1</span>
+<span class="extra">X</span>
+<span>run</span>
+<span class="extra">X</span>
+<span># c2</span>
+<span class="extra">X</span>
+<span></span>
+<span class="extra">X</span></code></pre>
 
 [Markdown]
 ```txt {start="1" comment-mark="#"}

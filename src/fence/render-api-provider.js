@@ -22,7 +22,7 @@ import {
   lineStartsWithAfterIndent,
   normalizeLineRanges,
   scanLogicalLines,
-} from './render-shared.js'
+} from './render-lines.js'
 import { createRangesFromHljsResult } from '../custom-highlight/hljs.js'
 import {
   customHighlightDataEnvKey,
@@ -360,27 +360,37 @@ const pushLineFeatureRanges = (entries, context) => {
   const { token, emphasisValue, commentMarkValue } = context
   const content = token.content
   const comments = commentMarkValue && content.includes(commentMarkValue)
-  if (!emphasisValue && !comments) return
-
-  // Collect both features in one pass, preserving emphasis-before-comment order.
-  const offsets = emphasisValue ? [] : null
-  const commentEntries = offsets && comments ? [] : entries
-  scanLogicalLines(content, (start, end) => {
-    if (offsets) offsets.push(start, end)
+  // Source length bounds the line count without a preliminary scan.
+  // Clip the final run at EOF and discard runs we never reached.
+  const ranges = emphasisValue ? normalizeLineRanges(emphasisValue, content.length) : null
+  if (ranges) context.apiEmphasisRanges = ranges
+  let index = 0
+  let run = ranges?.[0]
+  if (!run && !comments) return
+  const commentEntries = run && comments ? [] : entries
+  let from, to
+  const finishRun = () => {
+    if (to > from) entries.push({ scope: 'pre-lines-emphasis', start: from, end: to })
+    run = ranges[++index]
+  }
+  const limit = comments ? Infinity : ranges.at(-1)[1]
+  const count = scanLogicalLines(content, (start, end, i) => {
+    if (run && i + 1 >= run[0]) {
+      if (i + 1 === run[0]) from = start
+      to = end
+      if (i + 1 === run[1]) finishRun()
+    }
     if (comments && end > start && lineStartsWithAfterIndent(content, start, end, commentMarkValue)) {
       commentEntries.push({ scope: commentLineClass, start, end })
     }
-  })
-  if (!offsets) return
-  // The structural wrapper and the v1 ranges share the same merged line runs.
-  const ranges = normalizeLineRanges(emphasisValue, offsets.length / 2)
-  context.apiEmphasisRanges = ranges
-  for (const [first, last] of ranges) {
-    const start = offsets[2 * (first - 1)]
-    const end = offsets[2 * last - 1]
-    if (end > start) entries.push({ scope: 'pre-lines-emphasis', start, end })
+  }, limit)
+  if (run && run[0] <= count) {
+    run[1] = count
+    finishRun()
   }
-  if (comments) {
+  if (ranges) ranges.length = index
+  // Keep the payload's emphasis-before-comment order.
+  if (commentEntries !== entries) {
     for (const entry of commentEntries) entries.push(entry)
   }
 }
@@ -391,13 +401,21 @@ const buildShikiTokenOption = (chOpt, targetLang, themeOverride = '') => {
   return option
 }
 
+const requireSyncResult = (result, provider) => {
+  if (typeof result?.then !== 'function') return
+  // The synchronous provider error below already accounts for this fence.
+  // A rejected async callback must not also fail after fallback completed.
+  if (result instanceof Promise) result.catch(() => {})
+  throw new Error(provider + ' must be synchronous')
+}
+
 const getApiProviderEntries = (token, lang, chOpt, md, env, themeOverride) => {
   if (chOpt.provider === 'custom') {
     const context = { token, md, env, option: chOpt }
     const getRanges = chOpt._customGetRanges
     if (typeof getRanges !== 'function') throw new Error('customHighlight.getRanges must be a function')
     const result = getRanges(token.content, lang, context)
-    if (result && typeof result.then === 'function') throw new Error('customHighlight.getRanges must be synchronous')
+    requireSyncResult(result, 'customHighlight.getRanges')
     const entries = normalizeCustomProviderRanges(result, chOpt.includeScopeStyles)
     if (!entries) throw new Error('custom getRanges must return ranges')
     return entries
@@ -419,7 +437,7 @@ const getApiProviderEntries = (token, lang, chOpt, md, env, themeOverride) => {
         throw err
       }
     }
-    if (result && typeof result.then === 'function') throw new Error('customHighlight hljs provider must be synchronous')
+    requireSyncResult(result, 'customHighlight hljs provider')
     return normalizeCustomProviderRanges(result, chOpt.includeScopeStyles) ??
       createRangesFromHljsResult(result, resolvedLang, token.content)
   }
@@ -439,7 +457,7 @@ const getApiProviderEntries = (token, lang, chOpt, md, env, themeOverride) => {
       throw err
     }
   }
-  if (tokenResult && typeof tokenResult.then === 'function') throw new Error('customHighlight highlighter provider must be synchronous')
+  requireSyncResult(tokenResult, 'customHighlight highlighter provider')
   const tokenLines = Array.isArray(tokenResult) ? tokenResult : tokenResult?.tokens
   return createRangesFromShikiTokens(resolvedLang, tokenLines, chOpt, token.content)
 }

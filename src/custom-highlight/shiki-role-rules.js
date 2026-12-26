@@ -382,11 +382,11 @@ const applyShikiRoleLegacyPostRules = (currentBucket, ctx) => {
       if (hasScopePattern('constant.other.option')) return shikiShellTestOperatorSet.has(tokenLower) ? 'punctuation' : 'string'
     }
     if (bucket === 'string-unquoted') {
-      if (hasAnyScopePattern(['entity.name.tag.yaml'])) return 'tag'
+      if (hasScopePattern('entity.name.tag.yaml')) return 'tag'
       return 'string'
     }
-    if (langKey === 'python' && hasAnyScopePattern(['storage.type.string.python'])) return 'keyword'
-    if (hasAnyScopePattern(['keyword.operator.string'])) return 'keyword'
+    if (langKey === 'python' && hasScopePattern('storage.type.string.python')) return 'keyword'
+    if (hasScopePattern('keyword.operator.string')) return 'keyword'
     if (hasAnyScopePattern(['constant.character.escape', 'constant.character.format.placeholder'])) return 'literal'
     if (hasAnyScopePattern(['variable.other.', 'variable.ruby', 'meta.attribute.python'])) return 'variable-plain'
   }
@@ -394,20 +394,20 @@ const applyShikiRoleLegacyPostRules = (currentBucket, ctx) => {
     if (hasAnyScopePattern(['support.function.builtin', 'support.function.kernel', 'support.function.construct'])) return 'title-function-builtin'
     if (hasAnyScopePattern(['storage.type.function.arrow', 'keyword.operator'])) return 'keyword'
     if (hasAnyScopePattern(['punctuation.section.function', 'punctuation.definition.arguments', 'meta.function-call.arguments'])) return 'punctuation'
-    if (hasAnyScopePattern(['meta.function']) && !hasAnyScopePattern(['entity.name.function', 'support.function'])) return 'meta'
-    if (hasAnyScopePattern(['punctuation.accessor'])) return 'text'
+    if (hasScopePattern('meta.function') && !hasAnyScopePattern(['entity.name.function', 'support.function'])) return 'meta'
+    if (hasScopePattern('punctuation.accessor')) return 'text'
     if (!shikiFunctionLikeIdentifierReg.test(trimmed)) {
       if (isPunctuation) return 'punctuation'
       if (/[.\[\](){}:]/.test(trimmed)) return 'text'
     }
   }
-  if (bucket === 'title-function-builtin' && hasAnyScopePattern(['entity.name.function.macro'])) return 'title-function'
+  if (bucket === 'title-function-builtin' && hasScopePattern('entity.name.function.macro')) return 'title-function'
   if (bucket === 'type' && langKey === 'csharp' && hasScopePattern('keyword.type.')) return 'keyword'
-  if (bucket === 'type' && langKey === 'rust' && hasAnyScopePattern(['entity.name.type.numeric.rust'])) return 'type-name'
+  if (bucket === 'type' && langKey === 'rust' && hasScopePattern('entity.name.type.numeric.rust')) return 'type-name'
   if (bucket === 'type-name' && langKey === 'php' && hasScopePattern('support.class.php')) return 'type'
   if (bucket === 'type-name' && langKey === 'ruby' && hasScopePattern('support.class.ruby')) return 'type'
   if (bucket === 'meta') {
-    if (trimmed.startsWith('#!') || hasAnyScopePattern(['meta.shebang'])) return 'meta-shebang'
+    if (trimmed.startsWith('#!') || hasScopePattern('meta.shebang')) return 'meta-shebang'
     if (hasAnyScopePattern(['entity.name.scope-resolution', 'entity.name.namespace'])) return 'namespace'
     if (hasAnyScopePattern(['source.sql', 'source.python', 'source.ruby', 'source.rust'])) return 'text'
     if (hasAnyScopePattern(['punctuation.terminator.statement', 'punctuation.section.block', 'punctuation.brackets.curly', 'meta.body.function.definition'])) return 'punctuation'
@@ -416,27 +416,27 @@ const applyShikiRoleLegacyPostRules = (currentBucket, ctx) => {
   }
   if (bucket === 'variable') {
     if (
-      hasAnyScopePattern(['meta.type.annotation']) &&
+      hasScopePattern('meta.type.annotation') &&
       isPunctuation
     ) return 'punctuation'
-    if (hasAnyScopePattern(['variable.language.this'])) return 'variable-this'
+    if (hasScopePattern('variable.language.this')) return 'variable-this'
     if (hasAnyScopePattern(['variable.other.constant', 'constant.other.php', 'variable.other.enummember'])) return 'variable-const'
     if (hasAnyScopePattern(['variable.object.property', 'variable.other.property', 'variable.other.member', 'variable.object.c', 'variable.ruby'])) return 'variable-member'
-    if (!hasAnyScopePattern(['variable.', 'entity.name.variable']) && hasAnyScopePattern(['source.'])) return 'text'
+    if (!hasAnyScopePattern(['variable.', 'entity.name.variable']) && hasScopePattern('source.')) return 'text'
     if (hasAnyScopePattern(['variable.other.readwrite', 'variable.other.normal', 'variable.other.php', 'entity.name.variable.local'])) return 'variable-plain'
   }
   if (bucket === 'variable-plain') {
     if (hasAnyScopePattern(['variable.other.constant', 'constant.other.php', 'variable.other.enummember'])) return 'variable-const'
-    if (langKey === 'csharp' && hasAnyScopePattern(['entity.name.variable.local.cs'])) return 'text'
+    if (langKey === 'csharp' && hasScopePattern('entity.name.variable.local.cs')) return 'text'
     if (hasAnyScopePattern(['source.sql', 'source.python', 'source.ruby'])) return 'text'
-    if (!isIdentifier && hasAnyScopePattern(['punctuation.'])) return 'punctuation'
+    if (!isIdentifier && hasScopePattern('punctuation.')) return 'punctuation'
   }
   if (bucket === 'variable-member') {
     if (hasAnyScopePattern(['variable.object.property.ts', 'variable-object-property-ts', 'variable.object.property.js', 'variable-object-property-js'])) return 'variable-property'
-    if (hasAnyScopePattern(['variable.object.c'])) return 'variable-parameter'
+    if (hasScopePattern('variable.object.c')) return 'variable-parameter'
   }
   if (bucket === 'variable-parameter') {
-    if (langKey === 'csharp' && hasAnyScopePattern(['entity.name.variable.parameter.cs'])) return 'type-name'
+    if (langKey === 'csharp' && hasScopePattern('entity.name.variable.parameter.cs')) return 'type-name'
     if (hasAnyScopePattern(['variable.other.constant', 'constant.other.php', 'variable.other.enummember'])) return 'variable-const'
     if (hasAnyScopePattern(['variable.object.property', 'variable.other.property', 'variable.other.member', 'variable.object.c', 'variable.ruby'])) return 'variable-member'
     if (hasAnyScopePattern(['variable.other.readwrite.hcl', 'variable.other.normal.shell', 'meta.block.hcl'])) return 'variable-plain'
@@ -447,8 +447,8 @@ const applyShikiRoleLegacyPostRules = (currentBucket, ctx) => {
   if (bucket === 'variable-property') {
     if (hasAnyScopePattern(['variable.object.property', 'variable.other.property'])) return 'variable-parameter'
   }
-  if (bucket === 'keyword' && langKey === 'php' && hasAnyScopePattern(['support.function.construct.output.php'])) return 'title-function-builtin'
-  if (bucket === 'keyword' && hasAnyScopePattern(['variable.language.this'])) return 'variable-this'
+  if (bucket === 'keyword' && langKey === 'php' && hasScopePattern('support.function.construct.output.php')) return 'title-function-builtin'
+  if (bucket === 'keyword' && hasScopePattern('variable.language.this')) return 'variable-this'
   if (bucket === 'literal' && langKey === 'sql') return 'text'
   if (bucket === 'text') {
     if (tokenBucket) return tokenBucket

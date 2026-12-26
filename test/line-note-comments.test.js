@@ -410,6 +410,9 @@ for (const [md, transport] of noteParsers) {
     'const identity = <T>(x: T) => x',
     'const read = <T extends Record<string, unknown>>(item: T): T => item',
     'const get = <T extends { id: number }>(item: T) => item.id',
+    'const wrap = <T extends (x: number) => number>(fn: T) => fn',
+    'const apply = <T = (x: number) => number>(fn: T) => fn',
+    'const run = <T extends (...args: A[]) => Promise<B>>(fn: T) => fn()',
     'function wrap<T extends object>(x: T): Box<T> { return { value: x } }',
     'const rows = await load<Array<Box<User>>>()',
     'if (active) { const avg = sum(items) / count }',
@@ -438,6 +441,7 @@ for (const [md, transport] of noteParsers) {
   assert.deepEqual(rangesOf(typed), ['4'])
   preserve('ts', 'const el = <T>(text) // visible [note]\n</T>', '', md)
   preserve('ts', 'const el = <T>(text) // () => visible [note]\n</T>', '', md)
+  preserve('ts', 'const el = <T extends>(text) // (x: number) => number [note]\n</T>', '', md)
   preserve('ts', 'export default<Card>hello // visible [note]\n</Card>', '', md)
 }
 
@@ -536,6 +540,7 @@ for (const [md] of noteParsers) {
       'echo "$(echo "A # keep [note]\nB")"',
       'text="$(printf \'%s\' "Title # keep [note]\nbody")"',
       'printf "%s" "`echo "A # keep [note]\nB"`"',
+      "printf '%s' $'can\\'t # keep [note]\nend'",
     ]) {
       preserve(info, text, '', md)
       const numeric = md.render(block(info, text, '1: explanation'))
@@ -543,12 +548,21 @@ for (const [md] of noteParsers) {
       assert.deepEqual(rangesOf(numeric), ['1'])
     }
     preserve(info, 'echo "$(echo "A # [note:k]\nB")"', 'k: literal', md)
-    const simple = 'echo "${name}"'
-    assert.equal(codeOf(md.render(block(info, simple + ' # show [note]'))), simple + '\n')
+    preserve(info, "printf $'can\\'t # [note:k]\nend'", 'k: literal', md)
+    for (const simple of ['echo "${name}"', "printf $'can\\'t'", "printf 'path\\'"]) {
+      const html = md.render(block(info, simple + ' # show [note]'))
+      assert.equal(codeOf(html), simple + '\n')
+      assert.deepEqual(rangesOf(html), ['1'])
+    }
   }
 }
 
 // Terminal notes use the same # syntax with or without a loaded grammar.
+for (const info of ['sh', 'samp']) {
+  preserve(info, "echo $$'path\\' \"it's # keep [note]\nx\"", '', plain)
+}
+preserve('samp', "echo \\$'path\\' \"it's # keep [note]\nx\"", '', plain)
+
 const terminalSource = [
   '$ npm test  # Run the suite. [note]',
   '# Timings [note-start]',

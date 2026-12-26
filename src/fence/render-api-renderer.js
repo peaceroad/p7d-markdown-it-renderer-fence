@@ -7,7 +7,6 @@ import {
   buildPreAttrs,
   emitFenceDecision,
   getNowMs,
-  lineFeatures,
   orderTokenAttrs,
   renderFencePre,
   splitFenceBlockToLines,
@@ -40,7 +39,7 @@ const renderApiFence = (context, md, opt, slf, env, payload) => {
   const { token, isSamp } = context
   const tag = isSamp ? 'samp' : 'code'
   const content = md.utils.escapeHtml(token.content)
-  const lines = splitFenceBlockToLines(content, context, opt, 'api')
+  const lines = splitFenceBlockToLines(content, context, opt, payload ? 'api' : 'plain')
   const preAttrs = buildPreAttrs(context, opt, lines)
   let inlinePayloadScript = ''
 
@@ -84,7 +83,6 @@ const getFenceHtml = (context, md, opt, slf, env) => {
       includePayload: !!payload,
       fallbackUsed: !payload,
       lineFeatureStrategy: chOpt.lineFeatureStrategy,
-      disabledFeatures: chOpt.lineFeatureStrategy === 'disable' ? lineFeatures : [],
     }
     if (!payload) {
       decision.fallback = chOpt.fallback

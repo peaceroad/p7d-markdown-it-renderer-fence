@@ -30,9 +30,9 @@ const tagBoundary = /\s*(?:[>{<.:]|\/[>*])|\s+[$_\p{ID_Start}]/uy
 const beforeExpression = /(?:^|[^$\p{ID_Continue}])(?:return|yield|await|throw|case|default|else|do|in|of|instanceof|typeof|void|delete|new|extends)$/u
 // In a TS fence require the arrow as well as the parameter list. A bare
 // <T> can still introduce a JSX child, even in a TypeScript grammar.
-// Read only a signature, which may span lines and include a callback type.
+// Callback types can occur in both a type constraint and the parameter list.
 // A quote or comment ends this check before any unrelated arrow.
-const genericArrow = /(?:(?:\s+extends\b|\s*=)[^/()"`']*)?>\s*\((?:[^/;()"`']|\([^/;()"`']*\))*\)\s*(?::[^/;()"`']+)?=>/y
+const genericArrow = /(?:(?:\s+extends\b|\s*=)(?:\s*\([^/;()"`']*\)\s*=>)?[^/()"`']*)?>\s*\((?:[^/;()"`']|\([^/;()"`']*\))*\)\s*(?::[^/;()"`']+)?=>/y
 const simpleCall = /(?:^|[^$\p{ID_Continue}])([$\p{ID_Start}][$\p{ID_Continue}]*)\([$\p{ID_Continue}., \t]*\)$/u
 // A control statement can be followed directly by a JSX expression.
 const controlHead = /(?:^|[^$\p{ID_Continue}])(?:if|while|for(?:\s+await)?|with)\s*\(/u
@@ -184,7 +184,7 @@ export const createCommentScanner = ({ name, marks, close, js, tsSource }) => {
         if (c === quote) {
           quote = ''
           template = false
-        } else if (c === '\\' && !(template && name === 'go') && !(shell && quote === "'")) {
+        } else if (c === '\\' && !(template && name === 'go')) {
           i++
         } else if (template && js && c === '$' && line[i + 1] === '{') {
           // Accept a simple interpolation, leave nested syntax to a grammar.
@@ -220,7 +220,15 @@ export const createCommentScanner = ({ name, marks, close, js, tsSource }) => {
         }
         return i
       }
-      if (c === '"' || c === "'" || (backticks && c === '`')) {
+      if (shell && c === '$' && (line[i + 1] === "'" || line[i + 1] === '$')) {
+        // Consume $$ as one parameter. Only an unescaped $' opens a
+        // single-quoted string in which a backslash can escape a quote.
+        i++
+        if (line[i] === "'") quote = "'"
+      } else if (shell && c === "'") {
+        i = line.indexOf("'", i + 1)
+        if (i < 0) return null
+      } else if (c === '"' || c === "'" || (backticks && c === '`')) {
         quote = c
         template = c === '`'
       } else if (shell && c === '<' && line[i + 1] === '<') {

@@ -1,6 +1,7 @@
 [Markdown]
 ```mock {start="1"}
-dummy
+line1
+line2
 ```
 [HTML]
 <pre><code class="language-mock" data-pre-start="1" style="counter-set:pre-line-number 1;"><span class="pre-line">line1<br>

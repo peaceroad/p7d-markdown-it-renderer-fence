@@ -77,7 +77,8 @@ const normalizeShikiRoleLangKey = (lang) => {
   let key = String(lang || '').trim().toLowerCase()
   if (!key) return ''
   if (key.startsWith('language-')) key = key.slice('language-'.length)
-  key = key.replace(/\s+/g, '-').replace(/[./]+/g, '-').replace(/_+/g, '-')
+  if (/^[a-z0-9#+]+$/.test(key)) return key
+  key = key.replace(/[\s./_]+/g, '-')
   key = key.replace(shikiRoleLangSanitizeReg, '')
   key = key.replace(hyphenMultiReg, '-').replace(/^-+|-+$/g, '')
   return key
@@ -145,18 +146,6 @@ const toLowerScopeCandidates = (scopeCandidates) => {
   return out
 }
 
-const hasAnyScopePattern = (lowerScopeCandidates, patterns) => {
-  if (lowerScopeCandidates.length === 0) return false
-  for (let i = 0; i < lowerScopeCandidates.length; i++) {
-    const s = lowerScopeCandidates[i]
-    if (!s) continue
-    for (let j = 0; j < patterns.length; j++) {
-      if (s.includes(patterns[j])) return true
-    }
-  }
-  return false
-}
-
 const classifyShikiScopeRoleSingle = (s) => {
   const cached = shikiScopeRoleCache.get(s)
   if (cached) return cached
@@ -221,20 +210,13 @@ const classifyShikiHclRoleBucket = (hasAnyPattern) => {
 }
 
 const resolveShikiRoleLang = (lang, scopeCandidates, tok, opt) => {
-  const queue = []
-  const seen = new Set()
-  const customAliasMap = opt && opt.shikiRoleLangAliases
-  const shikiInternalAliasMap = opt && opt._shikiInternalLangAliasMap
-  const resolveAlias = (key) => {
-    if (customAliasMap && customAliasMap[key]) return customAliasMap[key]
-    if (shikiInternalAliasMap && shikiInternalAliasMap[key]) return shikiInternalAliasMap[key]
-    return ''
-  }
+  // Set iteration follows insertion order, including aliases added during lookup.
+  const candidates = new Set()
+  const customAliasMap = opt?.shikiRoleLangAliases
+  const internalAliasMap = opt?._shikiInternalLangAliasMap
   const pushCandidate = (value) => {
     const key = normalizeShikiRoleLangKey(value)
-    if (!key || seen.has(key)) return
-    seen.add(key)
-    queue.push(key)
+    if (key) candidates.add(key)
   }
   if (opt && typeof opt.shikiRoleLangResolver === 'function') {
     try {
@@ -251,31 +233,24 @@ const resolveShikiRoleLang = (lang, scopeCandidates, tok, opt) => {
       while ((match = shikiScopeLangReg.exec(scope)) !== null) pushCandidate(match[1])
     }
   }
-  for (let i = 0; i < queue.length; i++) {
-    const key = queue[i]
+  // Canonical names win. Queue indirect aliases after the original candidates.
+  const resolveKey = (key) => {
     if (shikiLangKeywordTokens[key]) return key
-    const aliased = resolveAlias(key)
-    if (aliased) {
-      if (shikiLangKeywordTokens[aliased]) return aliased
-      pushCandidate(aliased)
-    }
+    const alias = customAliasMap?.[key] || internalAliasMap?.[key]
+    if (!alias) return ''
+    if (shikiLangKeywordTokens[alias]) return alias
+    pushCandidate(alias)
+    return ''
+  }
+  for (const key of candidates) {
+    const resolved = resolveKey(key)
+    if (resolved) return resolved
     if (!key.includes('-')) continue
-    const compact = key.replace(/-/g, '')
-    if (shikiLangKeywordTokens[compact]) return compact
-    const compactAliased = resolveAlias(compact)
-    if (compactAliased) {
-      if (shikiLangKeywordTokens[compactAliased]) return compactAliased
-      pushCandidate(compactAliased)
-    }
-    const parts = key.split('-')
-    for (let n = parts.length - 1; n >= 1; n--) {
-      const head = parts.slice(0, n).join('-')
-      if (shikiLangKeywordTokens[head]) return head
-      const headAliased = resolveAlias(head)
-      if (headAliased) {
-        if (shikiLangKeywordTokens[headAliased]) return headAliased
-        pushCandidate(headAliased)
-      }
+    const compact = resolveKey(key.replace(/-/g, ''))
+    if (compact) return compact
+    for (let end = key.lastIndexOf('-'); end > 0; end = key.lastIndexOf('-', end - 1)) {
+      const head = resolveKey(key.slice(0, end))
+      if (head) return head
     }
   }
   return ''
@@ -296,7 +271,10 @@ const classifyShikiRoleByToken = (tokenLower, langKey, isPunctuation) => {
 const buildShikiRoleContext = (scopeCandidates, langKey, tokenTrim) => {
   const tokenLower = tokenTrim.toLowerCase()
   const lowerScopeCandidates = toLowerScopeCandidates(scopeCandidates)
-  const matchesAnyScope = (patterns) => hasAnyScopePattern(lowerScopeCandidates, patterns)
+  const hasScopePattern = pattern => {
+    for (const scope of lowerScopeCandidates) if (scope.includes(pattern)) return true
+    return false
+  }
   const isIdentifier = shikiSimpleIdentifierReg.test(tokenTrim)
   const isPunctuation = shikiPunctuationTokenReg.test(tokenTrim)
   const tokenBucket = classifyShikiRoleByToken(tokenLower, langKey, isPunctuation)
@@ -308,8 +286,8 @@ const buildShikiRoleContext = (scopeCandidates, langKey, tokenTrim) => {
     isIdentifier,
     isPunctuation,
     tokenBucket,
-    hasAnyScopePattern: matchesAnyScope,
-    hasScopePattern: (pattern) => matchesAnyScope([pattern]),
+    hasScopePattern,
+    hasAnyScopePattern: patterns => patterns.some(hasScopePattern),
   }
 }
 

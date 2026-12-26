@@ -2,6 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <title>Line note layout regression test</title>
+<link rel="stylesheet" href="../theme/line-notes.css">
 <output>Running</output>
 <iframe title="Line notes" width="1080" height="900" src="../example/line-notes-sample.html"></iframe>
 <script type="module">
@@ -136,13 +137,41 @@
   }
   output.textContent = 'Passed'
 
+  // The parent page loads only the standalone line note stylesheet.
+  function checkInsets(sample) {
+    const clone = sample.cloneNode(true)
+    clone.style.width = '1000px'
+    clone.style.fontSize = '16px'
+    for (const text of clone.querySelectorAll('.pre-line-content, [role="note"]')) text.textContent = 'A'
+    document.body.append(clone)
+    const pre = clone.querySelector('pre')
+    const lines = clone.querySelectorAll('.pre-line')
+    const notes = clone.querySelectorAll('li:not([data-pre-detail]), .pre-line-note-summary')
+    for (const custom of [false, true]) {
+      if (custom) pre.style.cssText = 'padding-block: 32px 8px; border: 3px solid'
+      const height = parseFloat(getComputedStyle(lines[0]).lineHeight)
+      for (const [i, line] of lines.entries()) {
+        if (i) check(Math.abs(box(line).top - box(lines[i - 1]).top - height) < 1, 'even standalone spacing')
+      }
+      for (const note of notes) {
+        const row = note.closest('li').dataset.preRow
+        check(Math.abs(center(lines[row - 1]) - center(note)) < 1, 'standalone note position')
+      }
+      const detail = clone.querySelector('.pre-line-note-detail')
+      if (detail) check(Math.abs(box(detail).top - box(pre).bottom) < 1, 'detail follows the lower border')
+    }
+    clone.remove()
+  }
+
   async function checkWide() {
+    checkInsets(annotated)
+    checkInsets(pairs)
     const fit = doc.getElementById('fit')
     if (fit.checked) fit.click()
     check(style(list).display === 'grid', 'wide column')
     check(!block.hasAttribute('style') && !list.querySelector('[style]'), 'no inline note styles')
     check(style(list.lastElementChild).gridRowStart === '4', 'grid row after a range')
-    check(style(block.querySelector('pre')).gridRowEnd === 'span 5', 'layout row count')
+    check(style(block.querySelector('pre')).gridRowEnd === 'span 7', 'five rows plus two inset tracks')
     code.setAttribute('data-pre-line-numbers', 'false')
     check(doc.defaultView.getComputedStyle(single, '::before').content === 'none' &&
       style(single).paddingInlineStart === '0px', 'disabled counters on annotated lines')
