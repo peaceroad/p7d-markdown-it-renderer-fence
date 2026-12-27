@@ -246,12 +246,27 @@
       grid-row: span attr(data-pre-row-span type(<integer>));
     }
 
-    /* A run that starts or ends inside a bracket is narrower than the code
-       column. Measure its paint against the whole range, keeping the bracket
-       next to the longest line in this range. */
+    /* A partial emphasis run spans both range columns, but only its code
+       sizes the first one. A size container here would scope the line counter. */
     .pre-line-range:has(.pre-lines-emphasis) {
-      container-type: inline-size;
-      --_fill-width: 100cqi;
+      & > .pre-line-content,
+      & .pre-lines-emphasis {
+        display: grid;
+        grid-template-columns: subgrid;
+        grid-column: 1 / -1;
+      }
+
+      & > .pre-line-content {
+        grid-row: 1;
+      }
+
+      & .pre-line {
+        grid-column: 1;
+      }
+
+      & > .pre-line-note-ref {
+        grid-area: 1 / 2;
+      }
     }
 
     /* Even an unbroken token must leave room for its leader and note. */

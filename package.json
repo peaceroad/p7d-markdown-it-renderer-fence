@@ -1,6 +1,6 @@
 {
   "name": "@peaceroad/markdown-it-renderer-fence",
-  "version": "0.11.0",
+  "version": "0.11.1",
   "description": "A markdown-it fence renderer with code/samp output, line features, Custom Highlight API support, and optional themes.",
   "main": "index.js",
   "exports": {

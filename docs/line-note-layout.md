@@ -29,6 +29,8 @@ The [renderer](../src/fence/render-line-notes.js) emits a `pre` followed by one 
 
 For a single line, the reference follows the last wrapped character. Its pseudo-elements draw the dot and leader. For a range, the [layout planner](../src/fence/line-note-layout.js) groups the whole range into one outer row. A grid inside that row fits the bracket to the longest line in that range. A long line elsewhere in the block leaves the bracket in place.
 
+When emphasis covers part of a range, a column subgrid lets the background extend to the end of the leader without changing where the code wraps. Making the range a separate size container would [isolate its counter increments](https://www.w3.org/TR/css-contain-2/#containment-style) from later lines.
+
 ## When a note is taller than its code
 
 Suppose the note for line 42 wraps onto three lines while its code fits on one. The shared row grows to three lines. The code and the note align at the bottom, so the two extra lines of space appear **between lines 41 and 42**. Line 43 still follows line 42 at the usual distance. The notes stay separate.

@@ -36,6 +36,27 @@
   check(!code.querySelector('.pre-lines-emphasis'), 'the first example has only the range annotation')
   const pseudo = (node, part) => doc.defaultView.getComputedStyle(node, part)
   const emphasisDemo = doc.getElementById('emphasis')
+  function checkRangeCounters(code) {
+    // Computed content exposes counter(). Render one equal-width glyph per
+    // count so the marker widths reveal the actual sequence.
+    const probe = doc.createElement('style')
+    probe.textContent = `
+      @counter-style line-probe { system: symbolic; symbols: "I"; }
+      #emphasis-plain .preview .pre-line::before {
+        content: counter(pre-line-number, line-probe);
+        width: max-content;
+        font-family: monospace;
+      }
+    `
+    code.dataset.preStart = '1'
+    doc.head.append(probe)
+    const widths = [...code.querySelectorAll('.pre-line')].map(line => parseFloat(pseudo(line, '::before').width))
+    probe.remove()
+    check(widths[0] > 0 && widths.every((width, i) => Math.abs(width - widths[0] * (i + 1)) < 1),
+      'line numbers advance through and beyond a partially emphasized range')
+    check(code.scrollWidth <= code.clientWidth + 1, 'numbered partial emphasis stays inside the code column')
+    delete code.dataset.preStart
+  }
   function checkEmphasis() {
     const run = emphasisDemo.querySelector('[data-pre-row-span="2"]')
     const group = run.closest('code')
@@ -58,6 +79,7 @@
       'unnumbered fill stays aligned across a range boundary')
     if (wide) check(Math.abs(end(partial) - box(bracket).right) < 1 && style(bracket).zIndex !== 'auto',
       'the bracket stays above a partial fill')
+    checkRangeCounters(plain)
     if (!box(emphasisDemo.querySelector('fieldset')).height) return
     const width = box(row).width
     const original = number().backgroundColor
