@@ -10,6 +10,7 @@ surface overview. Keep details here unless they are needed for first use.
 
 - [Code Highlighting Design](code-highlighting-design.md)
   - mode selection
+  - [resolving `code` or `samp` before rendering](code-highlighting-design.md#resolving-a-fence-tag-before-rendering)
   - renderer/provider/runtime/theme responsibility boundaries
   - Shiki role-mode policy
   - theme packaging policy

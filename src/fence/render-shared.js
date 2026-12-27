@@ -29,6 +29,7 @@ const infoAttrsReg = /^[^{\s]*\s*(?:\{((?:[^{}"']|"[^"]*"|'[^']*')*)\}\s*)+$/
 const originalInfoKey = Symbol('rendererFenceOriginalInfo')
 const infoSpaceReg = /\s/
 const infoAttrBoundaryReg = /[\s{]/
+const tagAttrHint = /samp|code/
 const preWrapStyle = 'white-space: pre-wrap; overflow-wrap: anywhere;'
 const fenceAttrAliases = {
   __proto__: null,
@@ -269,13 +270,6 @@ const buildPreAttrs = (context, opt, lines, wrapperAttrs) => {
   return attrs
 }
 
-// Keep the parsed fence and its source map intact for editors and retry paths.
-const copyAttrs = attrs => mergeAttrSets([], attrs, 'token')
-const copyFence = token => Object.assign(
-  Object.create(Object.getPrototypeOf(token)), token,
-  { attrs: token.attrs ? copyAttrs(token.attrs) : null },
-)
-
 // Both attrs packages require a delimiter at the very end of the info string.
 // They remove the final group even when all its attributes were filtered out.
 // Remember possible prefixes so rendering cannot activate an earlier group.
@@ -297,26 +291,39 @@ const prepareFenceAttrs = md => {
   return originals
 }
 
-// Resolve the language and comment syntax during parsing without building any
-// renderer attributes. Later plugins may still change the fence before render.
-const readFenceInfo = (token, opt, unescapeAll, readOnly, source = token) => {
-  const rawInfo = token.info.trim()
+const isTagName = name => name === 'samp' || name === 'code'
+
+const readFenceAttrs = (attrs, group, tagOnly) => {
+  // With a declared language, a read-only lookup only needs tag overrides.
+  // One token attribute has no duplicates to merge. Never borrow it for HTML.
+  if (tagOnly) {
+    if (!group && attrs.length === 1) return isTagName(attrs[0][0]) ? attrs : null
+    if ((!group || !tagAttrHint.test(group)) && !attrs?.some(attr => isTagName(attr[0]))) return null
+  }
+  if (attrs) attrs = mergeAttrSets([], attrs, 'token')
+  return group ? mergeAttrSets(attrs || [], getInfoAttr(group), 'info') : attrs
+}
+
+// Always consult the original token for consumed groups. Core rules and
+// resolveTag omit renderToken, so only rendering installs the private attrs.
+const readFenceInfo = (source, opt, unescapeAll, renderToken) => {
+  const rawInfo = source.info.trim()
   // Only literal braces introduce plugin attributes. Other info follows markdown-it.
   const match = rawInfo.endsWith('}') ? infoAttrsReg.exec(rawInfo) : null
   const info = rawInfo ? unescapeAll(rawInfo).trim() : ''
   const langEnd = info.search(match ? infoAttrBoundaryReg : infoSpaceReg)
   let lang = langEnd < 0 ? info : info.slice(0, langEnd)
-  const langAttrs = langEnd < 0 ? '' : info.slice(langEnd).trimStart()
+  const langAttrs = langEnd >= 0 && renderToken && opt.setHighlight ? info.slice(langEnd).trimStart() : ''
+  const addLangClass = lang && lang !== 'samp'
 
   const original = match && opt._originalInfo?.get(source)
   const consumed = original && original !== rawInfo && original.startsWith(rawInfo)
-  let attrs = token.attrs
-  if (match?.[1] && !consumed) {
-    if (readOnly && attrs) attrs = copyAttrs(attrs)
-    attrs = mergeAttrSets(attrs || [], getInfoAttr(match[1]), 'info')
-    if (!readOnly) token.attrs = attrs
+  const group = !consumed && match?.[1]
+  let attrs = source.attrs
+  if (attrs || group) {
+    attrs = readFenceAttrs(attrs, group, !renderToken && addLangClass)
+    if (renderToken) renderToken.attrs = attrs
   }
-  const addLangClass = lang && lang !== 'samp'
   let commentMarkValue
   let classAttr
   let tagOverride = ''
@@ -326,14 +333,14 @@ const readFenceInfo = (token, opt, unescapeAll, readOnly, source = token) => {
       if (name === 'class') {
         classAttr = attr
         if (!addLangClass) lang = getLangFromClassAttr(value, opt.langPrefix) || lang
-      } else if (name === 'samp' || name === 'code') tagOverride = isTruthyAttrValue(value) ? name : ''
+      } else if (isTagName(name)) tagOverride = isTruthyAttrValue(value) ? name : ''
       else if (name === 'comment-mark' || name === 'data-pre-comment-mark') commentMarkValue = value
     }
   }
   let normalizedClass
-  if (!readOnly && addLangClass) {
+  if (renderToken && addLangClass) {
     const name = opt.langPrefix + lang
-    if (!classAttr) token.attrPush(['class', name])
+    if (!classAttr) renderToken.attrPush(['class', name])
     else {
       const value = classAttr[1]
       const singleName = !infoSpaceReg.test(name)
@@ -346,6 +353,8 @@ const readFenceInfo = (token, opt, unescapeAll, readOnly, source = token) => {
   const isSamp = tagOverride ? tagOverride === 'samp' : opt._sampLangSet.has(lang)
   return { lang, normalizedClass, langAttrs, isSamp, commentMarkValue }
 }
+
+const getFenceTag = info => info.isSamp ? 'samp' : 'code'
 
 // A bare samp or an unlabelled fence never calls the markup highlighter.
 const getMarkupHighlighter = (md, opt, lang) => opt.setHighlight && lang && lang !== 'samp' && md.options.highlight
@@ -365,7 +374,7 @@ const createCommentReader = (md, opt) => {
   const profile = {}
   const skip = opt.onFenceDecision ? (reason, line) => ({ skip: line ? { reason, line } : { reason } }) : null
   const getHighlighter = () => lineNoteComments.highlighter || (ch?.provider === 'shiki' ? ch.highlighter : null)
-  return (token, sidecar, info = readFenceInfo(token, opt, md.utils.unescapeAll, true), cached) => {
+  return (token, sidecar, info = readFenceInfo(token, opt, md.utils.unescapeAll), cached) => {
     const { lang, isSamp } = info
     const commentMarkValue = !lang && !isSamp ? info.commentMarkValue : undefined
     const owned = !ch && opt.useHighlightPre && getMarkupHighlighter(md, opt, lang)
@@ -393,7 +402,7 @@ const installFenceRenderer = (md, opt, render) => {
   if (opt.onFenceDecision) opt._skippedNotes = new WeakMap()
   installLineNotesCoreRule(md, reader, opt._skippedNotes)
 
-  md.renderer.rules.fence = (tokens, idx, options, env, slf) => {
+  const fence = (tokens, idx, options, env, slf) => {
     // A preview can render the same parsed tokens more than once. Preserve
     // their attrs even on passthrough or when a highlighter throws.
     const token = tokens[idx]
@@ -413,19 +422,24 @@ const installFenceRenderer = (md, opt, render) => {
       token.attrs = attrs
     }
   }
+  fence.resolveTag = token => {
+    if (token?.type !== 'fence') return
+    return getFenceTag(readFenceInfo(token, opt, md.utils.unescapeAll))
+  }
+  md.renderer.rules.fence = fence
 }
 
 const prepareFenceRenderContext = (source, idx, opt, unescapeAll, reader) => {
   const cached = getTokenLineNotes(source)
   const hasComments = cached?.source !== undefined
-  const token = hasComments ? copyFence(source) : source
-  if (!hasComments && source.attrs) token.attrs = copyAttrs(source.attrs)
+  // Extracted comments change the display text. Preserve the original for retries.
+  const token = hasComments ? Object.assign(Object.create(Object.getPrototypeOf(source)), source) : source
   const timingEnabled = opt.onFenceDecisionTiming
   const fenceStartedAt = timingEnabled ? getNowMs() : 0
   const timings = timingEnabled ? {} : null
 
-  const info = readFenceInfo(token, opt, unescapeAll, false, source)
-  const { lang, langAttrs, isSamp, commentMarkValue } = info
+  const info = readFenceInfo(source, opt, unescapeAll, token)
+  const { lang, langAttrs, commentMarkValue } = info
   const noteData = hasComments ? reader?.(source, cached.sidecar, info, cached) : cached
   const lineNotes = opt._lineFeaturesDisabled ? undefined : noteData?.notes
   let noteSkip = noteData?.skip
@@ -541,7 +555,7 @@ const prepareFenceRenderContext = (source, idx, opt, unescapeAll, reader) => {
     lang,
     normalizedClass: info.normalizedClass,
     langAttrs,
-    isSamp,
+    tag: getFenceTag(info),
     startNumber,
     originalStyle,
     counterStyle,

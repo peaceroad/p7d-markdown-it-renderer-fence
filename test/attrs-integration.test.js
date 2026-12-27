@@ -29,6 +29,35 @@ const renderers = [
   [api, { customHighlight: { provider: 'custom', getRanges: () => [] } }],
 ]
 
+// Probe at the same phase as a caption rule, after either attrs package.
+function checkFenceTags(md, cases) {
+  const source = Object.keys(cases).map(info => '~~~' + info + '\npwd\n~~~').join('\n')
+  const expected = Object.values(cases)
+  let observed
+  md.core.ruler.before('replacements', 'caption_tag_probe', state => {
+    const { resolveTag } = state.md.renderer.rules.fence
+    const before = JSON.stringify(state.tokens)
+    observed = state.tokens.map(resolveTag)
+    assert.equal(JSON.stringify(state.tokens), before)
+  })
+  const tokens = md.parse(source, {})
+  assert.deepEqual(observed, expected)
+  for (let i = 0; i < 2; i++) {
+    const html = md.renderer.render(tokens, md.options, {})
+    assert.deepEqual(Array.from(html.matchAll(/<pre\b[^>]*><(code|samp)\b/g), m => m[1]), expected)
+    assert.deepEqual(tokens.map(md.renderer.rules.fence.resolveTag), expected)
+  }
+}
+
+const tagCases = {
+  bash: 'code', 'bash {samp}': 'samp', 'shell {code}': 'code', '{samp}': 'samp',
+  'bash {samp=0}': 'code', 'shell {code=false}': 'samp', '{.language-console}': 'samp',
+  'bash {title="samp" .sample}': 'code', 'shell {data-code=1}': 'samp',
+  'bash {samp code samp}': 'code', 'samp {.language-js}': 'code',
+  'bash {samp} {.extra}': 'code', 'shell {code} {.extra}': 'samp',
+}
+const bashTags = { bash: 'samp', 'bash {code}': 'code', 'js {samp}': 'samp' }
+
 for (const [plugin, settings] of renderers) {
   const expected = parser(null, false, {}, plugin, settings).render(input)
   assert.match(expected, /<pre class="extra" id="demo" data-x="My book"[^>]*><code class="language-js" data-pre-start="2"/)
@@ -41,6 +70,9 @@ for (const [plugin, settings] of renderers) {
   assert.doesNotMatch(expected, /<(?:code|samp) [^>]*\bid=|\[note\]/)
 
   const create = options => parser(null, false, {}, plugin, { ...settings, ...options })
+  const terminal = { ...settings, sampLang: 'shell,console,bash' }
+  checkFenceTags(create(), tagCases)
+  checkFenceTags(create(terminal), bashTags)
   const legacy = create({ fenceAttrsOnPre: false }).render(input)
   assert.match(legacy, /<code class="language-js extra" id="demo" data-x="My book" data-pre-start="2"/)
   assert.match(legacy, /<samp class="output" id="terminal" title="Your location">/)
@@ -68,6 +100,8 @@ for (const [plugin, settings] of renderers) {
 
   for (const attrs of [peaceroad, upstream]) {
     for (const first of [true, false]) {
+      checkFenceTags(parser(attrs, first, {}, plugin, settings), tagCases)
+      checkFenceTags(parser(attrs, first, {}, plugin, terminal), bashTags)
       for (const options of [{}, { fenceAttrsOnPre: false }]) {
         const md = parser(attrs, first, options, plugin, settings)
         const compat = parser(attrs, first, options, plugin, { ...settings, fenceAttrsOnPre: false })
@@ -115,8 +149,84 @@ for (const [plugin, settings] of renderers) {
       const notes = filtered.render('~~~ {comment-mark="#"} {#demo}\n# original [note]\nx\n~~~')
       assert.match(notes, /# original \[note\]\nx/)
       assert.doesNotMatch(notes, /data-pre-comment-mark|pre-line-note-ref/)
+      checkFenceTags(filtered, {
+        'bash {samp}': 'code', 'shell {code}': 'samp',
+        'bash {samp} {.discard}  ': 'code', 'shell {code} {#demo}': 'samp',
+      })
+      checkFenceTags(custom, {
+        'bash {samp} [[.discard]]': 'code', 'shell {code} [[#demo]]': 'samp', 'shell {code}': 'code',
+      })
     }
   }
+}
+
+// The live token and active installation decide the tag. No rendering, filter
+// replay or writes to token attributes are needed for the lookup.
+{
+  const calls = []
+  const allowed = /^yes$/
+  allowed.test = value => { calls.push(value); return value === 'yes' }
+  const md = MarkdownIt({ highlight() { calls.push('highlight'); return '<pre><code>x</code></pre>' } })
+    .use(peaceroad, { allowedAttributeValues: [allowed] })
+    .use(fence, {
+      highlightRenderer: 'api', onFenceDecision() { calls.push('decision') },
+      customHighlight: { provider: 'custom', getRanges() { calls.push('provider'); return [] } },
+    })
+  const tokens = md.parse('~~~bash {samp=no}\nx\n~~~', {})
+  const [token] = tokens
+  const { resolveTag } = md.renderer.rules.fence
+  assert.equal(resolveTag(token), 'code')
+  token.attrSet('samp', '')
+  assert.equal(resolveTag(token), 'samp')
+  token.attrSet('samp', 'false')
+  assert.equal(resolveTag(token), 'code')
+  assert.deepEqual(calls, ['no'])
+  assert.match(md.renderer.render(tokens, md.options, {}), /<code class="language-bash">/)
+  assert.deepEqual(calls, ['no', 'provider', 'decision'])
+
+  md.use(markup, { sampLang: 'bash', useHighlightPre: true })
+  assert.equal(md.renderer.rules.fence.resolveTag(token), 'samp')
+  assert.deepEqual(calls, ['no', 'provider', 'decision'])
+  // A highlighter-owned wrapper can still keep its own code element.
+  assert.match(md.renderer.render(tokens, md.options, {}), /<code class="language-bash">/)
+  assert.deepEqual(calls, ['no', 'provider', 'decision', 'highlight'])
+}
+
+{
+  const md = MarkdownIt().use(markup, { langPrefix: 'lang-' })
+  const { resolveTag } = md.renderer.rules.fence
+  assert.equal(resolveTag(md.parse('text', {})[0]), undefined)
+  const [token] = md.parse('~~~\nx\n~~~', {})
+  token.attrPush(['CLASS', 'lang-shell'])
+  assert.equal(resolveTag(token), 'samp')
+  token.attrPush(['samp', ''])
+  token.attrPush(['code', ''])
+  token.attrPush(['samp', ''])
+  assert.match(md.renderer.render([token], md.options, {}), /<code class="lang-shell">/)
+  token.attrs.forEach(Object.freeze)
+  Object.freeze(token.attrs)
+  Object.freeze(token)
+  assert.equal(resolveTag(token), 'code')
+}
+
+// A declared language only needs tag overrides. Unrelated values belong to
+// rendering, even if the token also has a raw group of layout attributes.
+{
+  const md = MarkdownIt().use(markup)
+  const [token] = md.parse('~~~bash {start=5 wrap}\nx\n~~~', {})
+  let reads = 0
+  const title = ['title', '']
+  Object.defineProperty(title, 1, { get() { reads++; return 'demo' } })
+  token.attrPush(title)
+  token.attrPush(['class', 'language-console'])
+  assert.equal(md.renderer.rules.fence.resolveTag(token), 'code')
+  assert.equal(reads, 0)
+  assert.match(md.renderer.render([token], md.options, {}), /title="demo"/)
+  assert.equal(reads, 1)
+  token.attrSet('samp', '')
+  assert.equal(md.renderer.rules.fence.resolveTag(token), 'samp')
+  token.info = 'bash {samp=0}'
+  assert.equal(md.renderer.rules.fence.resolveTag(token), 'code')
 }
 
 // Changing the presentation must leave the provider input and UTF-16 ranges intact.

@@ -795,18 +795,30 @@ for (const [lang, text] of [
 
 const original = 'const x = 1 // [note:key]'
 const originalSource = block('ts', original, 'key: <value>')
-const mismatch = MarkdownIt({ highlight: () => 'bad\nmapping\n' }).use(markup, options)
+let mismatchCalls = 0
+const mismatch = MarkdownIt({ highlight() {
+  mismatchCalls++
+  return '<pre class="discard"><code>bad\nmapping\n</code></pre>'
+} }).use(markup, options)
 const retry = mismatch.render(originalSource)
+assert.equal(mismatchCalls, 1)
+assert.doesNotMatch(retry, /discard|bad\nmapping/)
 assert.equal(codeOf(retry), original + '\n')
 assert.match(retry, /key: &lt;value&gt;/)
 const owned = MarkdownIt({ highlight: text => '<pre><code>' + text + '</code></pre>' })
   .use(markup, { ...options, useHighlightPre: true })
 preserve('ts', original, 'key: field', owned)
-const ownedFallback = MarkdownIt({ highlight: code => '<pre><code>' + code + '</code></pre>' })
+const ownedFallback = MarkdownIt()
   .use(api, { ...options, useHighlightPre: true, customHighlight: {
     provider: 'custom', fallback: 'markup', getRanges() { throw Error('fallback') },
   } })
+let highlightReads = 0
+Object.defineProperty(ownedFallback.options, 'highlight', { get() {
+  highlightReads++
+  return code => '<pre><code>' + code + '</code></pre>'
+} })
 const restored = ownedFallback.render(originalSource)
+assert.equal(highlightReads, 1)
 assert.equal(codeOf(restored), original + '\n')
 assert.match(restored, /key: &lt;value&gt;/)
 for (const fallback of ['plain', 'markup']) {

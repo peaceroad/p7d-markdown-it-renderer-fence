@@ -46,6 +46,22 @@ Choose the renderer mode before choosing the theme.
 
 Defaulting to `markup` is intentional. API mode is advanced because it has a browser runtime contract.
 
+### Resolving a fence tag before rendering
+
+Since 0.12.0, both renderer entries and the dispatcher expose [`resolveTag(token)`](../README.md#checking-the-fence-tag-before-rendering) on the installed fence rule. A caption plugin can select its label and numbering sequence without importing renderer-fence or copying its language settings. For example, `bash {samp}` resolves to `'samp'` and `shell {code}` to `'code'`. With `sampLang: 'shell,console,bash'`, plain `bash` also resolves to `'samp'`.
+
+In a core rule, look up the active renderer after `curly_attributes` (if installed) and any other edits to the fence. Pass the original token from `state.tokens`. Its identity preserves the [boundary of a consumed attribute group](#attribute-groups-and-filters), even when filtering rejected every attribute.
+
+```js
+const tag = state.md.renderer.rules.fence?.resolveTag?.(token)
+```
+
+The optional call returns `undefined` for a non-fence token or when an older or replaced renderer lacks the helper. In that case, the caption plugin can use its own fallback.
+
+Each call reads the current info and attributes, including any language inferred with `langPrefix`. It leaves the token intact and runs no attrs filters, highlighters, providers or decision hooks.
+
+The result describes the fence before highlighting. In markup mode and API fallback to markup, `useHighlightPre: true` lets a highlighter keep its own `<pre><code>` even for a terminal. The renderer still merges attributes on parsed wrappers. It passes through an unparsed `<pre>` unchanged. A highlighter that returns only the inner HTML leaves the tag choice to renderer-fence.
+
 ## 3. Markup Mode
 
 Markup mode is the default and should remain the recommended path for most users.

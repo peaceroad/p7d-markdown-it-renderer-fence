@@ -36,8 +36,7 @@ const nextCustomHighlightId = (env, prefix) => {
 }
 
 const renderApiFence = (context, md, opt, slf, env, payload) => {
-  const { token, isSamp } = context
-  const tag = isSamp ? 'samp' : 'code'
+  const { token, tag } = context
   const content = md.utils.escapeHtml(token.content)
   const lines = splitFenceBlockToLines(content, context, opt, payload ? 'api' : 'plain')
   const preAttrs = buildPreAttrs(context, opt, lines)

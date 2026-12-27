@@ -106,6 +106,7 @@ The plugin does not auto-load CSS or browser runtime JavaScript.
 - markup mode with highlighter-owned HTML (`md.options.highlight`)
 - `<samp>` rendering for `samp`, `shell`, and `console` fence languages
 - per-fence `{samp}` / `{code}` tag overrides
+- [`resolveTag(token)` for caption and numbering plugins](#checking-the-fence-tag-before-rendering)
 - line numbers via `start` / `line-number-start`
 - advanced line-number controls via `line-number-skip` / `line-number-set`
 - [line emphasis](#line-emphasis) via `em-lines` / `emphasize-lines`, with an optional `em-style`
@@ -198,6 +199,19 @@ index.js
 # render as <code> even though shell is normally sampLang
 ```
 ~~~
+
+#### Checking the fence tag before rendering
+
+Since 0.12.0, caption plugins can use `resolveTag(token)` to distinguish code listings from terminal transcripts without running the highlighter. Both rendering modes support the same call. Try it with `md` from the [quick start](#quick-start-markup-mode).
+
+```js
+const [token] = md.parse('~~~bash {samp}\n$ pwd\n~~~', {})
+const tag = md.renderer.rules.fence.resolveTag(token) // 'samp'
+```
+
+The result is `'code'` or `'samp'` for a fence and `undefined` for other tokens. In a [core rule](docs/code-highlighting-design.md#resolving-a-fence-tag-before-rendering), pass the original token after any attrs plugin has run. The lookup is synchronous and leaves the token intact.
+
+The result reflects the fence settings before highlighting. With `useHighlightPre: true`, the example still resolves to `'samp'`, but the final HTML can retain the highlighter's `<pre><code>` wrapper.
 
 ### Wrapped lines
 
@@ -472,7 +486,7 @@ For emitted HTML contracts and visual samples, see the files listed in [Docs and
 | `sampLang` | comma-separated languages rendered as `<samp>`; default: `shell,console` |
 | `{samp}` / `{code}` | per-fence tag override attrs |
 | `langPrefix` | language class prefix; defaults to `md.options.langPrefix || 'language-'` |
-| `useHighlightPre` | preserve highlighter-owned `<pre><code>` wrappers; disables line-splitting features |
+| `useHighlightPre` | `false` by default. When enabled, keep a highlighter's `<pre>` wrapper and skip line splitting and `<samp>` conversion for that wrapper. |
 | `onFenceDecision` | debug hook for per-fence branch decisions |
 | `onFenceDecisionTiming` | include timing fields in `onFenceDecision` payloads |
 
