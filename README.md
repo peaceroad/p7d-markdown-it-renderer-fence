@@ -22,7 +22,7 @@ const html = md.render('~~~ts {start=1 em-lines=2}\nconst n = 1\nconsole.log(n)\
 
 Load a [preset stylesheet](#entry-points) such as `@peaceroad/markdown-it-renderer-fence/theme/rf-color-syu.css` to see the line numbers and emphasis.
 
-Fence attributes work on their own. For document-wide attributes, register either `@peaceroad/markdown-it-attrs` or upstream `markdown-it-attrs` before or after this renderer. Install only one of the two on a parser. This renderer places the fence ID and classes on `code` or `samp` in either order.
+Fence attributes work on their own. For document-wide attributes, register either `@peaceroad/markdown-it-attrs` or upstream `markdown-it-attrs` before or after this renderer. Install only one of the two on a parser. **Breaking change in 0.11.0** — Fence IDs and ordinary classes now go on `pre` by default. [Compare the HTML and update your selectors](#migrating-to-0110).
 
 Write one group, for example `js {#demo .example start=2 title="My book"}`. Only the final group supplies attributes. Use double quotes for values containing spaces. When sharing filters between the two packages, avoid the `g` and `y` flags on regular expressions. See [attribute handling](docs/code-highlighting-design.md#fence-attributes).
 
@@ -62,6 +62,8 @@ const md = MarkdownIt({
   },
 }).use(rendererFence)
 ```
+
+The callback above lets renderer-fence handle the HTML attributes. If you use `@shikijs/markdown-it` 4.8.2 instead, [register it before renderer-fence](docs/code-highlighting-design.md#shiki-plugin-order) to avoid duplicating fence attributes.
 
 ## Entry Points
 
@@ -116,12 +118,55 @@ The plugin does not auto-load CSS or browser runtime JavaScript.
 
 ## Fence Attribute Examples
 
+Put line settings in the same group as the fence ID and classes.
+
 ~~~md
-```js {start="1" em-lines="2"}
+```js {#sample .demo start="1" em-lines="2"}
 const a = 1
 console.log(a)
 ```
 ~~~
+
+### Migrating to 0.11.0
+
+General fence attributes now belong to `pre` by default in both markup and Custom Highlight API mode. This includes IDs, ordinary classes, `title`, `aria-*`, custom `data-*` and author styles. Your Markdown can stay the same.
+
+Compare the plain HTML for a `js {#sample .demo}` fence containing `run()`.
+
+**0.10.0**
+
+```html
+<pre><code class="language-js demo" id="sample">run()
+</code></pre>
+```
+
+**0.11.0 (default)**
+
+```html
+<pre class="demo" id="sample"><code class="language-js">run()
+</code></pre>
+```
+
+The same change applies to `samp`. Language classes and line numbering stay on the inner element. Wrapping stays on `pre`. Captions keep their own `figure` and `figcaption` attributes.
+
+- To style the whole block, use `pre.demo`. To target just the contents, change `code.demo` to `pre.demo > code` or `samp.demo` to `pre.demo > samp`.
+- Fragment links such as `#sample` still work. JavaScript that needs the code element can use `document.querySelector('#sample > code')`.
+
+To keep the previous placement while updating CSS and scripts, set the option on renderer-fence.
+
+```js
+const md = MarkdownIt().use(rendererFence, { fenceAttrsOnPre: false })
+```
+
+[Compare both placements](example/index.html?case=attributes&tab=html).
+
+### Using an attrs plugin
+
+Upstream `markdown-it-attrs` 5.0.1 and `@peaceroad/markdown-it-attrs` 5.0.1-p7d.2 also offer `fenceAttrsOnPre` with a default of `true`. Their setting controls how they wrap markdown-it's standard fence renderer.
+
+**With renderer-fence, set the option only on renderer-fence.** Either attrs plugin can parse and filter the attributes. Renderer-fence decides where to put them in either registration order. For example, setting `fenceAttrsOnPre: false` only on attrs still puts `#sample` and `.demo` on `pre`. For the default placement, omit the option on both plugins.
+
+When used alone with an ESM host, upstream 5.0.1 can put general attributes on `code` even with the default setting. The p7d fork fixes this [standard renderer detection issue](docs/code-highlighting-design.md#attrs-and-the-standard-renderer).
 
 ### Line emphasis
 
@@ -410,7 +455,8 @@ For emitted HTML contracts and visual samples, see the files listed in [Docs and
 
 | Option | Summary |
 | --- | --- |
-| `attrsOrder` | output attribute order; supports `data-*` wildcard |
+| `fenceAttrsOnPre` | place [general fence attributes](#migrating-to-0110) on `pre` (default `true`). Set `false` for `code` or `samp`. [Set it on renderer-fence](#using-an-attrs-plugin) |
+| `attrsOrder` | sort attributes independently on each element. Supports the `data-*` wildcard |
 | `setHighlight` | enable `md.options.highlight` for markup and API fallback to markup. Defaults to `true`. API providers run independently. |
 | `lineNoteLabel` | optional plain-text formatter for [note links and range counts](#combining-renders-and-naming-links) |
 | `lineNoteComments` | extract [line notes (Preview)](#line-notes-preview) from comments with `true` or supply `{ highlighter }` to use Shiki grammars. Defaults to `false` |

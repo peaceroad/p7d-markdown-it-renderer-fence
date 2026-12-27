@@ -105,6 +105,17 @@
     click('#choices [data-value="' + index + '"]')
     check(get('#preview pre > ' + tag), 'terminal tag ' + index)
   }
+  click('#catalog [data-id="attributes"]')
+  for (const renderer of ['markup', 'api']) {
+    click('#renderer [data-value="' + renderer + '"]')
+    for (const [index, target] of [[0, 'pre#total.example > code'], [3, 'pre > code#total.example'], [4, 'pre#result.example > samp']]) {
+      click('#choices [data-value="' + index + '"]')
+      const code = get('#preview ' + target + '[data-pre-start].language-' + (index === 4 ? 'bash' : 'javascript'))
+      check(code && code.querySelector('.pre-line'), renderer + ' attribute placement ' + index)
+      check(doc.querySelectorAll('#preview [data-section="summary"]').length === 1, 'one fence attribute')
+      check(code.parentElement.hasAttribute('data-pre-highlight-applied') === (renderer === 'api'), 'API registration ' + index)
+    }
+  }
   click('#catalog [data-id="terminal-notes"]')
   for (const renderer of ['markup', 'api']) {
     click('#renderer [data-value="' + renderer + '"]')

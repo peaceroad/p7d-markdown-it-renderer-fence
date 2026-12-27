@@ -1723,7 +1723,7 @@ const runApiHljsHtmlStringProviderTest = () => {
 {
   const attrs = mdit().use(mditRendererFence)
   const html = attrs.render("~~~js {title=\"My book\" .guide #intro data-label='a = b' wrap}\nx\n~~~\n")
-  assert.match(html, /class="language-js guide" id="intro"/)
+  assert.match(html, /<pre class="guide" id="intro"[^>]*><code class="language-js">/)
   assert.match(html, /title="My book"/)
   assert.match(html, /data-label="a = b"/)
   assert.match(html, /data-pre-wrap="true"/)
@@ -1869,7 +1869,7 @@ for (const api of [false, true]) {
   assert.strictEqual(render(), html)
   assert.strictEqual(JSON.stringify(tokens), before)
   assert.match(html, /class="outer" data-pre-wrap="true"/)
-  assert.match(html, /data-pre-start="7".*style="color:red; color:blue;"><i>second<\/i>/)
+  assert.match(html, /style="color:red; white-space: pre-wrap; overflow-wrap: anywhere;"><code [^>]*data-pre-start="7".*style="color:blue"><i>second<\/i>/)
   assert.doesNotMatch(html, /counter-set|class="pre-line|data-pre-line-notes|pre-lineend-spacer/)
   assert.strictEqual(html.split('1: &lt;note&gt;').length, 2)
   assert.strictEqual(decisions.at(-1).lineNotes.reason, 'line-count-mismatch')
@@ -3348,7 +3348,8 @@ const runDisabledLineNumberNoCounterStyleTest = () => {
       } else {
         const first = render()
         assert.strictEqual(render(), first)
-        assert.match(first, /<code id="id" class="language-js user(?: hl)?" style="[^"]+" data-pre-start="3">/)
+        assert.match(first, /<pre id="id" class="user" style="color:red; white-space: pre-wrap; overflow-wrap: anywhere;" data-pre-wrap="true"/)
+        assert.match(first, /<code class="language-js(?: hl)?" style="counter-set:pre-line-number 3;" data-pre-start="3">/)
       }
       assert.strictEqual(seen.length, mode === 'markup' ? 0 : mode === 'throw' ? 1 : 2)
       for (const values of seen) assert.deepStrictEqual(values, ['language-js user', '3'])

@@ -71,6 +71,25 @@ Markup mode is the right choice when the output needs to work in static environm
 
 ### Fence attributes
 
+Since 0.11.0, `fenceAttrsOnPre` defaults to `true` on renderer-fence. This setting applies to markup, API mode and both provider fallbacks. See the [migration guide](../README.md#migrating-to-0110) for the previous placement and example selectors.
+
+- General attributes from the fence or `token.attrs` go on `pre`, including the ID, regular classes, title, author style and custom data. With `fenceAttrsOnPre: false` they go on `code` or `samp`. Neither placement moves attributes from `figure`, `figcaption` or the line note wrapper.
+- The declared language comes first. For an unlabelled fence or bare `samp`, a class with the configured `langPrefix` can supply a language. Language classes stay on the inner element, together with normalized line settings, note flags and the counter style. Wrapping, indentation, gutter width and API identification belong to `pre`.
+- Providers receive the normalized token before placement. A parsed highlighter wrapper contributes its own attributes to the matching element. The fence wins a conflict on an ordinary attribute. Classes combine in order without repeating shared names. A different wrapper style follows the fence style, then the renderer adds wrapping. A repeated ID across the two elements stays on the element selected for fence attributes. Distinct IDs survive. Each element follows `attrsOrder` independently.
+- The renderer reserves `data-pre-highlight`, `data-pre-highlight-applied`, `data-pre-line-digits`, `data-pre-line-notes` and `data-pre-line-numbers` for computed state. Neither fence input nor a parsed wrapper can set these flags. When `useHighlightPre` passes through an unparsed `pre`, the highlighter owns the entire HTML string.
+
+#### Attrs and the standard renderer
+
+Both `markdown-it-attrs` 5.0.1 and `@peaceroad/markdown-it-attrs` 5.0.1-p7d.2 default to `fenceAttrsOnPre: true`. They install a wrapper only when they recognize markdown-it's standard fence renderer. With markdown-it 15.2.1, upstream compares the active function with a reference from its own CommonJS import. The ESM build has a different function identity, so upstream can skip the wrapper and leave the ID and ordinary classes on `code`. The fork uses the host's renderer constructor and recognizes the standard renderer in both builds.
+
+When attrs runs first, renderer-fence replaces the fence rule. When renderer-fence runs first, attrs leaves the custom rule in place. Either way, the attrs core rule still parses and filters the final group. [The renderer-fence option](../README.md#using-an-attrs-plugin) controls placement independently.
+
+#### Shiki plugin order
+
+The [Shiki callback](../README.md#shiki-in-markup-mode) passes `codeToHtml()` output directly to renderer-fence. If you use `@shikijs/markdown-it` 4.8.2 instead, register it first and renderer-fence second. In the reverse order, the Shiki plugin reads the fence token and copies its attributes to `code`. The same class, title or custom data can then appear on both `pre` and `code`.
+
+#### Attribute groups and filters
+
 Use one group after the language. For `js {start=7} {#demo}`, only `#demo` supplies attributes. With the default delimiters, either attrs plugin consumes the final group and passes the remaining info to the renderer. The earlier group stays in the highlighter's third argument. An empty attribute list can mean that filtering rejected every attribute.
 
 The core rule `renderer_fence_attr_groups` runs before `inline`. It trims trailing whitespace after a final `}` so attrs sees the delimiter. When a closing brace precedes more info, the rule remembers the original info by token identity. This lets the renderer recognize a remaining prefix without inspecting private rules or calling filters again. Render the tokens returned by `md.parse()` on the same instance to preserve this information.

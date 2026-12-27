@@ -143,6 +143,7 @@ const api = (label, customHighlight, source = sample, extra) =>
   choice(label, source, { customHighlight }, extra)
 const notes = { lineNoteComments: true }
 const line = attrs => fence('javascript {' + attrs + '}', prices)
+const attributed = line('#total .example data-section=summary start=1')
 const wrap = attrs => fence('javascript {' + attrs + '}', wide)
 const fail = () => { throw new Error('Provider unavailable') }
 const getRanges = code => [...code.matchAll(/\b\d+\b/g)].map(match =>
@@ -292,12 +293,14 @@ const count = articles.length // 下書きはここまでに除外済み。`,
       choice(['Omit styles', 'すべて省略'], wrap('start=8 wrap wrap-indent=3 line-number-set="5:20"'), { omitInlineStyles: true }),
     ]),
   topic('attributes', 1, ['HTML attributes', 'HTML 属性'],
-    ['Check the code element in HTML. Change the language class prefix or sort id ahead of the remaining attributes.',
-     'HTML の code 要素で言語クラスの接頭辞と属性の順序を確認できます。data-* は一括で並べ替えられます。'],
-    'langPrefix attrsOrder data-* id class', [
-      choice(['Default', '既定'], line('id=total start=1')),
-      choice(['Prefix', '接頭辞'], line('id=total start=1'), { langPrefix: 'lang-' }),
-      choice(['Order', '属性順'], line('id=total start=1'), { attrsOrder: ['id', 'data-*', 'class', 'style'] }),
+    ['Inspect HTML. The ID, example class and data-section go on pre. The language class and line numbers stay on code or samp. Compare the previous placement with fenceAttrsOnPre disabled.',
+     'HTML で確認できます。既定では ID、example クラス、data-section が pre に付き、言語クラスと行番号の指定は code または samp に残ります。従来の配置も比較できます。'],
+    'fenceAttrsOnPre langPrefix attrsOrder data-* id class pre code samp', [
+      choice(['Default', '既定'], attributed),
+      choice(['Prefix', '接頭辞'], attributed, { langPrefix: 'lang-' }),
+      choice(['Order', '属性順'], attributed, { attrsOrder: ['id', 'data-*', 'class', 'style'] }),
+      choice(['Previous placement', '従来の配置'], attributed, { fenceAttrsOnPre: false }),
+      choice(['Terminal', '端末出力'], fence('bash {samp #result .example data-section=summary start=1}', '$ pwd\n/project')),
     ]),
   topic('spacer', 1, ['Line ends', '行末スペーサー'],
     ['An empty span marks long lines. This example draws a small arrow with CSS. A threshold of zero disables it even when the alias is set.',

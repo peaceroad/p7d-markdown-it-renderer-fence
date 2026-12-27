@@ -65,14 +65,18 @@ const escapeHtmlAttr = (value) => {
     .replace(/>/g, '&gt;')
 }
 
-const parseHtmlAttrs = (attrText, decodeEntity) => {
+const parseHtmlAttrs = (attrText, decodeEntity, shorthand = false) => {
   const attrs = []
   if (!attrText) return attrs
   htmlAttrReg.lastIndex = 0
   let match
   while ((match = htmlAttrReg.exec(attrText)) !== null) {
-    const name = match[1]
+    let name = match[1]
     let val = match[2] ?? match[3] ?? match[4] ?? ''
+    if (shorthand && name.length > 1 && (name[0] === '.' || name[0] === '#')) {
+      val = name.slice(1)
+      name = name[0] === '.' ? 'class' : 'id'
+    }
     // renderAttrs escapes again. Decode only entities from HTML wrappers,
     // leaving Markdown backslashes and raw fence attribute values alone.
     if (decodeEntity && val.includes('&')) {
@@ -83,36 +87,53 @@ const parseHtmlAttrs = (attrText, decodeEntity) => {
   return attrs
 }
 
-const mergeAttrSets = (target, source) => {
-  if (!source || source.length === 0) return
-  const index = new Map()
-  for (let i = 0; i < target.length; i++) index.set(target[i][0], i)
-  for (const [name, val] of source) {
-    const idx = index.get(name)
-    if (idx === undefined) {
-      target.push([name, val])
-      index.set(name, target.length - 1)
-    } else if (name === 'class' && val) {
-      const existing = target[idx][1]
-      target[idx][1] = existing ? existing + ' ' + val : val
-    } else if (name === 'style') {
-      target[idx][1] = appendStyleValue(target[idx][1], val)
+const uniqueClasses = value => [...new Set(value.trim().split(/\s+/))].join(' ')
+
+// A fence or a parsed highlighter wrapper cannot supply runtime IDs or
+// computed layout state. HTML compares these names without regard to case.
+const generatedAttrs = new Set([
+  'data-pre-highlight', 'data-pre-highlight-applied', 'data-pre-line-digits',
+  'data-pre-line-notes', 'data-pre-line-numbers',
+])
+
+// Keep the first slot for each name. Later fence values replace it, whereas
+// a highlighter can only supply missing values and add classes and styles.
+const mergeAttrSets = (target, source, origin = 'wrapper') => {
+  if (!source?.length) return target
+  // One incoming attribute needs at most one lookup. Only parsed tokens
+  // share their pairs with the caller. Info and wrapper pairs are private.
+  const index = source.length > 1 ? new Map() : null
+  if (index) for (const pair of target) index.set(pair[0].toLowerCase(), pair)
+  let classes
+  for (const attr of source) {
+    const [name, val] = attr
+    const key = name.toLowerCase()
+    if (generatedAttrs.has(key)) continue
+    const current = index ? index.get(key) : target.length && target.find(pair => pair[0].toLowerCase() === key)
+    if (!current) {
+      const pair = origin === 'token' ? [name, val] : attr
+      if (key === 'id' || key === 'class' || key === 'style' || key.startsWith('data-pre-')) pair[0] = key
+      target.push(pair)
+      if (index) index.set(key, pair)
+    } else if (key === 'class' || (key === 'css-module' && origin !== 'wrapper')) {
+      if (val) current[1] = current[1] ? current[1] + ' ' + val : val
+      if (key === 'class') classes = current
+    } else if (key === 'style' && origin !== 'info') {
+      const style = current[1]
+      if (style !== val && style.trim().replace(/;$/, '') !== val.trim().replace(/;$/, '')) {
+        current[1] = appendStyleValue(style, val)
+      }
+    } else if (origin !== 'wrapper') {
+      current[1] = val
     }
   }
+  // A group can contain many .class entries. Tokenize their combined value once.
+  if (classes) classes[1] = uniqueClasses(classes[1])
+  return target
 }
 
 // Fences accept the same quoted values as wrapper attributes, plus .class and #id.
-const getInfoAttr = (infoAttr) => {
-  const attrs = parseHtmlAttrs(infoAttr)
-  for (const pair of attrs) {
-    const name = pair[0]
-    if (name.length > 1 && (name[0] === '.' || name[0] === '#')) {
-      pair[0] = name[0] === '.' ? 'class' : 'id'
-      pair[1] = name.slice(1)
-    }
-  }
-  return attrs
-}
+const getInfoAttr = infoAttr => parseHtmlAttrs(infoAttr, undefined, true)
 
 const getLangFromClassAttr = (classText, langPrefix) => {
   const value = String(classText || '')
@@ -136,4 +157,5 @@ export {
   mergeAttrSets,
   parseHtmlAttrs,
   parseNonNegativeInteger,
+  uniqueClasses,
 }

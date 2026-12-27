@@ -81,7 +81,7 @@ console.log('A test.')
 console.log('A test.')
 ```
 [HTML]
-<pre><code class="language-js style" id="id">console.log('A test.')
+<pre class="style" id="id"><code class="language-js">console.log('A test.')
 </code></pre>
 
 [Markdown]
@@ -89,7 +89,7 @@ console.log('A test.')
 console.log('A test.')
 ```
 [HTML]
-<pre><code class="language-js style">console.log('A test.')
+<pre class="style"><code class="language-js">console.log('A test.')
 </code></pre>
 
 
@@ -125,7 +125,7 @@ console.log('A test.')
 console.log('A test.')
 ```
 [HTML]
-<pre><code class="language-js" data-pre-start="3" style="counter-set:pre-line-number 3;" aria-label="LABEL"><span class="pre-line">console.log('A test.')
+<pre aria-label="LABEL"><code class="language-js" data-pre-start="3" style="counter-set:pre-line-number 3;"><span class="pre-line">console.log('A test.')
 </span></code></pre>
 
 
@@ -143,5 +143,5 @@ console.log('A test.')
 console.log('A test.')
 ```
 [HTML]
-<pre data-pre-wrap="true" style="white-space: pre-wrap; overflow-wrap: anywhere;"><code class="language-js" style="color:red">console.log('A test.')
+<pre data-pre-wrap="true" style="color:red; white-space: pre-wrap; overflow-wrap: anywhere;"><code class="language-js">console.log('A test.')
 </code></pre>

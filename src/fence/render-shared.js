@@ -4,7 +4,9 @@ import {
   escapeHtmlAttr,
   getInfoAttr,
   getLangFromClassAttr,
+  mergeAttrSets,
   parseNonNegativeInteger,
+  uniqueClasses,
 } from '../utils/attr-utils.js'
 import {
   getTokenLineNotes,
@@ -41,6 +43,10 @@ const fenceAttrAliases = {
   'line-number-set': 'data-pre-line-number-set',
   'pre-line-number-set': 'data-pre-line-number-set',
 }
+const lineAttrs = new Set([
+  ...Object.values(fenceAttrAliases),
+  'data-pre-emphasis-style', 'data-pre-line-notes', 'data-pre-line-numbers',
+])
 
 const getNowMs = () => {
   if (typeof performance !== 'undefined' && performance && typeof performance.now === 'function') return performance.now()
@@ -71,6 +77,7 @@ const finalizeFenceTimings = (timings, startedAtMs) => {
 const createCommonFenceOptions = (md, option, normalizeProvider) => {
   const opt = {
     attrsOrder: ['class', 'id', 'data-*', 'style'],
+    fenceAttrsOnPre: true,
     setHighlight: true,
     setLineNumber: true,
     setEmphasizeLines: true,
@@ -95,6 +102,7 @@ const createCommonFenceOptions = (md, option, normalizeProvider) => {
       if (Object.hasOwn(opt, key)) opt[key] = option[key]
     }
   }
+  opt.fenceAttrsOnPre = opt.fenceAttrsOnPre !== false
   opt.omitInlineStyles = opt.omitInlineStyles === true
   if (opt.omitInlineStyles) opt.setPreWrapStyle = false
   if (opt.wrapIndent != null) opt.wrapIndent = parseNonNegativeInteger(opt.wrapIndent)
@@ -161,9 +169,10 @@ const splitFenceBlockToLines = (content, context, opt, mode) => {
       context.markupIssue = 'line-count-mismatch'
       context.disabledFeatures = lineFeatures
     }
-    if (context.startNumber >= 0 && !opt.omitInlineStyles) {
+    if (context.counterStyle) {
       if (context.originalStyle === undefined) token.attrs = token.attrs.filter(([name]) => name !== 'style')
       else token.attrSet('style', context.originalStyle)
+      context.counterStyle = undefined
     }
   }
   return null
@@ -196,7 +205,51 @@ const setPreAttr = (attrs, name, value) => {
   else attrs.push([name, value])
 }
 
-const buildPreAttrs = ({ wrapEnabled, wrapIndent }, opt, lines, attrs = []) => {
+// Keep one normalized token for provider callbacks. Only divide its private
+// attribute list for HTML, before adding either highlighter wrapper's attrs.
+const takePreAttrs = ({ token, lang, normalizedClass, counterStyle, originalStyle }, opt) => {
+  const pre = []
+  const attrs = token.attrs
+  if (!opt.fenceAttrsOnPre || !attrs?.length) return pre
+  const prefix = opt.langPrefix
+  const langClass = lang && prefix + lang
+  if (langClass && attrs.length === 1 && attrs[0][0] === 'class' && attrs[0][1] === langClass) return pre
+  let kept = 0
+  for (const attr of attrs) {
+    const [name, value] = attr
+    if (name === 'class' && lang && value !== langClass) {
+      // A declared language heads the normalized list. Inferred languages
+      // and provider edits still need the full split.
+      if (value === normalizedClass && prefix && !value.includes(prefix, langClass.length)) {
+        pre.push(['class', value.slice(langClass.length + 1)])
+        attrs[kept++] = ['class', langClass]
+        continue
+      }
+      const outer = []
+      const inner = []
+      for (const word of new Set(value.split(/\s+/))) {
+        if (word === langClass || (prefix && word.startsWith(prefix) && word.length > prefix.length)) inner.push(word)
+        else if (word) outer.push(word)
+      }
+      if (outer.length) pre.push(['class', outer.join(' ')])
+      if (inner.length) attrs[kept++] = ['class', inner.join(' ')]
+    } else if (name === 'style' && counterStyle) {
+      if (originalStyle !== undefined) pre.push(['style', originalStyle])
+      attrs[kept++] = value === counterStyle ? attr : ['style', counterStyle]
+    } else if ((name === 'class' && lang) || lineAttrs.has(name)) {
+      attrs[kept++] = attr
+    } else {
+      pre.push(attr)
+    }
+  }
+  attrs.length = kept
+  return pre
+}
+
+const buildPreAttrs = (context, opt, lines, wrapperAttrs) => {
+  const { wrapEnabled, wrapIndent } = context
+  const attrs = takePreAttrs(context, opt)
+  if (wrapperAttrs) mergeAttrSets(attrs, wrapperAttrs)
   const hasAttrs = attrs.length > 0
   if (lines?.lineDigits) setPreAttr(attrs, 'data-pre-line-digits', String(lines.lineDigits))
   if (wrapEnabled) setPreAttr(attrs, 'data-pre-wrap', 'true')
@@ -217,7 +270,7 @@ const buildPreAttrs = ({ wrapEnabled, wrapIndent }, opt, lines, attrs = []) => {
 }
 
 // Keep the parsed fence and its source map intact for editors and retry paths.
-const copyAttrs = attrs => attrs.map(pair => pair.slice())
+const copyAttrs = attrs => mergeAttrSets([], attrs, 'token')
 const copyFence = token => Object.assign(
   Object.create(Object.getPrototypeOf(token)), token,
   { attrs: token.attrs ? copyAttrs(token.attrs) : null },
@@ -257,30 +310,41 @@ const readFenceInfo = (token, opt, unescapeAll, readOnly, source = token) => {
 
   const original = match && opt._originalInfo?.get(source)
   const consumed = original && original !== rawInfo && original.startsWith(rawInfo)
+  let attrs = token.attrs
   if (match?.[1] && !consumed) {
-    if (readOnly) token = copyFence(token)
-    for (const [name, value] of getInfoAttr(match[1])) {
-      if (name === 'class' || name === 'css-module') token.attrJoin(name, value)
-      else token.attrSet(name, value)
-    }
+    if (readOnly && attrs) attrs = copyAttrs(attrs)
+    attrs = mergeAttrSets(attrs || [], getInfoAttr(match[1]), 'info')
+    if (!readOnly) token.attrs = attrs
   }
   const addLangClass = lang && lang !== 'samp'
   let commentMarkValue
+  let classAttr
   let tagOverride = ''
-  if (token.attrs) {
-    for (const [name, value] of token.attrs) {
-      if (name === 'class' && !addLangClass) lang = getLangFromClassAttr(value, opt.langPrefix) || lang
-      else if (name === 'samp' || name === 'code') tagOverride = isTruthyAttrValue(value) ? name : ''
+  if (attrs) {
+    for (const attr of attrs) {
+      const [name, value] = attr
+      if (name === 'class') {
+        classAttr = attr
+        if (!addLangClass) lang = getLangFromClassAttr(value, opt.langPrefix) || lang
+      } else if (name === 'samp' || name === 'code') tagOverride = isTruthyAttrValue(value) ? name : ''
       else if (name === 'comment-mark' || name === 'data-pre-comment-mark') commentMarkValue = value
     }
   }
+  let normalizedClass
   if (!readOnly && addLangClass) {
-    const langClass = opt.langPrefix + lang
-    const existingClass = token.attrs && token.attrGet('class')
-    token.attrSet('class', existingClass ? langClass + ' ' + existingClass : langClass)
+    const name = opt.langPrefix + lang
+    if (!classAttr) token.attrPush(['class', name])
+    else {
+      const value = classAttr[1]
+      const singleName = !infoSpaceReg.test(name)
+      if (!value) classAttr[1] = name
+      else if (!singleName || infoSpaceReg.test(value)) classAttr[1] = uniqueClasses(name + ' ' + value)
+      else if (value !== name) classAttr[1] = name + ' ' + value
+      if (singleName) normalizedClass = classAttr[1]
+    }
   }
   const isSamp = tagOverride ? tagOverride === 'samp' : opt._sampLangSet.has(lang)
-  return { lang, langAttrs, isSamp, commentMarkValue }
+  return { lang, normalizedClass, langAttrs, isSamp, commentMarkValue }
 }
 
 // A bare samp or an unlabelled fence never calls the markup highlighter.
@@ -375,6 +439,7 @@ const prepareFenceRenderContext = (source, idx, opt, unescapeAll, reader) => {
   if (noteData?.content !== undefined) token.content = noteData.content
   let startNumber = -1
   let originalStyle
+  let counterStyle
   let emphasisValue
   let lineNumberSkipValue
   let lineNumberSetValue
@@ -383,14 +448,15 @@ const prepareFenceRenderContext = (source, idx, opt, unescapeAll, reader) => {
   let wrapIndent = opt.wrapIndent
   const attrNormalizeStartedAt = timingEnabled ? getNowMs() : 0
 
-  if (token.attrs && !(token.attrs.length === 1 && token.attrs[0][0] === 'class')) {
-    const newAttrs = []
+  const attrs = token.attrs
+  if (attrs && !(attrs.length === 1 && attrs[0][0] === 'class')) {
+    let kept = 0
     let aliases
     let startValue
     let emphasisStyle
     let style
 
-    for (const attr of token.attrs) {
+    for (const attr of attrs) {
       const name = attr[0]
       const val = attr[1]
       const canonical = fenceAttrAliases[name] || name
@@ -439,44 +505,46 @@ const prepareFenceRenderContext = (source, idx, opt, unescapeAll, reader) => {
       // The last value wins, including when both spellings are present.
       if (canonical === name) {
         if (aliases) aliases.delete(name)
-        newAttrs.push(attr)
+        attrs[kept++] = attr
       } else {
         if (!aliases) aliases = new Map()
         aliases.set(canonical, val)
       }
     }
-    token.attrs = newAttrs
+    attrs.length = kept
     if (aliases) {
       for (const [name, value] of aliases) token.attrSet(name, value)
     }
     // Forward explicit settings like em-lines. Omitted defaults cost no markup.
     if (emphasisValue) emphasisStyle ??= opt.emphasisStyle
-    if (emphasisStyle) newAttrs.push(['data-pre-emphasis-style', emphasisStyle])
+    if (emphasisStyle) attrs.push(['data-pre-emphasis-style', emphasisStyle])
     if (opt.setLineNumber && startValue !== undefined) {
       startNumber = parseNonNegativeInteger(startValue) ?? -1
       if (startNumber >= 0 && !opt.omitInlineStyles) {
         originalStyle = style?.[1]
-        const counter = 'counter-set:pre-line-number ' + startNumber + ';'
-        if (style) style[1] = appendStyleValue(style[1], counter)
-        else newAttrs.push(['style', counter])
+        counterStyle = 'counter-set:pre-line-number ' + startNumber + ';'
+        if (style) style[1] = appendStyleValue(style[1], counterStyle)
+        else attrs.push(['style', counterStyle])
       }
     }
     if (lineNotes && startValue !== undefined && startNumber < 0) {
       // Notes still need line wrappers, even with an inactive start attribute.
-      token.attrSet('data-pre-line-numbers', 'false')
+      attrs.push(['data-pre-line-numbers', 'false'])
     }
   }
 
   if (timingEnabled) addTimingMs(timings, 'attrNormalizeMs', getNowMs() - attrNormalizeStartedAt)
-  if (lineNotes) token.attrSet('data-pre-line-notes', 'true')
+  if (lineNotes) token.attrPush(['data-pre-line-notes', 'true'])
 
   return {
     token,
     lang,
+    normalizedClass: info.normalizedClass,
     langAttrs,
     isSamp,
     startNumber,
     originalStyle,
+    counterStyle,
     emphasisValue,
     lineNumberSkipValue,
     lineNumberSetValue,

@@ -23,6 +23,14 @@ import {
 const markupHighlightPreDisabledFeatures = Object.freeze([...lineFeatures, 'samp'])
 const markupPassthroughDisabledFeatures = Object.freeze([...markupHighlightPreDisabledFeatures, 'wrap', 'wrapIndent', 'setPreWrapStyle'])
 
+// A highlighter can echo the fence anchor on the other element.
+const removeRepeatedId = (owner, attrs) => {
+  const id = owner?.find(pair => pair[0] === 'id')?.[1]
+  if (!id) return
+  const index = attrs.findIndex(pair => pair[0] === 'id' && pair[1] === id)
+  if (index >= 0) attrs.splice(index, 1)
+}
+
 // A broken line mapping cannot safely carry extracted comments. Show the original
 // source, including any folded definitions, rather than losing the explanation.
 const renderOriginalFence = (context, md, opt, slf, keepHighlight) => {
@@ -83,13 +91,15 @@ const renderFenceMarkup = (context, md, opt, slf) => {
   if (wrapper) content = wrapper.content
   const lines = useHighlightPre ? null : splitFenceBlockToLines(content, context, opt, highlighted ? 'markup' : 'plain')
   if (noteSource && !lines?.lineNotePlan) return renderOriginalFence(context, md, opt, slf, false)
+  const wrapperAttrs = wrapper?.preAttrsText ? parseHtmlAttrs(wrapper.preAttrsText, md.utils.unescapeAll) : null
+  const preAttrs = buildPreAttrs(context, opt, lines, wrapperAttrs)
   if (wrapper?.codeAttrsText) {
     token.attrs ??= []
     mergeAttrSets(token.attrs, parseHtmlAttrs(wrapper.codeAttrsText, md.utils.unescapeAll))
+    if (opt.fenceAttrsOnPre) removeRepeatedId(preAttrs, token.attrs)
   }
+  if (!opt.fenceAttrsOnPre && wrapperAttrs) removeRepeatedId(token.attrs, preAttrs)
   orderTokenAttrs(token, opt)
-  const preAttrs = wrapper ? parseHtmlAttrs(wrapper.preAttrsText, md.utils.unescapeAll) : []
-  buildPreAttrs(context, opt, lines, preAttrs)
   const tag = isSamp && !useHighlightPre ? 'samp' : 'code'
   if (report) {
     emitFenceDecision(opt, context, {
