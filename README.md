@@ -106,7 +106,7 @@ The plugin does not auto-load CSS or browser runtime JavaScript.
 - per-fence `{samp}` / `{code}` tag overrides
 - line numbers via `start` / `line-number-start`
 - advanced line-number controls via `line-number-skip` / `line-number-set`
-- emphasized lines via `em-lines` / `emphasize-lines`
+- [line emphasis](#line-emphasis) via `em-lines` / `emphasize-lines`, with an optional `em-style`
 - optional long-line spacer via `lineEndSpanThreshold`
 - optional pre-wrap via `{wrap}` / `{pre-wrap}`
 - comment markers via `comment-mark`
@@ -122,6 +122,19 @@ const a = 1
 console.log(a)
 ```
 ~~~
+
+### Line emphasis
+
+Use `{em-lines=2-4}` to shade the code on lines 2 through 4, including any wrapped continuations. The [color presets](example/palettes.html?sample=emphasis&background=standard) tint the lines to match the palette. [Both monochrome presets](example/monochrome-highlight-compare.html?sample=emphasis&background=standard) use the same neutral gray. Line numbers and note text keep their original backgrounds. With `{start=41 em-lines=2-4}`, the same lines display as 42 through 44. A note can cover a different range. [Compare both layouts](example/line-notes-sample.html#emphasis).
+
+Use `.use(rendererFence, { emphasisStyle: 'rule' })` to set a document default or set `em-style` on one fence.
+
+- `background` shades the code with or without line numbers.
+- `numbers` shades the number column and makes the numbers bold. Without a number column it shades the code.
+- `rule` draws a vertical line on the divider or in the leading margin.
+- `auto` uses the preset default, currently `background`. Use it to reset a document setting.
+
+For example, `{start=1 em-lines=2-4 em-style=numbers}` marks only the numbers. In print and forced colors the presets use the rule for all styles so the mark survives without background graphics.
 
 ### Bash scripts and terminal transcripts
 
@@ -342,7 +355,7 @@ Link labels and range counts use Japanese for `env.locale` values such as `ja` o
 
 #### Layout
 
-The preset uses a numbered list below the code in narrow columns, for overlapping numeric ranges and when you specify `{notes=below}` on the code fence. Add `wrap` to wrap long code in the list layout. Select a number to follow the note or return to the code. For a range, the marker beside the first line extends to the last line in the list layout. The wide layout uses a bracket on the right. Add `em-lines` only when you also want an independent emphasis rule beside the code.
+The preset uses a numbered list below the code in narrow columns, for overlapping numeric ranges and when you specify `{notes=below}` on the code fence. Add `wrap` to wrap long code in the list layout. Select a number to follow the note or return to the code. For a range, the marker beside the first line extends to the last line in the list layout. The wide layout uses a bracket on the right. Add `em-lines` to [emphasize lines](#line-emphasis) independently of the note.
 
 Notes can appear on the right when the block is at least `42.5em` wide and the browser supports container queries, row subgrids and [typed `attr()`](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Values/attr). The threshold follows the local base size, from 680px at 16px to 765px at 18px. The leader starts after the last wrapped character and turns up to the start of a multiline note. Each range has its own bracket. A summary stays beside the code and its numbered link points to the full explanation below.
 
@@ -401,6 +414,7 @@ For emitted HTML contracts and visual samples, see the files listed in [Docs and
 | `lineNoteComments` | extract [experimental line notes](#line-notes-experimental) from comments with `true` or supply `{ highlighter }` to use Shiki grammars. Defaults to `false` |
 | `setLineNumber` | enable line wrapping when `start` / `line-number-start` is valid |
 | `setEmphasizeLines` | enable `em-lines` / `emphasize-lines` |
+| `emphasisStyle` | [line emphasis style](#line-emphasis) for the presets, `auto` (default), `background`, `numbers` or `rule` |
 | `lineEndSpanThreshold` | append a spacer when the estimated source width reaches this many columns |
 | `setLineEndSpan` | alias of `lineEndSpanThreshold` |
 | `lineEndSpanClass` | CSS class for line-end spacer spans |
@@ -443,7 +457,7 @@ For detailed API-mode styling, runtime, role-mode, and payload guidance, see [Cu
 
 API mode renders escaped code text and emits payload ranges. The smaller DOM can help interactive pages. Compare the compressed HTML including the payload against markup on your own samples. Repeated markup can compress particularly well. For CSS-managed Shiki roles that only set text color, try `shikiRoleSkipWhitespace: true` to reduce the number of ranges. Keep the default when standalone spaces and tabs need their own decorations. Call the runtime in the browser to apply syntax colors and comment marks.
 
-With `em-lines`, markup and hybrid API output both wrap each merged group of lines in `.pre-lines-emphasis`. The preset marks the divider between line numbers and code, including wrapped rows. Without line numbers, it draws a rule in the leading margin. Both work before the API runtime runs. Regenerate existing API HTML when upgrading the preset CSS to get this wrapper.
+With `em-lines`, markup and hybrid API output both wrap each merged group of lines in `.pre-lines-emphasis`. The presets style the wrapper before the API runtime runs. `em-style` and `data-pre-emphasis-style` set `data-pre-emphasis-style` on `code` or `samp`. Use one spelling per fence. If both are present, the last one in the parsed attribute list wins. A repeated key updates its original position in that list. Invalid fence values fall back to `emphasisStyle`. An invalid option throws at setup. Omitting both settings adds no `data-pre-emphasis-style` attribute. Regenerate existing API HTML when upgrading the preset CSS to get this wrapper.
 
 With numbering or line notes, each `.pre-line` includes its own original line break. Regenerate stored HTML to preserve blank lines during browser selection. For a copy button, use `code.textContent` or `samp.textContent`. The layout can add extra breaks to `innerText`.
 

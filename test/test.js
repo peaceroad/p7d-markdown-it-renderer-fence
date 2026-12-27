@@ -3170,6 +3170,30 @@ console.log('api-emphasis-options-and-fallback')
   assert.deepStrictEqual(ranges.filter(([idx]) => idx === emphasis), [[emphasis, 4, 7], [emphasis, 10, 17]])
   assert.deepStrictEqual(ranges.at(-1), [scopes.indexOf('hl-pre-line-comment'), 11, 17])
 
+  // The plain path slices escaped HTML. API offsets address the original text.
+  // Include an empty CRLF row and a final run without a terminating newline.
+  for (const fragment of ['xy', '<&']) {
+    const input = '😀A\r\n\r\n' + fragment + '\n# test\r\n終\r6\n# end'
+    const fields = 'em-lines="2, 5-4, 7-" em-style=numbers'
+    const expected = '😀A\r\n<span class="pre-lines-emphasis">\r\n</span>' +
+      md.utils.escapeHtml(fragment) + '\n<span class="pre-lines-emphasis"># test\r\n終\r</span>' +
+      '6\n<span class="pre-lines-emphasis"># end</span>'
+    for (const parser of [md, mdApiCustom]) {
+      const attrs = parser === md ? fields : fields + ' comment-mark="#"'
+      const editor = parser.parse('~~~txt {' + attrs + '}\nx\n~~~\n', {})
+      editor[0].content = input
+      const env = {}
+      const html = parser.renderer.render(editor, parser.options, env)
+      assert.equal(html.slice(html.indexOf('>', html.indexOf('<code')) + 1, html.indexOf('</code>')), expected)
+      if (parser === md) continue
+      const { scopes, ranges } = env.rendererFenceCustomHighlights['hl-1']
+      assert.deepEqual(ranges.slice(1).map(([i, a, b]) => [scopes[i], a, b]), [
+        ['hl-pre-lines-emphasis', 10, 19], ['hl-pre-lines-emphasis', 22, 27],
+        ['hl-pre-line-comment', 10, 16], ['hl-pre-line-comment', 22, 27],
+      ])
+    }
+  }
+
   // Empty rows retain structural emphasis. Later comments still need ranges
   // when the final selected line is blank or lies outside the source.
   for (const spec of ['1,3', '1,3,7-']) {

@@ -183,8 +183,15 @@
   outline-offset: 2px;
 }
 
+/* Keep hard breaks and soft wraps under the text, even with a long range label. */
+.pre-line-note [data-pre-note-lines] {
+  display: grid;
+  grid-template-columns: fit-content(35%) minmax(0, 1fr);
+  column-gap: 0.75em;
+}
+
 .pre-line-note [data-pre-note-lines]::before {
-  content: attr(data-pre-note-lines) "　";
+  content: attr(data-pre-note-lines);
   color: var(--_note-ink);
   font-variant-numeric: tabular-nums;
 }
@@ -239,8 +246,12 @@
       grid-row: span attr(data-pre-row-span type(<integer>));
     }
 
-    .pre-line-range .pre-lines-emphasis {
-      display: block;
+    /* A run that starts or ends inside a bracket is narrower than the code
+       column. Measure its paint against the whole range, keeping the bracket
+       next to the longest line in this range. */
+    .pre-line-range:has(.pre-lines-emphasis) {
+      container-type: inline-size;
+      --_fill-width: 100cqi;
     }
 
     /* Even an unbroken token must leave room for its leader and note. */
@@ -316,6 +327,8 @@
     }
 
     .pre-line-range > .pre-line-note-ref {
+      /* A partial fill in the code column can extend behind this bracket. */
+      z-index: 0;
       margin-inline-end: var(--_gap);
     }
 

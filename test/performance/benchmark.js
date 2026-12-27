@@ -42,6 +42,11 @@ const repeatLines = (count, prefix = 'line') => {
 
 const longCode = repeatLines(220, 'const value')
 const commentCode = repeatLines(160, '# comment')
+const earlyEmphasis = '~~~js {em-lines="3-5"}\n' + longCode + '\n~~~\n'
+const api = {
+  highlightRenderer: 'api',
+  customHighlight: { provider: 'custom', getRanges: () => [], fallbackOn: [] },
+}
 const advancedLines = [
   '~~~js {start=1 line-number-skip="2-380" line-number-set="1:1,400:6" em-lines="5-12,23-40" comment-mark="#"}',
   repeatLines(400, '# line: '),
@@ -88,6 +93,8 @@ const cases = [
     batch: 80,
     source: `\`\`\`javascript {start="1"}\n${longCode}\n\`\`\`\n`,
   },
+  { name: 'emphasis-only', mode: 'plain', opt: {}, batch: 20, source: earlyEmphasis },
+  { name: 'api-emphasis-only', mode: 'plain', opt: api, batch: 20, source: earlyEmphasis },
   {
     name: 'emphasis-comment',
     mode: 'plain',
@@ -105,10 +112,7 @@ const cases = [
   {
     name: 'api-advanced-lines',
     mode: 'plain',
-    opt: {
-      highlightRenderer: 'api',
-      customHighlight: { provider: 'custom', getRanges: () => [], fallbackOn: [] },
-    },
+    opt: api,
     batch: 10,
     source: advancedLines,
   },

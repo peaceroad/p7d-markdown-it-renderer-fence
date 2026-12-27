@@ -5,11 +5,13 @@
 @supports (color: light-dark(black, white)) {
   :root,
   [data-rf-palette="syu"] {
+    --rf-line-emphasis-bg: light-dark(oklch(96% 0.018 35), oklch(27% 0.026 32));
     --rf-syntax-keyword: light-dark(oklch(46% 0.153 30), oklch(86.3% 0.073 27));
     --rf-syntax-number: light-dark(oklch(43% 0.086 80), oklch(88% 0.08 87));
   }
 
   [data-rf-palette="kohaku"] {
+    --rf-line-emphasis-bg: light-dark(oklch(96.5% 0.031 84), oklch(27% 0.032 80));
     --rf-syntax-keyword: light-dark(oklch(48.4% 0.126 50), oklch(88% 0.125 84));
     --rf-syntax-number: light-dark(oklch(42% 0.117 355), oklch(87% 0.068 2));
   }
@@ -45,6 +47,7 @@
   }
 
   [data-rf-palette="ruri"] {
+    --rf-line-emphasis-bg: light-dark(oklch(96% 0.018 257), oklch(27% 0.032 258));
     --rf-syntax-keyword: light-dark(oklch(45% 0.18 262), oklch(86% 0.07 248));
     --rf-syntax-title: light-dark(oklch(43% 0.118 350), oklch(87% 0.067 359));
     --rf-syntax-number: light-dark(oklch(47.5% 0.13 47), oklch(86.4% 0.082 64));

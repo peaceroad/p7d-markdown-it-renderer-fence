@@ -8,6 +8,24 @@ import { createExampleHighlighter } from './build-shiki.js'
 import rendererFence from '@peaceroad/markdown-it-renderer-fence/markup-highlight'
 import { rfColorShikiTheme } from '@peaceroad/markdown-it-renderer-fence/theme/rf-color'
 
+const byline = `~~~typescript {start=41 wrap wrap-indent=2 em-lines="2-4"}
+const raw = read(file)
+const book: Book = parseBook(raw)
+const names = book.authors.map(name => name.trim())
+const authors = names.join(", ")
+const title = getTitle(book)
+print(title, authors)
+~~~
+~~~notes
+1: Read the book record.
+2-3:
+  Parse the input.
+  Trim each author’s name.
+  {width="13rem"}
+5: Use a fallback title.
+6: Print the title and names.
+~~~`
+
 const samples = [
   {
     title: 'Comments, a range and a named note',
@@ -106,24 +124,14 @@ function getTitle(book: Book) {
 ~~~`,
   },
   {
-    title: 'Line ranges and wrapped code',
-    source: `~~~typescript {start=41 wrap wrap-indent=2 em-lines="2-4"}
-const raw = read(file)
-const book: Book = parseBook(raw)
-const names = book.authors.map(name => name.trim())
-const authors = names.join(", ")
-const title = getTitle(book)
-print(title, authors)
-~~~
-~~~notes
-1: Read the book record.
-2-3:
-  Parse the input.
-  Trim each author’s name.
-  {width="13rem"}
-5: Fall back to a default title if the book has no name.
-6: Print the book and its authors.
-~~~`,
+    id: 'emphasis',
+    title: 'Line emphasis and range notes',
+    source: byline,
+  },
+  {
+    id: 'emphasis-plain',
+    title: 'Emphasis starting inside a range without line numbers',
+    source: byline.replace('start=41 ', '').replace('em-lines="2-4"', 'em-lines="3-4"'),
   },
   {
     title: 'Notes without line numbers',
@@ -236,6 +244,25 @@ const sections = samples.map(({ id, title, lang, source }, i) => {
     <div class="render-plain">${compare(plain, 'plain')}</div>
   </fieldset>`
   }
+  if (id === 'emphasis') {
+    preview = `<p><code>em-lines="2-4"</code> highlights lines 42–44, which build the author list. The note covers just lines 42–43. Line 44 joins the names with commas.</p>
+  <fieldset>
+    <legend>Emphasis</legend>
+    <label><input type="radio" name="mark" value="background" checked> Code (default)</label>
+    <label><input type="radio" name="mark" value="rule"> Vertical rule</label>
+    <label><input type="radio" name="mark" value="numbers"> Number column</label>
+    <label><input type="radio" name="mark" value="none"> Hide mark</label>
+    <label class="narrow"><input type="checkbox"> Narrow column</label>
+  </fieldset>
+  <fieldset class="number-style">
+    <legend>CSS preview</legend>
+    <label><input type="radio" name="digits" value="bold" checked> Bold numbers</label>
+    <label><input type="radio" name="digits" value="regular"> Regular numbers</label>
+    <label><input type="radio" name="digits" value="ink"> Tinted numbers</label>
+    <label><input type="radio" name="digits" value="tint"> Tinted background</label>
+  </fieldset>
+  ${preview}`
+  }
   return `<section${id ? ` id="${id}"` : ''}>
   <h2>${title}</h2>
   ${preview}
@@ -267,7 +294,7 @@ const page = `<!doctype html>
   fieldset label { margin-inline-end: 0.8rem; }
   fieldset .preview { margin-block-start: 0.85rem; }
   #indent-help { font-size: 0.875rem; margin: 0.35rem 0; }
-  #indent-help a { color: var(--rf-accent); }
+  #indent-help a, a[href="#emphasis"] { color: var(--rf-accent); }
   #shiki:not(:checked) ~ .render-shiki, #hljs:not(:checked) ~ .render-hljs, #plain:not(:checked) ~ .render-plain { display: none; }
   .preview { font-size: 1rem; margin-block-end: 0.75rem; }
   #captions figure { margin: 0; min-inline-size: 0; }
@@ -288,7 +315,22 @@ const page = `<!doctype html>
   .settings :is(select, button) { font: inherit; padding: 0.3em 0.5em; }
   .settings button { cursor: pointer; }
   .settings output { flex-basis: 100%; font: 0.875rem/1.5 monospace; white-space: pre-wrap; }
-  #compact:checked ~ section .preview { max-inline-size: 25rem; }
+  #compact:checked ~ section .preview,
+  #emphasis:has(.narrow :checked) .preview { max-inline-size: 25rem; }
+  #compact:checked ~ #emphasis .narrow { display: none; }
+  #emphasis fieldset { margin-block-end: 0.85rem; }
+  #emphasis label { display: inline-block; }
+  #emphasis:not(:has([value="numbers"]:checked)) .number-style { display: none; }
+  /* Only the comparison swatches override the shipped theme. */
+  #emphasis:has([value="none"]:checked) { --rf-line-emphasis-bg: transparent; --rf-line-emphasis-lift: 0%; }
+  #emphasis:has([value="tint"]:checked) { --rf-line-emphasis-number-bg: color-mix(in srgb, var(--rf-accent) 15%, var(--rf-code-bg)); }
+  #emphasis:has([value="numbers"]:checked):not(:has([value="bold"]:checked)) .pre-lines-emphasis .pre-line::before {
+    font-weight: normal;
+  }
+  #emphasis:has([value="numbers"]:checked):has([value="ink"]:checked) .pre-lines-emphasis .pre-line::before {
+    color: color-mix(in srgb, var(--rf-accent) 50%, var(--rf-code-fg));
+  }
+  @media print, (forced-colors: active) { #emphasis fieldset { display: none; } }
   summary { width: fit-content; padding: 0.25em 0; font-size: 0.9rem; }
   details pre { margin-block: 0.5rem 1rem; font-size: 0.875rem; white-space: pre-wrap; overflow-wrap: anywhere; }
   @media print { .settings, input, label, #indent-help, details { display: none; } }
@@ -299,7 +341,7 @@ const page = `<!doctype html>
 <main>
 ${comparisonNav('notes')}
 <h1>Line notes (Experimental)</h1>
-<p>Follow a leader to its note. A number beside a summary links to the full explanation below the code. In a narrow column, the same list keeps each summary with its detail. Select the matching number to return.</p>
+<p>Follow a leader to its note. A number beside a summary links to the full explanation below the code. In a narrow column, the same list keeps each summary with its detail. Select the matching number to return. <a href="#emphasis">Compare line emphasis with notes</a>.</p>
 <input id="compact" type="checkbox"> <label for="compact">Preview in a narrow column</label>
 <label hidden><input id="fit" type="checkbox"> Move notes below when they would add space between lines</label>
 <form id="settings" class="settings">
@@ -342,6 +384,25 @@ ${sections.join('\n')}
         .replace('data-pre-wrap="true"', 'data-pre-wrap="true" data-pre-wrap-indent="4"')
     }
     stop?.refresh()
+  }
+  const emphasis = document.getElementById('emphasis')
+  const code = emphasis.querySelector('.preview code')
+  const [html, markdown] = emphasis.querySelectorAll('details code')
+  const originalHtml = html.textContent
+  const originalMarkdown = markdown.textContent
+  emphasis.onchange = event => {
+    if (event.target.name !== 'mark') return
+    const style = event.target.value
+    // Hide mark is a temporary visual comparison of the default.
+    if (style === 'numbers' || style === 'rule') {
+      code.dataset.preEmphasisStyle = style
+      markdown.textContent = originalMarkdown.replace('em-lines="2-4"', 'em-lines="2-4" em-style=' + style)
+      html.textContent = originalHtml.replace('data-pre-emphasis="2-4"', 'data-pre-emphasis="2-4" data-pre-emphasis-style="' + style + '"')
+    } else {
+      delete code.dataset.preEmphasisStyle
+      markdown.textContent = originalMarkdown
+      html.textContent = originalHtml
+    }
   }
   const update = () => {
     const css = []

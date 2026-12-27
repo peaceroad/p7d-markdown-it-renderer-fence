@@ -16,8 +16,9 @@ import { createNoteLabel, renderAnnotatedFence, renderUnplacedNotes } from './re
 import { renderFenceLines } from './render-lines.js'
 
 const fenceTransportKey = '__rendererFenceTransport'
+const emphasisStyles = new Set(['auto', 'background', 'numbers', 'rule'])
 const lineFeatures = Object.freeze([
-  'setLineNumber', 'line-number-skip', 'line-number-set', 'setEmphasizeLines',
+  'setLineNumber', 'line-number-skip', 'line-number-set', 'setEmphasizeLines', 'emphasisStyle',
   'lineEndSpanThreshold', 'comment-mark', 'line-notes',
 ])
 // Repeating the group captures just the final one. Braces inside a quoted
@@ -73,6 +74,7 @@ const createCommonFenceOptions = (md, option, normalizeProvider) => {
     setHighlight: true,
     setLineNumber: true,
     setEmphasizeLines: true,
+    emphasisStyle: null,
     omitInlineStyles: false,
     setPreWrapStyle: true,
     wrapIndent: null,
@@ -96,6 +98,11 @@ const createCommonFenceOptions = (md, option, normalizeProvider) => {
   opt.omitInlineStyles = opt.omitInlineStyles === true
   if (opt.omitInlineStyles) opt.setPreWrapStyle = false
   if (opt.wrapIndent != null) opt.wrapIndent = parseNonNegativeInteger(opt.wrapIndent)
+  if (opt.emphasisStyle != null && !emphasisStyles.has(opt.emphasisStyle)) {
+    throw new TypeError('emphasisStyle must be auto, background, numbers or rule')
+  }
+  // Only a non-default setting needs a generated attribute.
+  if (opt.emphasisStyle === 'auto') opt.emphasisStyle = null
   // Apply the API policy once for the provider and both fallback renderers.
   // Markup-only installations never load or read the provider options.
   if (normalizeProvider) opt.customHighlight = normalizeProvider(option?.customHighlight, md)
@@ -380,6 +387,7 @@ const prepareFenceRenderContext = (source, idx, opt, unescapeAll, reader) => {
     const newAttrs = []
     let aliases
     let startValue
+    let emphasisStyle
     let style
 
     for (const attr of token.attrs) {
@@ -394,8 +402,12 @@ const prepareFenceRenderContext = (source, idx, opt, unescapeAll, reader) => {
           startValue = val
           break
         case 'data-pre-emphasis':
-          emphasisValue = val
+          if (opt.setEmphasizeLines) emphasisValue = val
           break
+        case 'em-style':
+        case 'data-pre-emphasis-style':
+          emphasisStyle = emphasisStyles.has(val) ? val : undefined
+          continue
         case 'data-pre-line-number-skip':
           lineNumberSkipValue = val
           break
@@ -437,6 +449,9 @@ const prepareFenceRenderContext = (source, idx, opt, unescapeAll, reader) => {
     if (aliases) {
       for (const [name, value] of aliases) token.attrSet(name, value)
     }
+    // Forward explicit settings like em-lines. Omitted defaults cost no markup.
+    if (emphasisValue) emphasisStyle ??= opt.emphasisStyle
+    if (emphasisStyle) newAttrs.push(['data-pre-emphasis-style', emphasisStyle])
     if (opt.setLineNumber && startValue !== undefined) {
       startNumber = parseNonNegativeInteger(startValue) ?? -1
       if (startNumber >= 0 && !opt.omitInlineStyles) {
@@ -462,7 +477,7 @@ const prepareFenceRenderContext = (source, idx, opt, unescapeAll, reader) => {
     isSamp,
     startNumber,
     originalStyle,
-    emphasisValue: opt.setEmphasizeLines ? emphasisValue : undefined,
+    emphasisValue,
     lineNumberSkipValue,
     lineNumberSetValue,
     wrapEnabled,

@@ -21,6 +21,7 @@ import {
   commentLineClass,
   lineStartsWithAfterIndent,
   normalizeLineRanges,
+  scanEmphasis,
   scanLogicalLines,
 } from './render-lines.js'
 import { createRangesFromHljsResult } from '../custom-highlight/hljs.js'
@@ -360,35 +361,31 @@ const pushLineFeatureRanges = (entries, context) => {
   const { token, emphasisValue, commentMarkValue } = context
   const content = token.content
   const comments = commentMarkValue && content.includes(commentMarkValue)
-  // Source length bounds the line count without a preliminary scan.
-  // Clip the final run at EOF and discard runs we never reached.
+  if (!emphasisValue && !comments) return
+
+  // Source length bounds the line count. The scan clips ranges at EOF.
   const ranges = emphasisValue ? normalizeLineRanges(emphasisValue, content.length) : null
   if (ranges) context.apiEmphasisRanges = ranges
-  let index = 0
-  let run = ranges?.[0]
-  if (!run && !comments) return
-  const commentEntries = run && comments ? [] : entries
-  let from, to
-  const finishRun = () => {
-    if (to > from) entries.push({ scope: 'pre-lines-emphasis', start: from, end: to })
-    run = ranges[++index]
-  }
-  const limit = comments ? Infinity : ranges.at(-1)[1]
-  const count = scanLogicalLines(content, (start, end, i) => {
-    if (run && i + 1 >= run[0]) {
-      if (i + 1 === run[0]) from = start
-      to = end
-      if (i + 1 === run[1]) finishRun()
-    }
-    if (comments && end > start && lineStartsWithAfterIndent(content, start, end, commentMarkValue)) {
+  const commentEntries = ranges?.length && comments ? [] : entries
+  const visitLine = comments ? (start, end) => {
+    if (end > start && lineStartsWithAfterIndent(content, start, end, commentMarkValue)) {
       commentEntries.push({ scope: commentLineClass, start, end })
     }
-  }, limit)
-  if (run && run[0] <= count) {
-    run[1] = count
-    finishRun()
+  } : null
+  if (!ranges?.length) {
+    if (comments) scanLogicalLines(content, visitLine)
+    return
   }
-  if (ranges) ranges.length = index
+
+  // A plain run can reuse these offsets. Numbered and annotated code
+  // still needs individual rows and only reuses the logical ranges.
+  const spans = context.startNumber < 0 && !context.lineNotes ? [] : null
+  scanEmphasis(content, ranges, (start, end) => {
+    const span = { scope: 'pre-lines-emphasis', start, end }
+    if (end > start) entries.push(span)
+    if (spans) spans.push(span)
+  }, visitLine)
+  context.apiEmphasisSpans = spans
   // Keep the payload's emphasis-before-comment order.
   if (commentEntries !== entries) {
     for (const entry of commentEntries) entries.push(entry)

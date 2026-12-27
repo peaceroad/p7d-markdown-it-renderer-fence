@@ -96,11 +96,15 @@ The three palettes use a neutral background and a line height of 1.55. Variables
 
 On screen, `samp` inverts the code palette. The terminal remaps `--rf-code-fg` and `--rf-code-bg` locally so plain text, Shiki inline styles and API ranges use the same surface. Set `--rf-samp-fg` and `--rf-samp-bg` when customizing that surface. Printing uses the light code palette for both elements.
 
-By default, `em-lines` and `comment-mark` leave the block background visible. Markup and hybrid API output share a 2px rule. It follows the divider beside numbered rows and stays in the leading margin on unnumbered blocks. A range note can use its own marker in the margin. Set `--rf-line-emphasis-color` on the code or sample element to change its color.
+By default, `em-lines` shades the code area through the last wrapped row. Number and note columns keep their own backgrounds. [Compare the tints](../../example/palettes.html?sample=emphasis&background=standard) on the same lines. Syu uses pale vermilion, kohaku uses amber and ruri uses lapis blue. The dark variants use deeper shades of the same hues. Switching the surface leaves the palette in control of the tint.
 
-The rule uses `.pre-lines-emphasis` and works with any `scopePrefix`. Earlier API HTML needs to be regenerated to include this wrapper. The `hl-pre-lines-emphasis` range remains available for custom styles. Marked comments use the comment color through `.pre-line-comment` in markup and `::highlight(hl-pre-line-comment)` in API mode. Adjust the latter selector for a custom `scopePrefix`.
+Change `--rf-line-emphasis-bg` on the code or sample element to customize the fill. On dark surfaces, the preset mixes 5% white into the foreground only on shaded code lines. Set `--rf-line-emphasis-lift: 0%` to keep the original ink with a custom fill.
 
-Set `--rf-line-emphasis-bg` or `--rf-line-comment-bg` on a container to opt into background colors. Both default to `transparent`.
+[Choose a different style](../../README.md#line-emphasis) with `em-style=numbers` for bold numbers on `--rf-line-emphasis-number-bg` or `em-style=rule` for a 2px rule in `--rf-line-emphasis-color`. Without a number column, `numbers` falls back to the code fill. Print and forced colors always use the rule.
+
+Markup and hybrid API output share `.pre-lines-emphasis` with any `scopePrefix`. Earlier API HTML needs to be regenerated to include this wrapper. The `hl-pre-lines-emphasis` range remains available for custom styles. Marked comments use the comment color through `.pre-line-comment` in markup and `::highlight(hl-pre-line-comment)` in API mode. Adjust the latter selector for a custom `scopePrefix`.
+
+Marked comments keep a transparent background unless you set `--rf-line-comment-bg`.
 
 ### Per-section colors and backgrounds
 
@@ -121,7 +125,7 @@ Edit `theme/rf-color/palettes.css` and run `npm run build:theme` to refresh the 
 
 ### Checking screen colors
 
-Run `npm run test:theme:contrast` to check the light and dark `code` and `samp` surfaces across all three palettes and backgrounds. The test checks the sRGB gamut, converts OKLCH to encoded sRGB and uses [apca-w3](https://github.com/Myndex/apca-w3) in development only. Positive Lc means dark text on a light background. Negative Lc means light text on a dark background. Measure each pair again when swapping its foreground and background.
+Run `npm run test:theme:contrast` to check the light and dark `code` and `samp` surfaces across all three palettes and backgrounds. It checks text and leaders on both the normal and emphasized surfaces. The test checks the sRGB gamut, converts OKLCH to encoded sRGB and uses [apca-w3](https://github.com/Myndex/apca-w3) in development only. Positive Lc means dark text on a light background. Negative Lc means light text on a dark background. Measure each pair again when swapping its foreground and background.
 
 The preset uses these minimum Lc magnitudes as regression targets.
 
@@ -131,9 +135,9 @@ The preset uses these minimum Lc magnitudes as regression targets.
 
 The [APCA guidance](https://git.apcacontrast.com/documentation/APCA_in_a_Nutshell.html) relates contrast to type size, weight and reading task. The option explorer uses 15px code and side notes at the default browser size. Check the actual font and background when changing the palette or sizing, especially for extended reading and narrow notes that inherit page colors. See [Why APCA](https://git.apcacontrast.com/documentation/WhyAPCA) for background.
 
-The test also checks OKLab distances between selected syntax colors, including strings and numbers, types and function names, and keywords and function names.
+On dark surfaces the test also requires the emphasized background to be at least 3.5 OKLCH lightness points above the surrounding block, including on gray. This is a visual design target for the presets. APCA measures the text against each surface separately. The test also checks OKLab distances between selected syntax colors, including strings and numbers, types and function names, and keywords and function names.
 
-These checks measure foreground contrast and color separation for selected pairs. They cannot establish that every pair is distinguishable with different forms of color vision. Keep meaningful cues in the text and layout, including the + and − signs in diffs, comment delimiters and the leading rule for emphasized lines. When changing the palette, review these cues in light and dark code and terminal examples, including simulations of protanopia, deuteranopia and tritanopia. Treat simulations as a review aid.
+These checks measure foreground contrast and color separation for selected pairs. They cannot establish that every pair is distinguishable with different forms of color vision. Keep meaningful cues in the text and layout, including the + and − signs in diffs, comment delimiters and the optional rule for emphasized lines. When changing the palette, review these cues in light and dark code and terminal examples, including simulations of protanopia, deuteranopia and tritanopia. Treat simulations as a review aid.
 
 ## File roles
 

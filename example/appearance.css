@@ -18,7 +18,6 @@
   --rf-accent-soft: oklch(91% 0.043 285);
   --rf-accent-border: oklch(82% 0.08 285);
 
-  --rf-line-emphasis-bg: transparent;
   --rf-line-number-fg: var(--rf-code-muted);
   --rf-line-number-rule: color-mix(in oklch, var(--rf-code-border) 85%, transparent);
   --rf-line-comment-bg: transparent;

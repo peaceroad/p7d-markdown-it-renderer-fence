@@ -75,6 +75,12 @@ done`],
 ].map(([lang, title, code]) => ({ lang, title, code: code + '\n' }))
 
 const details = [
+  { id: 'emphasis', lang: 'typescript', title: '行の強調とコメント', attrs: ' {start=1 wrap em-lines=2-3}', code: `function titleOf(book: Book) {
+  // 書名の前後にある空白を除く
+  const title = book.title.trim()
+  return title || "Untitled"
+}
+` },
   { id: 'comments', lang: 'python', title: '日本語のコメント', code: `# pages = pages + 10
 pages = pages + 10
 # print("書籍の総ページ数")
@@ -105,9 +111,9 @@ export async function buildPalettePage(highlighter, renderers, mono) {
   // One real markup result per engine. The gallery clones it for the selected columns.
   const templates = []
   function options(items, prefix = '') {
-    return items.map(({ id: key, lang, title, code }) => {
+    return items.map(({ id: key, lang, title, code, attrs = '' }) => {
       const id = prefix + (key || lang)
-      const markdown = `~~~${lang}\n${code}~~~\n`
+      const markdown = `~~~${lang}${attrs}\n${code}~~~\n`
       for (const [engine, md] of Object.entries(renderers)) {
         if (engine === 'hljs' && !hljs.getLanguage(lang)) continue
         const html = md.render(markdown).trim()

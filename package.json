@@ -66,7 +66,7 @@
   "devDependencies": {
     "@peaceroad/markdown-it-attrs": "^5.0.1-p7d.2",
     "@peaceroad/markdown-it-figure-with-p-caption": "^0.24.0",
-    "@peaceroad/markdown-it-footnote-here": "^0.8.1",
+    "@peaceroad/markdown-it-footnote-here": "^0.9.0",
     "apca-w3": "0.1.9",
     "highlight.js": "^11.13.0",
     "markdown-it": "^15.2.1",

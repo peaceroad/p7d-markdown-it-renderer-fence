@@ -19,7 +19,6 @@
   --rf-accent-soft: oklch(91% 0.043 285);
   --rf-accent-border: oklch(82% 0.08 285);
 
-  --rf-line-emphasis-bg: transparent;
   --rf-line-number-fg: var(--rf-code-muted);
   --rf-line-number-rule: color-mix(in oklch, var(--rf-code-border) 85%, transparent);
   --rf-line-comment-bg: transparent;
@@ -85,37 +84,119 @@ pre samp {
   font-family: inherit;
 }
 
-/* Put the rule in the existing padding so code columns stay aligned. */
+/* Use one box per run, including blank and wrapped lines. Its decoration
+   never changes line width, source text or the ranges used by the API. */
 .pre-lines-emphasis {
-  background-color: var(--rf-line-emphasis-bg);
-  --_emphasis-rule: 2px solid var(--rf-line-emphasis-color, var(--rf-accent));
-  border-inline-start: var(--_emphasis-rule);
-  /* Stay outside the note markers when they share the leading margin. */
-  --_rule-gap: calc(var(--_note-gutter, 1rem) - 0.5rem);
-  margin-inline-start: calc(-2px - var(--_rule-gap));
-  padding-inline-start: var(--_rule-gap);
-  -webkit-box-decoration-break: clone;
-  box-decoration-break: clone;
+  position: relative;
+  isolation: isolate;
 }
 
-pre [data-pre-start]:where(:has(.pre-line)) .pre-lines-emphasis {
+.pre-lines-emphasis:has(.pre-line) {
   display: block;
+  min-inline-size: min-content;
 }
 
-/* Only real numbered rows have a divider. The existing counter pseudo-element
-   spans wrapped lines and prints even with background graphics disabled. */
-pre [data-pre-start]:not([data-pre-line-numbers="false"]) .pre-lines-emphasis:has(.pre-line) {
-  border-inline-start: 0;
-  margin-inline-start: 0;
-  padding-inline-start: 0;
+/* A block between raw text nodes adds breaks to innerText. Keep the run
+   inline and measure its background against the code column instead. */
+pre > :is(code, samp):has(.pre-lines-emphasis):not(:has(.pre-line)) {
+  display: block;
+  container-type: inline-size;
+  --_fill-width: 100cqi;
 }
 
-.pre-lines-emphasis .pre-line::after {
+.pre-lines-emphasis:not(:has(.pre-line))::before {
+  block-size: round(nearest, 100%, 1lh);
+  margin-block: auto;
+}
+
+/* A forwarded start can survive without visible line numbers. */
+[data-pre-start]:not([data-pre-line-numbers="false"]) .pre-lines-emphasis:has(.pre-line) {
+  --_emphasis-divider: var(--_number-rule-position);
+}
+
+/* The margin rule also works in print and forced colors. */
+.pre-lines-emphasis::before {
+  content: "";
   position: absolute;
   inset-block: 0;
-  inset-inline-start: var(--_number-rule-position);
-  border-inline-start: var(--_emphasis-rule);
+  inset-inline-start: var(--_emphasis-divider, calc(0.5rem - var(--_note-gutter, 1rem) - 2px));
+  border-inline-start: 2px solid var(--rf-line-emphasis-color, var(--rf-accent));
   pointer-events: none;
+  z-index: 1;
+}
+
+@media screen and (forced-colors: none) {
+  /* A code fill and its ink must switch together. Resolve colors on the
+     parent before rebinding them on a run, including in inverted samp. */
+  pre > :has(.pre-lines-emphasis):not([data-pre-emphasis-style="rule"],
+      [data-pre-emphasis-style="numbers"][data-pre-start]:not([data-pre-line-numbers="false"]):has(.pre-line)) {
+    --_lift: white var(--rf-line-emphasis-lift, 5%);
+    --_em-ink: light-dark(var(--rf-code-fg), color-mix(in srgb, var(--rf-code-fg), var(--_lift)));
+    --_em-keyword: light-dark(var(--rf-syntax-keyword), color-mix(in srgb, var(--rf-syntax-keyword), var(--_lift)));
+    --_em-string: light-dark(var(--rf-syntax-string), color-mix(in srgb, var(--rf-syntax-string), var(--_lift)));
+    --_em-number: light-dark(var(--rf-syntax-number), color-mix(in srgb, var(--rf-syntax-number), var(--_lift)));
+    --_em-comment: light-dark(var(--rf-syntax-comment), color-mix(in srgb, var(--rf-syntax-comment), var(--_lift)));
+    --_em-type: light-dark(var(--rf-syntax-type), color-mix(in srgb, var(--rf-syntax-type), var(--_lift)));
+    --_em-title: light-dark(var(--rf-syntax-title), color-mix(in srgb, var(--rf-syntax-title), var(--_lift)));
+    --_em-variable: light-dark(var(--rf-syntax-variable), color-mix(in srgb, var(--rf-syntax-variable), var(--_lift)));
+    --_em-literal: light-dark(var(--rf-syntax-literal), color-mix(in srgb, var(--rf-syntax-literal), var(--_lift)));
+    --_em-tag: light-dark(var(--rf-syntax-tag), color-mix(in srgb, var(--rf-syntax-tag), var(--_lift)));
+    --_em-attribute: light-dark(var(--rf-syntax-attribute), color-mix(in srgb, var(--rf-syntax-attribute), var(--_lift)));
+    --_em-punctuation: light-dark(var(--rf-syntax-punctuation), color-mix(in srgb, var(--rf-syntax-punctuation), var(--_lift)));
+    --_em-meta: light-dark(var(--rf-syntax-meta), color-mix(in srgb, var(--rf-syntax-meta), var(--_lift)));
+
+    & .pre-lines-emphasis {
+      --rf-code-fg: var(--_em-ink);
+      --rf-syntax-keyword: var(--_em-keyword);
+      --rf-syntax-string: var(--_em-string);
+      --rf-syntax-number: var(--_em-number);
+      --rf-syntax-comment: var(--_em-comment);
+      --rf-syntax-type: var(--_em-type);
+      --rf-syntax-title: var(--_em-title);
+      --rf-syntax-variable: var(--_em-variable);
+      --rf-syntax-literal: var(--_em-literal);
+      --rf-syntax-tag: var(--_em-tag);
+      --rf-syntax-attribute: var(--_em-attribute);
+      --rf-syntax-punctuation: var(--_em-punctuation);
+      --rf-syntax-meta: var(--_em-meta);
+      --rf-monochrome-fg: var(--rf-code-fg);
+      --rf-monochrome-comment: var(--rf-syntax-comment);
+      color: var(--rf-code-fg);
+    }
+
+    & .pre-lines-emphasis::before {
+      /* Stop at the leader's end, leaving the gap before the note clear. */
+      --_start: calc(var(--_emphasis-divider, -0.35rem) + 1px);
+      inset-inline-start: var(--_start);
+      inline-size: calc(var(--_fill-width, 100%) - var(--_start) - var(--_gap, 0px));
+      border: 0;
+      background: var(--rf-line-emphasis-bg);
+      z-index: -1;
+    }
+
+    /* Extend only the overflow of unwrapped inline text. Overlapping
+       translucent backgrounds would otherwise produce a darker band. */
+    & .pre-lines-emphasis:not(:has(.pre-line), pre[data-pre-wrap="true"] *) {
+      box-decoration-break: clone;
+      padding-block: 0.125em;
+      background: linear-gradient(var(--rf-line-emphasis-bg) 0 0) 100cqi 0 / 100% 100% no-repeat;
+    }
+  }
+
+  [data-pre-emphasis-style="numbers"][data-pre-start]:not([data-pre-line-numbers="false"]) .pre-lines-emphasis:has(.pre-line) {
+    &::before {
+      content: none;
+    }
+
+    & .pre-line::before {
+      inset-inline-start: calc(-1 * var(--line-number-rule-gap));
+      padding-inline-start: var(--line-number-rule-gap);
+      inset-block-end: 0;
+      font-weight: bold;
+      color: var(--rf-code-fg);
+      background: var(--rf-line-emphasis-number-bg, color-mix(in srgb, var(--rf-code-fg) 6%, var(--rf-line-emphasis-bg)));
+    }
+  }
 }
 
 ::highlight(hl-pre-line-comment),

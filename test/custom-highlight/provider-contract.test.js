@@ -67,14 +67,11 @@ for (const css of [presetCss, monochromeCss]) {
   assert.ok(css.includes('@container rf-line-notes'))
   assert.ok(css.includes('grid-template-rows: subgrid'))
   assert.doesNotMatch(css, /position-anchor:|anchor\(right\)/)
-  for (const [scope, feature] of [['pre-lines-emphasis', 'emphasis'], ['pre-line-comment', 'comment']]) {
-    const variable = '--rf-line-' + feature + '-bg'
-    const defaults = [...css.matchAll(new RegExp(variable + ':\\s*([^;]+);', 'g'))].map(match => match[1])
-    assert.deepStrictEqual(defaults, ['transparent'], variable + ' should be opt-in on all surfaces')
-    assert.ok(css.split('.' + scope + ' {')[1]?.split('}')[0].includes('background-color: var(' + variable + ')'))
-  }
-  assert.match(css, /\.pre-lines-emphasis\s*\{[^}]*border-inline-start:/)
-  assert.match(css, /\[data-pre-start\]:where\(:has\(\.pre-line\)\) \.pre-lines-emphasis\s*\{\s*display: block;/)
+  assert.deepEqual([...css.matchAll(/--rf-line-comment-bg:\s*([^;]+);/g)].map(m => m[1]), ['transparent'])
+  assert.match(css, /\.pre-line-comment\s*\{[^}]*background-color: var\(--rf-line-comment-bg\)/)
+  assert.match(css, /\.pre-lines-emphasis::before\s*\{[^}]*border-inline-start:/)
+  assert.match(css, /\.pre-lines-emphasis::before\s*\{[^}]*background: var\(--rf-line-emphasis-bg\)/)
+  assert.match(css, /\.pre-line::before\s*\{[^}]*--rf-line-emphasis-number-bg/)
   assert.match(css, /\[data-pre-start\]:where\(:has\(\.pre-line\)\)\s*\{\s*white-space: normal;/)
   assert.doesNotMatch(css, /text-shadow\s*:|::highlight\(hl-pre-lines-emphasis/, 'use only the shared wrapper for line emphasis')
   for (const suffix of ['', '-v-light', '-v-dark']) {

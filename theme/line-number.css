@@ -28,11 +28,11 @@ pre :is(code, samp)[data-pre-start] .pre-line {
 
 pre [data-pre-start]:not([data-pre-line-numbers="false"]) {
   counter-set: pre-line-number 1;
+  --_number-width: var(--line-number-width, var(--_line-number-default));
+  --_number-rule-position: calc(var(--_number-width) + var(--line-number-rule-gap));
 }
 
 pre [data-pre-start]:not([data-pre-line-numbers="false"]) .pre-line {
-  --_number-width: var(--line-number-width, var(--_line-number-default));
-  --_number-rule-position: calc(var(--_number-width) + var(--line-number-rule-gap));
   padding-inline-start: calc(var(--_number-rule-position) + var(--line-number-gap));
   background-image: linear-gradient(var(--line-number-rule-color), var(--line-number-rule-color));
   background-repeat: no-repeat;
@@ -66,7 +66,7 @@ pre [data-pre-start]:not([data-pre-line-numbers="false"]) .pre-line::before {
   text-align: right;
 }
 
-pre :is(code, samp)[data-pre-start] .pre-line[data-pre-line-label]::before {
+pre :is(code, samp)[data-pre-start]:not([data-pre-line-numbers="false"]) .pre-line[data-pre-line-label]::before {
   content: attr(data-pre-line-label);
 }
 

@@ -72,9 +72,11 @@
     click('#renderer [data-value="' + renderer + '"]')
     const run = get('#preview .pre-lines-emphasis')
     const style = (node, part) => frame.contentWindow.getComputedStyle(node, part)
-    const rule = style(run.querySelector('.pre-line'), '::after')
-    check(style(run).borderLeftWidth === '0px' && parseFloat(rule.borderLeftWidth) > 1 &&
-      rule.position === 'absolute', renderer + ' uses only the numbered divider')
+    const line = run.querySelector('.pre-line')
+    const fill = style(run, '::before')
+    check(fill.borderLeftWidth === '0px' && parseFloat(fill.left) > parseFloat(style(line).backgroundPositionX) &&
+      Math.abs(parseFloat(fill.width) + parseFloat(fill.left) - run.getBoundingClientRect().width) < 1,
+      renderer + ' shades only the code column')
   }
   for (const engine of ['shiki', 'hljs']) {
     select('#engine', engine)
@@ -83,17 +85,18 @@
     const code = get('#preview code')
     const comment = code.querySelector('.hljs-comment, [style*="--rf-monochrome-comment"]')
     const color = el => frame.contentWindow.getComputedStyle(el).color
-    check(comment && color(comment) === color(code) && setup().includes('theme/rf-monochrome.css'), engine + ' one ink')
+    const row = comment?.closest('.pre-line')
+    check(row && color(comment) === color(row) && setup().includes('theme/rf-monochrome.css'), engine + ' one ink')
     select('#theme', 'usuzumi')
     await tick()
-    check(get('#preview code') === code && code.textContent === original && color(comment) !== color(code),
+    check(get('#preview code') === code && code.textContent === original && color(comment) !== color(row),
       engine + ' second ink reuses the same markup')
     check(setup().includes('theme/rf-monochrome-usuzumi.css') && !setup().includes('data-rf-comments') &&
       !get('#preview').hasAttribute('data-rf-comments'), 'standalone usuzumi')
     if (engine === 'shiki') check(setup().includes("const theme = 'rf-monochrome'"), 'shared Shiki theme')
     check(new URL(frame.contentWindow.location.href).searchParams.get('palette') === 'usuzumi', 'share usuzumi')
     select('#theme', 'mono')
-    check(get('#preview code') === code && color(comment) === color(code), 'restore one ink')
+    check(get('#preview code') === code && color(comment) === color(row), 'restore one ink')
     select('#theme', 'ruri')
   }
   click('#renderer [data-value="api"]')
@@ -133,24 +136,42 @@
   // Exercise the standalone gallery with both real highlighters.
   await new Promise(resolve => {
     frame.addEventListener('load', resolve, { once: true })
-    frame.src = '../example/palettes.html?scheme=light&background=gray'
+    frame.src = '../example/palettes.html?sample=emphasis&scheme=light&background=gray'
   })
   const gallery = frame.contentDocument
   const find = selector => gallery.querySelector(selector)
-  const colors = () => [...gallery.querySelectorAll('figure')].map(figure => {
-    const token = [...figure.querySelectorAll('code span')].find(span => span.textContent.trim() === 'const')
+  const colors = (word = 'const') => [...gallery.querySelectorAll('figure')].map(figure => {
+    const token = [...figure.querySelectorAll('code span')].find(span => span.textContent.trim() === word)
     return frame.contentWindow.getComputedStyle(token).color
   })
+  const emphasisColor = pre => frame.contentWindow.getComputedStyle(pre.querySelector('.pre-lines-emphasis'), '::before').backgroundColor
   const initial = find('pre')
   const surface = () => frame.contentWindow.getComputedStyle(initial).backgroundColor
   for (const scheme of ['light', 'dark']) {
     find('#scheme [value=' + scheme + ']').click()
-    const [a, b, c, d, e, f] = colors()
+    const filled = colors()
+    const [a, b, c, d, e, f] = filled
     check(new Set([a, b, c]).size === 3 && a === d && b === e && c === f, scheme + ' keyword colors')
+    const regular = colors('return')
+    check(filled.every((ink, i) => (ink !== regular[i]) === (scheme === 'dark')), scheme + ' shaded keyword')
+    const blocks = gallery.querySelectorAll('figure pre > code')
+    for (const style of ['rule', 'numbers']) {
+      for (const node of blocks) node.dataset.preEmphasisStyle = style
+      check(colors().every((ink, i) => ink === regular[i]), style + ' keeps ordinary keywords')
+    }
+    for (const node of blocks) node.dataset.preLineNumbers = 'false'
+    check(colors().every((ink, i) => ink === filled[i]), 'numbers without counters restore the shaded keyword')
+    for (const node of blocks) {
+      delete node.dataset.preEmphasisStyle
+      delete node.dataset.preLineNumbers
+    }
     const backgrounds = new Set()
     for (const value of ['gray', 'standard', 'plain']) {
       find('#background [value=' + value + ']').click()
       backgrounds.add(surface())
+      const fills = [...gallery.querySelectorAll('figure pre')].map(emphasisColor)
+      check(new Set(fills).size === 3 && fills.every((fill, i) => fill === fills[i % 3] &&
+        fill !== surface() && fill !== 'rgba(0, 0, 0, 0)'), scheme + ' ' + value + ' palette emphasis in both engines')
       check(find('pre') === initial && colors()[0] === a, 'independent palette and background')
     }
     check(backgrounds.size === 3, scheme + ' backgrounds')
@@ -161,7 +182,7 @@
   find('#background [value=gray]').click()
   const snapshot = blocks => Array.from(blocks, pre => {
     const style = node => frame.contentWindow.getComputedStyle(node)
-    return [style(pre).backgroundColor, style(pre).color,
+    return [style(pre).backgroundColor, style(pre).color, emphasisColor(pre),
       ...Array.from(pre.querySelectorAll('span'), token => style(token).color)].join('|')
   }).join('\n')
   const presets = ['syu', 'kohaku', 'ruri'].map(name => {
@@ -178,8 +199,12 @@
         pre.innerHTML = '<' + tag + ' data-pre-start="' + start + '">if (n) {\n' +
           '<span class="pre-lines-emphasis">  run()\n</span>\n}</' + tag + '>'
         const code = pre.firstElementChild
-        check(parseFloat(page.defaultView.getComputedStyle(pre.querySelector('.pre-lines-emphasis')).borderLeftWidth) > 1,
-          name + ' forwarded start keeps the margin rule')
+        const run = pre.querySelector('.pre-lines-emphasis')
+        const fill = page.defaultView.getComputedStyle(run, '::before')
+        check(parseFloat(fill.left) <= 0 && Math.abs(parseFloat(fill.width) + parseFloat(fill.left) -
+          code.getBoundingClientRect().width) < 1 && Math.abs(parseFloat(fill.height) -
+          parseFloat(page.defaultView.getComputedStyle(code).lineHeight)) < 1,
+          name + ' forwarded start without rows leaves no gutter')
         const selection = page.getSelection()
         selection.selectAllChildren(code)
         check(code.innerText === expected && selection.toString().replace(/\r\n/g, '\n') === expected,
@@ -244,6 +269,20 @@
     !mono.querySelector('[data-rf-comments="muted"]'), 'one ink by default')
   for (const scheme of ['light', 'dark']) {
     mono.querySelector(`#scheme [value=${scheme}]`).click()
+    choose('emphasis')
+    mono.querySelector('#palette [value=mono]').click()
+    const gray = emphasisColor(columns()[0])
+    for (const theme of ['mono', 'usuzumi']) {
+      mono.querySelector('#palette [value=' + theme + ']').click()
+      for (const pre of columns()) {
+        const comment = token(pre, '書名')
+        check(emphasisColor(pre) === gray && gray !== style(pre).backgroundColor &&
+          gray !== 'rgba(0, 0, 0, 0)', scheme + ' same neutral fill in both monochrome themes')
+        const ink = style(token(pre, 'const')).color
+        check((ink !== style(pre).color) === (scheme === 'dark'), 'ink adjustment only on dark fills')
+        check((style(comment).color !== ink) === (theme === 'usuzumi'), 'comment tone on emphasis')
+      }
+    }
     choose('javascript')
     const [hljs, shiki] = columns()
     for (const pre of [hljs, shiki]) {

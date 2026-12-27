@@ -20,6 +20,7 @@ pre:has(> samp) {
 @media screen {
   :root {
     --rf-monochrome-muted: light-dark(oklch(44% 0 0), oklch(87% 0 0));
+    --rf-line-emphasis-bg: light-dark(oklch(94.2% 0 0), oklch(27.6% 0 0));
   }
 
   [data-rf-comments="muted"] {

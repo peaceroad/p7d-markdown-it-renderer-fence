@@ -7,7 +7,7 @@ import markup from '../src/entry/markup-highlight.js'
 import api from '../src/entry/custom-highlight.js'
 
 const input = [
-  '~~~js {#demo .extra start=2 em-lines=1 data-x="My book"}',
+  '~~~js {#demo .extra start=2 em-lines=1 em-style=numbers data-x="My book"}',
   'const x = 1 // first [note]', '~~~',
   '~~~samp', '$ pwd', '~~~',
   '~~~bash {samp}', '$ echo hi', '~~~',
@@ -35,11 +35,33 @@ for (const [plugin, settings] of renderers) {
   assert.match(expected, /<code[^>]*data-x="My book"/)
   assert.match(expected, /data-pre-start="2"/)
   assert.match(expected, /data-pre-emphasis="1"/)
+  assert.match(expected, /data-pre-emphasis-style="numbers"/)
   assert.match(expected, /class="pre-line-note-ref"/)
   assert.match(expected, /<samp>\$ pwd/)
   assert.match(expected, /<samp[^>]*>\$ echo hi/)
   assert.match(expected, /<code>not terminal/)
   assert.doesNotMatch(expected, /<pre[^>]*id="demo"|\[note\]/)
+
+  const create = options => parser(null, false, {}, plugin, { ...settings, ...options })
+  const sample = (attrs, lang = 'js') => '~~~' + lang + ' {em-lines=1 ' + attrs + '}\nx\n~~~'
+  const rule = create({ emphasisStyle: 'rule' })
+  assert.throws(() => create({ emphasisStyle: 'typo' }), /emphasisStyle/)
+  assert.doesNotMatch(create().render(sample('')), /data-pre-emphasis-style/)
+  assert.doesNotMatch(rule.render('~~~js {start=2}\nx\n~~~'), /data-pre-emphasis-style/)
+  for (const [attrs, value] of [
+    ['', 'rule'], ['em-style=unknown', 'rule'], ['em-style=auto', 'auto'],
+    ['em-style=rule data-pre-emphasis-style=background', 'background'],
+    ['data-pre-emphasis-style=rule em-style=numbers', 'numbers'],
+  ]) {
+    const html = rule.render(sample(attrs, 'samp'))
+    assert.ok(html.includes('<samp') && html.includes('class="pre-lines-emphasis"'))
+    assert.deepEqual(html.match(/data-pre-emphasis-style="[^"]*"/g), ['data-pre-emphasis-style="' + value + '"'])
+  }
+  const disabled = create({ emphasisStyle: 'rule', setEmphasizeLines: false })
+  assert.doesNotMatch(disabled.render(sample('')), /pre-lines-emphasis|data-pre-emphasis-style/)
+  const forwarded = disabled.render(sample('em-style=numbers'))
+  assert.match(forwarded, /data-pre-emphasis-style="numbers"/)
+  assert.doesNotMatch(forwarded, /class="pre-lines-emphasis"/)
 
   for (const attrs of [peaceroad, upstream]) {
     for (const first of [true, false]) {
@@ -79,8 +101,31 @@ for (const [plugin, settings] of renderers) {
   }
 }
 
+// Changing the presentation must leave the provider input and UTF-16 ranges intact.
+const annotated = '~~~js {em-lines=2}\na\nb😀\n~~~'
+const customHighlight = { provider: 'custom', getRanges: () => [] }
+const renderApi = (overrides, env = {}) =>
+  parser(null, false, {}, api, { emphasisStyle: 'rule', customHighlight: { ...customHighlight, ...overrides } })
+    .render(annotated, env)
+const env = {}
+const marked = renderApi({}, env)
+const baseline = {}
+const plain = parser(null, false, {}, api, { customHighlight }).render(annotated, baseline)
+assert.equal(marked.replace(' data-pre-emphasis-style="rule"', ''), plain)
+assert.deepEqual(env.rendererFenceCustomHighlights, baseline.rendererFenceCustomHighlights)
+assert.doesNotMatch(renderApi({ lineFeatureStrategy: 'disable' }), /pre-lines-emphasis|data-pre-emphasis-style/)
+for (const fallback of ['plain', 'markup']) {
+  const failed = { fallback, getRanges() { throw new Error('provider unavailable') } }
+  assert.match(renderApi(failed), /data-pre-emphasis-style="rule"[^>]*>[\s\S]*class="pre-lines-emphasis"/)
+  assert.doesNotMatch(renderApi({ ...failed, lineFeatureStrategy: 'disable' }), /pre-lines-emphasis|data-pre-emphasis-style/)
+}
+
 for (const attrs of [null, peaceroad, upstream]) {
   const md = parser(attrs, false, {}, markup)
+  // Repeating an identical key replaces its value in its original slot.
+  // Both attrs implementations expose the same order to the fence renderer.
+  const aliases = md.render('~~~js {em-lines=1 em-style=auto data-pre-emphasis-style=rule em-style=numbers}\nx\n~~~')
+  assert.deepEqual(aliases.match(/data-pre-emphasis-style="[^"]*"/g), ['data-pre-emphasis-style="rule"'])
   const duplicate = md.render('~~~js {#old start=1 .one #new start=3 .two}\nx\n~~~')
   assert.match(duplicate, /<code[^>]*class="language-js one two"/)
   assert.match(duplicate, /id="new"/)

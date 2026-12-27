@@ -45,6 +45,7 @@
 <option value="css">CSS</option>
 <option value="bash">Bash</option>
 <option value="cpp">C++</option>
+<option value="emphasis">行の強調とコメント</option>
 <option value="comments">日本語のコメント</option>
 <option value="latin">English comments</option>
 <option value="shell">端末の入出力</option>
@@ -268,6 +269,18 @@
 <span class="line"><span style="color:currentColor;font-weight:bold">    return</span><span style="color:currentColor"> std::min(book.pages, limit);</span></span>
 <span class="line"><span style="color:currentColor">}</span></span>
 <span class="line"></span></code></pre></template>
+<template id="emphasis-hljs"><pre data-pre-wrap="true" style="white-space: pre-wrap; overflow-wrap: anywhere;"><code class="language-typescript" data-pre-start="1" data-pre-emphasis="2-3" style="counter-set:pre-line-number 1;"><span class="pre-line"><span class="hljs-keyword">function</span> <span class="hljs-title function_">titleOf</span>(<span class="hljs-params"><span class="hljs-attr">book</span>: <span class="hljs-title class_">Book</span></span>) {
+</span><span class="pre-lines-emphasis"><span class="pre-line">  <span class="hljs-comment">// 書名の前後にある空白を除く</span>
+</span><span class="pre-line">  <span class="hljs-keyword">const</span> title = book.<span class="hljs-property">title</span>.<span class="hljs-title function_">trim</span>()
+</span></span><span class="pre-line">  <span class="hljs-keyword">return</span> title || <span class="hljs-string">&quot;Untitled&quot;</span>
+</span><span class="pre-line">}
+</span></code></pre></template>
+<template id="emphasis-shiki"><pre class="shiki rf-monochrome" data-pre-wrap="true" style="background-color:var(--rf-monochrome-bg, transparent);color:currentColor; white-space: pre-wrap; overflow-wrap: anywhere;" tabindex="0"><code class="language-typescript" data-pre-start="1" data-pre-emphasis="2-3" style="counter-set:pre-line-number 1;"><span class="pre-line"><span class="line"><span style="color:currentColor;font-weight:bold">function</span><span style="color:currentColor"> titleOf(book:</span><span style="color:currentColor;font-weight:bold"> Book</span><span style="color:currentColor">) {</span></span>
+</span><span class="pre-lines-emphasis"><span class="pre-line"><span class="line"><span style="color:var(--rf-monochrome-comment, currentColor);font-style:italic">  // 書名の前後にある空白を除く</span></span>
+</span><span class="pre-line"><span class="line"><span style="color:currentColor;font-weight:bold">  const</span><span style="color:currentColor"> title = book.title.trim()</span></span>
+</span></span><span class="pre-line"><span class="line"><span style="color:currentColor;font-weight:bold">  return</span><span style="color:currentColor"> title || </span><span style="color:currentColor">"Untitled"</span></span>
+</span><span class="pre-line"><span class="line"><span style="color:currentColor">}</span></span>
+</span><span class="line"></span></code></pre></template>
 <template id="comments-hljs"><pre><code class="language-python"><span class="hljs-comment"># pages = pages + 10</span>
 pages = pages + <span class="hljs-number">10</span>
 <span class="hljs-comment"># print(&quot;書籍の総ページ数&quot;)</span>

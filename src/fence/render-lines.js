@@ -30,12 +30,10 @@ const reachesLineThreshold = (text, start, end, threshold) => {
   return false
 }
 
-const parsePositiveLineIndex = (val) => {
-  const str = String(val ?? '').trim()
+const parsePositiveLineIndex = str => {
   if (!positiveIntReg.test(str)) return null
   const num = Number(str)
-  if (!Number.isSafeInteger(num) || num <= 0) return null
-  return num
+  return Number.isSafeInteger(num) ? num : null
 }
 
 const scanMixedLines = (text, visit, limit) => {
@@ -89,7 +87,7 @@ const normalizeLineRanges = (value, maxLine) => {
     let start
     let end
     if (hyphen === -1) {
-      start = end = parsePositiveLineIndex(part)
+      start = end = parsePositiveLineIndex(part.trim())
     } else {
       const left = part.slice(0, hyphen).trim()
       const right = part.slice(hyphen + 1).trim()
@@ -122,12 +120,59 @@ const normalizeLineRanges = (value, maxLine) => {
   return normalized
 }
 
+// Walk merged logical ranges once. Strip only the final break from the
+// UTF-16 span, retaining zero-length spans for visually marked blank rows.
+const scanEmphasis = (content, ranges, visitRun, visitLine) => {
+  let index = 0
+  let run = ranges[0]
+  if (!run) return
+  let from, to
+  const finish = () => {
+    visitRun(from, to)
+    run = ranges[++index]
+  }
+  const limit = visitLine ? Infinity : ranges.at(-1)[1]
+  const count = scanLogicalLines(content, (start, end, i) => {
+    if (run && i + 1 >= run[0]) {
+      if (i + 1 === run[0]) from = start
+      to = end
+      if (i + 1 === run[1]) finish()
+    }
+    if (visitLine) visitLine(start, end)
+  }, limit)
+  if (run && run[0] <= count) {
+    run[1] = count
+    finish()
+  }
+  ranges.length = index
+}
+
+// With no row markup, copy whole stretches of escaped code. A wrapper
+// includes the final line break, even when the API has no text to paint.
+const wrapPlainEmphasis = (content, ranges, spans) => {
+  let html = ''
+  let cursor = 0
+  const wrap = (start, end) => {
+    html += content.slice(cursor, start) + emphasisTag()
+    cursor = end
+    if (content[cursor] === '\r') cursor++
+    if (content[cursor] === '\n') cursor++
+    html += content.slice(start, cursor) + closeTag
+  }
+  if (spans) {
+    for (const { start, end } of spans) wrap(start, end)
+  } else {
+    scanEmphasis(content, ranges, wrap)
+  }
+  return html + content.slice(cursor)
+}
+
 const getLineNumberSets = (value, maxLine) => {
   const sets = []
   for (const part of String(value).split(',')) {
     const colon = part.indexOf(':')
     if (colon === -1) continue
-    const line = parsePositiveLineIndex(part.slice(0, colon))
+    const line = parsePositiveLineIndex(part.slice(0, colon).trim())
     if (line == null || line > maxLine) continue
     const setNumber = parseNonNegativeInteger(part.slice(colon + 1).trim())
     if (setNumber != null) sets[line - 1] = setNumber
@@ -205,7 +250,15 @@ const renderFenceLines = (content, context, opt, mode) => {
   const hasEmphasis = apiRanges ? apiRanges.length > 0 : !!context.emphasisValue
   const marker = mode !== 'api' && context.commentMarkValue
   const hasCommentCandidate = marker && token.content.includes(marker)
-  if (!needLineNumber && !endSpanTag && !lineNotes && !hasEmphasis && !hasCommentCandidate) return null
+  if (!needLineNumber && !endSpanTag && !lineNotes && !hasCommentCandidate) {
+    if (!hasEmphasis) return null
+    if (!highlighted) {
+      // Escaping preserves row numbers but can move character offsets.
+      const ranges = apiRanges ?? normalizeLineRanges(context.emphasisValue, content.length)
+      const spans = apiRanges && content === token.content ? context.apiEmphasisSpans : null
+      return { content: wrapPlainEmphasis(content, ranges, spans) }
+    }
+  }
 
   // markdown-it normalizes source to LF, but highlighters can return mixed endings.
   const breaks = content.includes('\r') ? content.match(lineBreakReg) : null
@@ -356,5 +409,6 @@ export {
   lineStartsWithAfterIndent,
   normalizeLineRanges,
   renderFenceLines,
+  scanEmphasis,
   scanLogicalLines,
 }

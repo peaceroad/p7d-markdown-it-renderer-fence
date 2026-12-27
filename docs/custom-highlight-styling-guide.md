@@ -187,7 +187,7 @@ Do not expect full token-span parity for properties like:
 - `font-style`
 - `font-weight`
 
-For `em-lines`, set `--rf-line-emphasis-color` on the `code` or `samp` element and use `--rf-line-emphasis-bg` for an optional fill. Markup and hybrid API mode share the `.pre-lines-emphasis` wrapper. The preset draws the rule on the line-number divider or, without numbers, in the leading margin. It leaves token colors intact. The API still registers `hl-pre-lines-emphasis` for custom styles, so applying a translucent background to both selectors can darken the same text twice.
+Markup and hybrid API mode share the `.pre-lines-emphasis` wrapper. For `em-lines`, the presets shade the code area with `--rf-line-emphasis-bg`. On dark code and terminal surfaces, the shaded lines mix 5% white into the preset foregrounds. Set `--rf-line-emphasis-lift: 0%` to keep the original colors. Fixed provider colors can take precedence. Set `--rf-line-emphasis-number-bg` for `em-style=numbers` or `--rf-line-emphasis-color` for `em-style=rule` on the `code` or `samp` element. [Choose the style](../README.md#line-emphasis) on a fence or in the plugin options. The API still registers `hl-pre-lines-emphasis` for custom styles, so applying a translucent background to both selectors can darken the same text twice.
 
 ## 8. highlight.js Provider Notes
 

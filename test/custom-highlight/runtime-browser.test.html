@@ -31,10 +31,21 @@
   const code = root.querySelector('code')
   const emphasis = root.querySelector('.pre-lines-emphasis')
   check(code.innerText === 'one\ntwo\nthree', 'no extra line breaks around emphasis')
-  // Browsers snap borders to device pixels at fractional display scales.
-  const ruleWidth = parseFloat(getComputedStyle(emphasis).borderInlineStartWidth)
-  check(ruleWidth > 0 && Math.abs(ruleWidth - 2) * devicePixelRatio < 1, 'margin rule before runtime apply')
+  const mark = () => getComputedStyle(emphasis, '::before')
+  const fill = mark().backgroundColor
+  check(fill !== 'rgba(0, 0, 0, 0)' && Math.abs(parseFloat(mark().width) + parseFloat(mark().left) -
+    code.getBoundingClientRect().width) < 1, 'code background before runtime apply')
   checkRange('initial apply')
+  check(mark().backgroundColor === fill, 'same background after runtime apply')
+  const keyword = el => getComputedStyle(el, '::highlight(hl-shiki-role-keyword)').color
+  check((keyword(emphasis) !== keyword(code)) === (getComputedStyle(code).colorScheme === 'dark'),
+    'only dark code fills adjust API colors')
+  code.dataset.preEmphasisStyle = 'rule'
+  check(keyword(emphasis) === keyword(code), 'rule keeps ordinary API colors')
+  // Browsers snap borders to device pixels at fractional display scales.
+  const ruleWidth = parseFloat(mark().borderInlineStartWidth)
+  check(ruleWidth > 0 && Math.abs(ruleWidth - 2) * devicePixelRatio < 1, 'margin rule')
+  delete code.dataset.preEmphasisStyle
   check(getComputedStyle(code, '::highlight(' + scope + ')').textShadow === 'none', 'no emphasis shadow')
   check(apply().skipped, 'unchanged content')
   root.innerHTML = root.innerHTML

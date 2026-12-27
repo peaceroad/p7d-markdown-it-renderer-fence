@@ -18,6 +18,11 @@ const stroke = /--_note-stroke:\s*color-mix\(in srgb, currentColor ([\d.]+)%, tr
 assert.ok(stroke, 'expected a translucent sRGB stroke for line notes')
 const strokeAlpha = Number(stroke[1]) / 100
 assert.ok(strokeAlpha > 0 && strokeAlpha <= 1)
+const numberMix = /--rf-line-emphasis-number-bg, color-mix\(in srgb, var\(--rf-code-fg\) ([\d.]+)%, var\(--rf-line-emphasis-bg\)/.exec(css)
+assert.ok(numberMix, 'expected a number column fill')
+const lift = /--_lift: white var\(--rf-line-emphasis-lift, ([\d.]+)%\)/.exec(css)
+assert.ok(lift, 'expected a foreground adjustment for dark code fills')
+const liftAlpha = Number(lift[1]) / 100
 const roles = [
   'keyword', 'string', 'number', 'comment', 'type', 'title', 'variable',
   'literal', 'tag', 'attribute', 'punctuation', 'meta',
@@ -106,22 +111,43 @@ function checkSurface(scheme, root, samp, palette, background) {
     }
     return parseColor(value)
   }
-  const base = color('rf-code-bg').rgb
-  const check = (name, rgb, minimum = 75) => {
-    const lc = APCAcontrast(sRGBtoY(rgb), sRGBtoY(base))
+  const { rgb: base, lab: [baseL] } = color('rf-code-bg')
+  const { rgb: fill, lab: [fillL, fillA, fillB] } = color('rf-line-emphasis-bg')
+  // A legible foreground alone can still leave the fill lost on dark gray.
+  if (polarity < 0) {
+    assert.ok(fillL - baseL >= 0.035 - 1e-7, label + ' expected at least 3.5 points of OKLCH lightness above the surface')
+  }
+  const chroma = Math.hypot(fillA, fillB)
+  if (palette === 'monochrome') {
+    assert.equal(chroma, 0, label + ' neutral emphasis')
+  } else {
+    const [, a, b] = color('rf-syntax-keyword').lab
+    // The pale fill follows the keyword hue, including amber on light paper.
+    assert.ok(chroma > 0 && chroma < 0.04 && (a * fillA + b * fillB) > 0.8 * Math.hypot(a, b) * chroma,
+      label + ' expected a light tint in the keyword family')
+  }
+  const check = (name, rgb, minimum = 75, paper = base) => {
+    const lc = APCAcontrast(sRGBtoY(rgb), sRGBtoY(paper))
     assert.ok(polarity * lc >= minimum, `${label} ${name} Lc ${lc.toFixed(2)} outside target (magnitude >= ${minimum}, polarity ${polarity})`)
     return lc
   }
 
-  const text = check('text', color('rf-code-fg').rgb, 90)
+  const onCode = (name, rgb, minimum) => {
+    const ink = polarity < 0 ? alphaBlend([255, 255, 255, liftAlpha], rgb) : rgb
+    check('emphasized ' + name, ink, minimum, fill)
+    return check(name, rgb, minimum)
+  }
+  const foreground = color('rf-code-fg').rgb
+  const text = onCode('text', foreground, 90)
+  check('emphasized number', foreground, 75, alphaBlend([...foreground, Number(numberMix[1]) / 100], fill))
   if (palette === 'monochrome') {
     if (!samp) {
-      const comment = check('muted comment', color('rf-monochrome-muted').rgb)
+      const comment = onCode('muted comment', color('rf-monochrome-muted').rgb)
       console.log(`${label} · text Lc ${text.toFixed(1)} · muted comment Lc ${comment.toFixed(1)}`)
     }
     return
   }
-  const syntax = roles.map(role => check(role, color('rf-syntax-' + role).rgb))
+  const syntax = roles.map(role => onCode(role, color('rf-syntax-' + role).rgb))
   const weakest = syntax.reduce((a, b) => Math.abs(a) < Math.abs(b) ? a : b)
   const counter = check('line number', color(samp ? 'line-number-color' : 'rf-line-number-fg').rgb)
   const note = check('side note', color(samp ? 'rf-samp-muted' : 'rf-line-note-fg').rgb)
@@ -129,6 +155,7 @@ function checkSurface(scheme, root, samp, palette, background) {
   check('note marker', ink)
   // The 1px leader and bracket use the marker color over the code surface.
   const leader = check('leader', alphaBlend([...ink, strokeAlpha], base), 45)
+  check('leader over emphasis', alphaBlend([...ink, strokeAlpha], fill), 45, fill)
 
   // Design guard for pairs that used to look nearly identical, not an accessibility metric.
   for (const [x, y] of distinctPairs) {

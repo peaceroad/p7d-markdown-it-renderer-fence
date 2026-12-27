@@ -35,21 +35,61 @@
   check(!source.includes('//') && list.children.length === 3, 'extracted comments')
   check(!code.querySelector('.pre-lines-emphasis'), 'the first example has only the range annotation')
   const pseudo = (node, part) => doc.defaultView.getComputedStyle(node, part)
+  const emphasisDemo = doc.getElementById('emphasis')
   function checkEmphasis() {
-    const run = doc.querySelector('.preview [data-pre-row-span="2"]')
+    const run = emphasisDemo.querySelector('[data-pre-row-span="2"]')
     const group = run.closest('code')
     const lines = run.querySelectorAll('.pre-line')
-    check(lines.length === 3 && style(run).borderLeftWidth === '0px', 'one rule for lines 42 to 44')
-    for (const line of lines) {
-      const rule = pseudo(line, '::after')
-      const offset = parseFloat(style(line).backgroundPositionX)
-      check(parseFloat(rule.borderLeftWidth) > 1 && Math.abs(parseFloat(rule.left) - offset) < 1 &&
-        Math.abs(parseFloat(rule.height) - box(line).height) < 1, 'divider spans each wrapped row')
-    }
+    const row = lines[1]
+    const mark = el => pseudo(el, '::before')
+    const number = () => mark(row)
+    const choose = value => emphasisDemo.querySelector('input[value="' + value + '"]').click()
+    const wide = style(emphasisDemo.querySelector('ol')).display === 'grid'
+    const divider = parseFloat(style(row).backgroundPositionX)
+    const end = el => box(el).left + parseFloat(mark(el).left) + parseFloat(mark(el).width)
+    const rightEdge = wide ? box(run.querySelector('.pre-line-range > a')).right : box(run).right
+    check(lines.length === 3 && Math.abs(parseFloat(mark(run).left) - divider - 1) < 1 &&
+      Math.abs(end(run) - rightEdge) < 1 && Math.abs(parseFloat(mark(run).height) - box(run).height) < 1,
+      'fill covers lines 42 to 44, excluding the numbers and the note column')
+    const plain = doc.querySelector('#emphasis-plain .preview code')
+    const [partial, rest] = plain.querySelectorAll('.pre-lines-emphasis')
+    const bracket = plain.querySelector('.pre-line-range > a')
+    check(parseFloat(mark(partial).left) <= 0 && Math.abs(end(partial) - end(rest)) < 1,
+      'unnumbered fill stays aligned across a range boundary')
+    if (wide) check(Math.abs(end(partial) - box(bracket).right) < 1 && style(bracket).zIndex !== 'auto',
+      'the bracket stays above a partial fill')
+    if (!box(emphasisDemo.querySelector('fieldset')).height) return
+    const width = box(row).width
+    const original = number().backgroundColor
+    const [html, markdown] = emphasisDemo.querySelectorAll('details code')
+    choose('rule')
+    check(parseFloat(mark(run).borderLeftWidth) > 1 && Math.abs(parseFloat(mark(run).left) - divider) < 1 &&
+      Math.abs(box(row).width - width) < 1, 'rule on the divider without a layout shift')
+    check(html.textContent.includes('data-pre-emphasis-style="rule"') && markdown.textContent.includes('em-style=rule'),
+      'style in source views')
     group.dataset.preLineNumbers = 'false'
-    check(parseFloat(style(run).borderLeftWidth) > 1 && pseudo(lines[0], '::after').content === 'none',
-      'unnumbered notes keep a single margin rule')
+    check(parseFloat(mark(run).left) < 0 && number().content === 'none', 'unnumbered rule in the margin')
+    choose('numbers')
+    check(mark(run).content !== 'none' && parseFloat(mark(run).left) <= 0 && mark(run).borderLeftWidth === '0px',
+      'numbers without counters falls back to the code fill')
     delete group.dataset.preLineNumbers
+    check(mark(run).content === 'none' && number().backgroundColor !== original &&
+      Math.abs(parseFloat(number().height) - box(row).height) < 1, 'number background covers wrapped code')
+    const { color, backgroundColor } = number()
+    check(number().fontWeight === '700' && style(row).fontWeight === '400', 'only the line numbers are bold')
+    choose('regular')
+    check(number().fontWeight === '400' && number().backgroundColor === backgroundColor, 'regular numbers on the same background')
+    choose('ink')
+    check(number().color !== color && number().backgroundColor === backgroundColor, 'tinted numbers')
+    choose('tint')
+    check(number().color === color && number().backgroundColor !== backgroundColor, 'tinted background')
+    choose('bold')
+    choose('none')
+    check(number().backgroundColor === original && number().fontWeight === '400' &&
+      mark(run).backgroundColor === 'rgba(0, 0, 0, 0)', 'no emphasis mark')
+    choose('background')
+    check(!group.hasAttribute('data-pre-emphasis-style') && !markdown.textContent.includes('em-style=') &&
+      mark(run).backgroundColor !== 'rgba(0, 0, 0, 0)', 'restore the default')
   }
   function checkMarkers() {
     const diameter = parseFloat(pseudo(ref, '::after').width)
@@ -64,6 +104,18 @@
       Math.abs(box(range.parentElement).bottom - parseFloat(tail.bottom) - center(rows[4])) < 1,
       'range runs from below the marker to the middle of the last row')
     check(Math.abs(box(list.querySelector('.pre-line-note-back')).width - diameter) < 1, 'matching return marker')
+    // The English range has a hard break. Give the Japanese one a soft wrap.
+    const wrapped = list.querySelector('[data-pre-note-lines]')
+    wrapped.style.maxInlineSize = '14em'
+    const text = doc.createRange()
+    for (const note of [doc.querySelector('.preview [data-pre-note-lines="42–43"]'), wrapped]) {
+      text.selectNodeContents(note.firstChild)
+      // Trailing spaces can have their own rectangle on the same line.
+      const lines = [...text.getClientRects()].filter((rect, i, all) => !i || rect.top >= all[i - 1].bottom)
+      check(lines.length > 1 && lines[0].left > box(note).left &&
+        lines.every(line => Math.abs(line.left - lines[0].left) < 1), 'continuations align after ' + note.dataset.preNoteLines)
+    }
+    wrapped.style.removeProperty('max-inline-size')
   }
   const supportsGrid = CSS.supports('grid-template-rows: subgrid') &&
     CSS.supports('grid-row: span attr(data-pre-row-span type(<integer>))') &&
@@ -214,6 +266,7 @@
       style(single).paddingInlineStart === '0px', 'disabled counters on annotated lines')
     code.removeAttribute('data-pre-line-numbers')
     const note = doc.querySelector('.preview [data-pre-note-width="13rem"]')
+    check(pseudo(note, '::before').display === 'none' && style(note).display === 'block', 'no range column beside code')
     const emphasis = doc.querySelector('.preview [data-pre-row-span="2"]')
     check(style(emphasis).gridRowStart === 'span 2', 'emphasis spans two layout rows')
     checkEmphasis()
@@ -438,6 +491,7 @@
     doc.getElementById('compact').click()
     await tick()
     check(style(list).display === 'grid' && code.textContent === source, 'wide again')
+    check(style(emphasisDemo.querySelector('ol')).display === 'grid', 'range note fits beside emphasized code with automatic placement')
     await checkDetails()
     checkCaption(true)
     check(tall.dataset.preLineNotesLayout === 'list', 'tall note after resize')
