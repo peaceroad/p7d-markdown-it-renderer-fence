@@ -444,11 +444,11 @@
   translate()
   changePage()
   if (location.protocol !== 'file:') {
-    import('../src/entry/line-notes-runtime.js').then(module => {
+    import('../../src/entry/line-notes-runtime.js').then(module => {
       observeLineNotes = module.observeLineNotes
       stopNotes = observeLineNotes($('preview'))
     })
-    import('../src/entry/custom-highlight-runtime.js').then(module => {
+    import('../../src/entry/custom-highlight-runtime.js').then(module => {
       // Upgrade the active ranges in place. Replacing the preview would lose
       // the reader's selection and the target of a line note link.
       const active = $('preview').querySelector('pre[data-pre-highlight]')

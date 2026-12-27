@@ -3,7 +3,7 @@ import hljs from 'highlight.js'
 import { comparisonNav } from './comparison-nav.js'
 import { samples } from './provider-samples.js'
 import { decodeText } from './provider-parity.js'
-import { prewarmShikiHighlighter } from '../test/custom-highlight/shiki-prewarm.js'
+import { prewarmShikiHighlighter } from '../../test/custom-highlight/shiki-prewarm.js'
 
 // Keep the first examples short enough to compare both highlighters at once.
 const excerpts = [
@@ -136,10 +136,10 @@ export async function buildPalettePage(highlighter, renderers, mono) {
   ${mono ? `<link rel="stylesheet" id="mono" href="../theme/rf-monochrome/index.css">
   <link rel="stylesheet" id="usuzumi" href="../theme/rf-monochrome-usuzumi.css" media="not all">`
     : '<link rel="stylesheet" href="../theme/rf-color-syu.css">'}
-  <link rel="stylesheet" href="./appearance.css" media="screen">
-  <link rel="stylesheet" href="./comparison-nav.css">
-  <link rel="stylesheet" href="./palettes.css">
-  <script defer src="./palettes.js"></script>
+  <link rel="stylesheet" href="./assets/appearance.css" media="screen">
+  <link rel="stylesheet" href="./assets/comparison-nav.css">
+  <link rel="stylesheet" href="./assets/palettes.css">
+  <script defer src="./assets/palettes.js"></script>
 </head>
 <body data-theme="${theme}">
 ${comparisonNav(mono ? 'themes' : 'palettes')}

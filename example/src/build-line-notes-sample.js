@@ -277,7 +277,7 @@ const page = `<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Line notes · Renderer Fence</title>
-<link rel="stylesheet" href="./theme.css">
+<link rel="stylesheet" href="../theme/rf-color-syu.css">
 <style>
   :root { color-scheme: light dark; font: 100%/1.6 system-ui, sans-serif; }
   body { margin: 0; padding: clamp(1rem, 4vw, 3rem); color: var(--rf-code-fg); background: Canvas; }
@@ -335,12 +335,12 @@ const page = `<!doctype html>
   details pre { margin-block: 0.5rem 1rem; font-size: 0.875rem; white-space: pre-wrap; overflow-wrap: anywhere; }
   @media print { .settings, input, label, #indent-help, details { display: none; } }
 </style>
-<link rel="stylesheet" href="./comparison-nav.css">
+<link rel="stylesheet" href="./assets/comparison-nav.css">
 </head>
 <body>
 <main>
 ${comparisonNav('notes')}
-<h1>Line notes (Experimental)</h1>
+<h1>Line notes (Preview)</h1>
 <p>Follow a leader to its note. A number beside a summary links to the full explanation below the code. In a narrow column, the same list keeps each summary with its detail. Select the matching number to return. <a href="#emphasis">Compare line emphasis with notes</a>.</p>
 <input id="compact" type="checkbox"> <label for="compact">Preview in a narrow column</label>
 <label hidden><input id="fit" type="checkbox"> Move notes below when they would add space between lines</label>
@@ -435,4 +435,4 @@ ${sections.join('\n')}
 </body>
 </html>
 `
-writeFileSync(new URL('line-notes-sample.html', import.meta.url), page)
+writeFileSync(new URL('../line-notes-sample.html', import.meta.url), page)

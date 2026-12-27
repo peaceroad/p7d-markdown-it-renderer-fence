@@ -195,25 +195,9 @@ The package provides three color presets for both renderers and two monochrome p
 
 ### Theme exports
 
-- `@peaceroad/markdown-it-renderer-fence/theme/rf-color`
-- `@peaceroad/markdown-it-renderer-fence/theme/rf-color-syu.css`
-- `@peaceroad/markdown-it-renderer-fence/theme/rf-color-kohaku.css`
-- `@peaceroad/markdown-it-renderer-fence/theme/rf-color-ruri.css`
-- `@peaceroad/markdown-it-renderer-fence/theme/line-number.css`
-- `@peaceroad/markdown-it-renderer-fence/theme/line-notes.css`
-- `@peaceroad/markdown-it-renderer-fence/theme/rf-color/base.css`
-- `@peaceroad/markdown-it-renderer-fence/theme/rf-color/api/shiki.css`
-- `@peaceroad/markdown-it-renderer-fence/theme/rf-color/api/highlightjs.css`
-- `@peaceroad/markdown-it-renderer-fence/theme/rf-color/markup/shiki.css`
-- `@peaceroad/markdown-it-renderer-fence/theme/rf-color/markup/highlightjs.css`
-- `@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome`
-- `@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome.css`
-- `@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome-usuzumi.css`
-- `@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome/base.css`
-- `@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome/markup/highlightjs.css`
-- `@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome/markup/shiki.css`
+The [theme guide](../theme/README.md) maps the public CSS entries to their source files. The [color](../theme/rf-color/README.md#file-roles) and [monochrome](../theme/rf-monochrome/README.md#file-roles) guides describe the split stylesheets and JavaScript exports. Check [package.json](../package.json) when adding an entry.
 
-The theme should cover:
+The theme should cover the following features.
 
 - fenced code block styling (inline Markdown code remains application-owned)
 - line numbers
@@ -237,7 +221,7 @@ Design rules:
   cannot apply `font-weight` or `font-style`.
 - In one-color terminal-like `samp` blocks, token-level bold/italic can make command/output boundaries ambiguous. Prefer suppressing token emphasis unless the terminal renderer has structural prompt/input/output markup.
 - Provider-specific CSS can be split, but base layout and shared variables should stay central.
-- Theme-neutral structural line CSS should have one package-owned source of truth and be imported by complete presets; examples may wrap those public files but must not become the implementation source.
+- Keep the structural line CSS in the package. Complete presets import it, and examples load the public stylesheets directly.
 - An internal shared CSS source under `theme/_shared/` is acceptable when public theme files
   import it and package dry-runs verify it is shipped. Consumers should import public theme
   paths such as `theme/rf-color/base.css`, not private shared files.
@@ -250,7 +234,7 @@ It does not replace the browser runtime apply step for API mode.
 
 Line features must preserve safe mapping from source lines to rendered lines.
 
-[Line notes](../README.md#line-notes-experimental) are experimental. Their authoring syntax, markup and layout may change. The renderer keeps the following data separate.
+[Line notes](../README.md#line-notes-preview) are in preview. Their authoring syntax, markup and layout may change. The renderer keeps the following data separate.
 
 - Only a fence named `notes` immediately after a code or terminal fence can supply definitions. Numeric entries address the original lines. Named entries require `lineNoteComments` and are local to that block.
 - `comment-notes.js` recognizes `[note]`, `[note:name]`, `[note-start]`, `[note-start:name]` and `[note-end]` at the end of a real comment. A named marker resolves one local `name:` definition. Text before the marker is an explicit summary. A bare reference uses the definition itself. Successful extraction removes standalone instructions including their line break. It preserves explicit blank lines and ordinary comments. A blank before the target makes the instruction ambiguous.
@@ -269,7 +253,7 @@ Line features must preserve safe mapping from source lines to rendered lines.
 - `data-pre-row-count` on the wrapper counts code layout rows. In a wide grid two extra tracks absorb the actual top and bottom padding and borders of `pre`. The code and the ordered list both start on the second track. Their row numbers stay local to the shared code area. Each `li` uses `data-pre-row`, and multi-row emphasis uses `data-pre-row-span`. All three use `attr(... type(<integer>))`. An explicit `width` sets `data-pre-note-width` on the note body, read as `<length-percentage>`. `--line-note-width` remains the CSS default. The renderer emits no layout styles, horizontal coordinates or leader lengths.
 - Keep the ordered list exposed to accessibility tools with `role="list"` when markers are hidden. Following a wide leader reveals the note’s return link. Both directions work without scripting.
 - A soft wrap adds no indentation by default. `wrap-indent` overrides `wrapIndent` for a single fence. With explicit wrapping or an active note layout, a valid value adds `data-pre-wrap-indent` on `pre`. The preset uses `attr(data-pre-wrap-indent ch)` for the continuation indent. `setPreWrapStyle: false` suppresses only wrapping and indentation styles. `omitInlineStyles: true` also suppresses counter styles. Non-default starts or resets then use explicit `data-pre-line-label` values. The renderer preserves author and highlighter styles.
-- The grid layout replaces `position-anchor` and the old line-count estimate. Update custom selectors targeting the old `div` note items. Regenerate the HTML together with the CSS.
+- See [why line notes use CSS Grid](line-note-layout.md) for the move from `position-anchor` and the trade-off between avoiding collisions and preserving code spacing. Update custom selectors targeting the old `div` note items. Regenerate the HTML together with the CSS.
 - Markup and hybrid API output use one `.pre-lines-emphasis` wrapper per merged run unless a boundary cuts through a group of lines. Split the wrapper at that boundary and count whole groups as one grid row. API payloads retain the corresponding non-empty UTF-16 ranges for custom styles. A single blank line can have a visible background even though it has no text to register.
 - `em-lines` selects the source lines. `em-style` overrides `emphasisStyle` for their presentation. The presets shade the code from the divider to the end of the leader, leaving the number column, note markers and note text clear. On a dark code or terminal surface, the shaded runs alone use the [foreground adjustment](../theme/rf-color/README.md#color-design). A partial run inside a range uses that range's full width so the right edge stays aligned. The bracket paints above the fill. With `numbers` the counter carries the background and bold weight. If counters are unavailable the code keeps the fill. With `rule`, in print or in forced colors the wrapper draws a line at the divider or in the leading margin.
 - Malformed sidecars stay as separate fence tokens. A folded numeric sidecar retains its raw definitions for recovery. With `lineFeatureStrategy: 'disable'`, the same recovery applies on API success and both provider fallbacks. If any start is out of bounds or no layout is possible, render the whole sidecar once as escaped text after the block and omit the layout attributes. When the start is valid, clip the end to the final line.
@@ -330,7 +314,7 @@ Use these entry points:
 - markup with highlight.js: README quick start
 - markup with Shiki HTML: README Shiki example
 - API mode profiles and runtime behavior: [Custom Highlight Styling Guide](custom-highlight-styling-guide.md)
-- concrete preset theme imports and color rationale: [rf-color Theme README](../theme/rf-color/README.md)
+- [Theme selection and imports](../theme/README.md)
 
 When adding a new recipe, place it where the reader expects to copy it:
 

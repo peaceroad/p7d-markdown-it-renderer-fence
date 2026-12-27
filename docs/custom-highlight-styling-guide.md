@@ -13,7 +13,7 @@ For the documentation map, see [Documentation](README.md).
 Runtime note:
 
 - API mode requires browser-side apply (`applyCustomHighlights` or `observeCustomHighlights`).
-- `test/custom-highlight/pre-highlight.js` is a demo helper, not the package runtime API contract.
+- The examples use `example/assets/pre-highlight.js` for offline previews. Use the package runtime in applications.
 - runtime-only import path is `@peaceroad/markdown-it-renderer-fence/custom-highlight-runtime`.
 - markdown-it render itself does not emit runtime JS files; CLI/static generators should output a small runtime bridge asset separately.
 - optional render-side theme helpers live at `@peaceroad/markdown-it-renderer-fence/theme/rf-color`; they do not replace browser-side runtime apply.
@@ -213,28 +213,11 @@ Choose one of the three color presets for CSS-managed API highlights. All three 
 
 ### Stylesheets
 
-- `@peaceroad/markdown-it-renderer-fence/theme/rf-color-syu.css`
-- `@peaceroad/markdown-it-renderer-fence/theme/rf-color-kohaku.css`
-- `@peaceroad/markdown-it-renderer-fence/theme/rf-color-ruri.css`
-- `@peaceroad/markdown-it-renderer-fence/theme/line-number.css`
-- `@peaceroad/markdown-it-renderer-fence/theme/line-notes.css`
-- `@peaceroad/markdown-it-renderer-fence/theme/rf-color/base.css`
-- `@peaceroad/markdown-it-renderer-fence/theme/rf-color/api/shiki.css`
-- `@peaceroad/markdown-it-renderer-fence/theme/rf-color/api/highlightjs.css`
-- `@peaceroad/markdown-it-renderer-fence/theme/rf-color/markup/shiki.css`
-- `@peaceroad/markdown-it-renderer-fence/theme/rf-color/markup/highlightjs.css`
-- `@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome.css`
-- `@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome-usuzumi.css`
-- `@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome/base.css`
-- `@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome/markup/highlightjs.css`
-- `@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome/markup/shiki.css`
+Choose a complete stylesheet in the [theme guide](../theme/README.md) or load [the color base and a provider stylesheet](../theme/rf-color/README.md#custom-highlight-api-mode). Shiki role ranges use `api/shiki.css`. The highlight.js bridge uses `api/highlightjs.css`.
 
 ### JavaScript imports
 
-- `@peaceroad/markdown-it-renderer-fence/theme/rf-color`
-- `@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome`
-
-The three color presets share these exports from `theme/rf-color`.
+The three color presets share these exports from `@peaceroad/markdown-it-renderer-fence/theme/rf-color`.
 
 - `rfColorShikiTheme`: a Shiki theme object that uses `--rf-*` CSS variables.
 - `createRfColorShikiCustomHighlightOptions(...)`: a small Shiki provider option helper.
@@ -243,8 +226,6 @@ The three color presets share these exports from `theme/rf-color`.
 - role maps used by repository examples to keep Shiki, highlight.js, and `::highlight(...)` CSS aligned.
 
 See the [color guide](../theme/rf-color/README.md) and [monochrome guide](../theme/rf-monochrome/README.md) for the design and file roles. For Shiki monochrome output, register `rfMonochromeShikiTheme` from `theme/rf-monochrome`. It uses weight and italic cues that `::highlight(...)` cannot apply.
-
-The repository keeps `example/theme.css` only as a tiny local wrapper around the distributed preset CSS.
 
 The presets scope `color-scheme` to code, terminal and wide note surfaces. Override `--rf-code-color-scheme` or `--rf-samp-color-scheme` when a site uses an explicit scheme that differs from `prefers-color-scheme`.
 

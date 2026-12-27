@@ -4,7 +4,7 @@ import hljs from 'highlight.js'
 import MarkdownIt from 'markdown-it'
 import rendererFence from '../../index.js'
 import { createRfColorHighlightjsCustomHighlightOptions } from '../../theme/rf-color/index.js'
-import { readMarkup, readPayload, readPresetColors } from '../../example/provider-parity.js'
+import { readMarkup, readPayload, readPresetColors } from '../../example/src/provider-parity.js'
 
 const read = name => fs.readFileSync(new URL(name, import.meta.url), 'utf8')
 const preset = readPresetColors(['api', 'markup'].map(mode =>

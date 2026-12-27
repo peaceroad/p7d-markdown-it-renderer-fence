@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { decodeText, readPayload, readPresetColors } from '../../example/provider-parity.js'
+import { decodeText, readPayload, readPresetColors } from '../../example/src/provider-parity.js'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)

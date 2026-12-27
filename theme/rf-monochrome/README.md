@@ -101,10 +101,7 @@ Metadata is normal by default. Sites that prefer italic preprocessor or metadata
 - `markup/shiki.css` handles Shiki surfaces, terminal typography and CJK comments.
 - `index.js`: Shiki monochrome theme object and factory.
 
-The private `theme/_shared/rf-core.css` file is an internal source file used to avoid
-duplicating block/layout CSS across themes. Import this theme's public `base.css` instead.
-The structural layouts are also available without a palette as `theme/line-number.css` and `theme/line-notes.css`.
-Line notes share the responsive layout from `theme/line-notes.css`. Wide blocks show a leader to the right-hand note column. Narrow blocks use numbered footnotes with return links. The markers inherit the local text color.
+For [standalone layouts](../README.md#use-your-own-colors) and [line note placement](../README.md#line-notes-preview), see the shared theme guide. Markers inherit the local text color.
 
 ## License
 

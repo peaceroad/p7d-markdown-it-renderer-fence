@@ -1,55 +1,62 @@
 # Renderer Fence examples
 
-Open [index.html](./index.html) in a browser. The examples are pre-rendered by markdown-it and renderer-fence. They work directly from a checkout, without a local server or a dependency installation. Keep the directory structure intact. The examples are outside the npm package.
+Open [index.html](index.html) from a checkout. The pages are pre-rendered and work from disk without installing dependencies. Keep the repository layout intact. The [theme guide](../theme/README.md) covers the stylesheets shipped on npm.
 
-Press `/` to find an option by name, alias or topic in English or Japanese. Press Enter to open the first match. Pick a variant and compare the Markdown, setup and generated HTML. API examples also show the JSON data when a payload exists. **Copy code** reads the rendered code or sample element’s `textContent`, preserving blank lines and excluding note labels. **Copy link** includes the topic, variant, renderer, inspector tab, theme, background, appearance, language and preview width. Local links point to the current checkout.
+| Open | What to compare |
+| --- | --- |
+| [Option explorer](index.html) | Markdown, options, HTML and API data for the same example |
+| [Color palettes](palettes.html) | 朱, 琥珀 and 瑠璃 side by side with Shiki and highlight.js |
+| [Monochrome](monochrome-highlight-compare.html) | 墨一色 and 薄墨, including CJK comments and terminal output |
+| [Line notes](line-notes-sample.html) | Right-hand leaders, the narrow list, wrapping, captions and line emphasis |
+| [Provider matrix](custom-highlight-provider-matrix.html) | Differences between Markup and API foreground colors by language |
 
 ## What to try
 
-- [Line notes (Experimental)](./index.html?case=notes) compares `[note]`, `[note:name]` and numbered definitions. Try [summaries and details](./index.html?case=notes&v=4), [blank lines with ordinary comments](./index.html?case=notes&v=5) and [notes below the block](./index.html?case=notes&v=6). Switch to the 390 px column and compare the copied code.
-- [Long code](./index.html?case=reading) uses a 67-line TypeScript module with Japanese comments and blank lines. Keep a passage in view and switch themes, light and dark, or line numbers. The Markup theme picker offers both 墨一色 and 薄墨. They share one rendering and select different stylesheets in Setup.
-- [Code and terminal](./index.html?case=terminal) distinguishes a Bash script from a terminal transcript. [Terminal features](./index.html?case=output) shows comment styles, numbering and numeric notes.
-- [Terminal notes](./index.html?case=terminal-notes) starts with a plain `samp` fence. Compare `# … [note]`, standalone comments, ranges and named references in `shell`, `console` and `samp`. The same syntax works without Shiki or a `comment-mark` setting.
-- [Inline styles](./index.html?case=styles&tab=html) shows what the renderer can omit. Shiki can supply inline styles independently. For a style-free comparison, select **None** or **highlight.js**.
-- [Shiki whitespace](./index.html?case=whitespace&tab=payload) compares range counts and the UTF-8 size of the compact JSON for one block. The count uses the active variant. Size includes every variant and excludes transport wrappers. [Provider errors](./index.html?case=fallback) deliberately throws to show how each policy behaves.
+In the explorer, press `/` to search for an option, alias or topic in English or Japanese. Press Enter for the first match. Pick a variant, then change the renderer or column width.
 
-**Setup** contains the imports, options, source and render call for the selected case. Run it as an ES module with the corresponding dependencies. Load the preset CSS separately. The durations in **Decision** are represented by field names to keep builds reproducible. The renderer is synchronous after Shiki initialization.
+- **Line emphasis** — Compare the [code background](index.html?case=emphasis), [number column](index.html?case=emphasis&v=4) and [vertical rule](index.html?case=emphasis&v=5). Try [numbering from 42](index.html?case=numbers&v=1) and [skipping or resetting a number](index.html?case=sequence).
+- **Line notes (Preview)** — Compare [comments](index.html?case=notes), [named references](index.html?case=notes&v=1), [numeric definitions](index.html?case=notes&v=2) and [a summary with a detail](index.html?case=notes&v=4). Switch to the 390px column or [force the list below](index.html?case=notes&v=6). Check [an ordinary comment and a blank line](index.html?case=notes&v=5) with **Copy code**.
+- **Terminal output** — Compare a [Bash script and a transcript](index.html?case=terminal), then try [terminal features](index.html?case=output) and [notes in plain `samp`, `shell` and `console`](index.html?case=terminal-notes). The `# … [note]` syntax also works without Shiki.
+- **Generated output** — Inspect [inline styles](index.html?case=styles&tab=html), [API line features](index.html?case=strategy), [payload transport](index.html?case=transport) and [provider failure](index.html?case=fallback). [Shiki whitespace](index.html?case=whitespace&tab=payload) shows range counts for the active variant and compact JSON size across all variants, excluding transport wrappers.
 
-For browser runtime checks, serve the repository root over HTTP and visit `/example/index.html`. The viewer uses the package runtime over HTTP. For direct `file:` access it uses the same classic preview helper as the provider matrix, selecting the active payload variant first. The API preview needs a browser with the CSS Custom Highlight API. Use the public package entry points in applications.
-
-## Rebuilding
-
-Edit the sources in [recipes.js](./recipes.js) and the renderer setup in [build-explorer.js](./build-explorer.js). Do not edit `explorer-data.js` or `appearance.css` directly. The latter is derived from the package screen palettes so the viewer can override system appearance.
-
-```bash
-npm run build:example
-npm run test:example
-```
-
-`build:example` regenerates the examples. To regenerate the option explorer and both theme galleries together, run `npm run build:example:explorer`. `test:example` renders every supported combination, checks the basic output contracts and compares `explorer-data.js`, `appearance.css`, `palettes.html` and `monochrome-highlight-compare.html` with the checkout.
-
-The build uses only the bundled examples. `build-shiki.js` lifts the per-line tokenizer time limit for this fixed input so a busy build machine can finish each line. The plugin and the setup snippets keep Shiki’s normal limits.
-
-For a layout check, serve the repository root over HTTP and open `/test/example-browser.test.html`. Expect **Passed**. It checks the long sample’s blank lines, code and terminal tags, terminal notes, inline data, narrow notes, palette and background switching, and API range reuse.
+**Setup** includes the imports, options and render call for an ES module. Load the CSS separately. **Decision** shows timing field names to keep builds reproducible. **Copy code** reads `textContent`, preserving blank lines and excluding note labels. **Copy link** records the selected view. A local file link points to your checkout.
 
 ## Detailed comparisons
 
-- [Palettes](./palettes.html) shows [朱 (`rf-color-syu`), 琥珀 (`rf-color-kohaku`) and 瑠璃 (`rf-color-ruri`)](../theme/rf-color/README.md#color-design) side by side. Choose one in the option explorer to copy its CSS import path from Setup. Compare both highlighters or select just [highlight.js](./palettes.html?engine=hljs&scheme=light&background=gray) or [Shiki](./palettes.html?engine=shiki&scheme=dark&background=gray). HCL is available only for Shiki here. Try the same colors with the standard background, soft gray, or pure white and black. The gallery starts on gray. The [option explorer](./index.html?case=reading&mode=hljs&palette=kohaku&background=gray) keeps the standard defaults and also supports API output. Edit `build-palettes.js` for the short samples and `provider-samples.js` for the full examples.
-  - In [Go](./palettes.html?sample=go&engine=hljs&scheme=light), compare the keyword `if`, the built-in `len`, the type `string` and the function name `firstTitle`. Try [Python](./palettes.html?sample=python&engine=hljs&scheme=dark) and [SQL](./palettes.html?sample=sql&engine=hljs&scheme=light) to see how the same colors work in other grammars.
-- Compare the same `em-lines=2-3` on [the three color palettes](./palettes.html?sample=emphasis&background=standard) and [both monochrome themes](./monochrome-highlight-compare.html?sample=emphasis&palette=usuzumi&background=standard). Check the comment and `const` on each background.
-- [Monochrome](./monochrome-highlight-compare.html) compares highlight.js and Shiki with either monochrome stylesheet. Try [Japanese comments with a softer tone](./monochrome-highlight-compare.html?sample=comments&palette=usuzumi), [English comments](./monochrome-highlight-compare.html?sample=latin), [JSON keys](./monochrome-highlight-compare.html?sample=json) and [terminal output](./monochrome-highlight-compare.html?sample=shell). Check [line emphasis on a long sample](./index.html?case=reading&v=2&mode=shiki-mono&palette=usuzumi). The gallery is included in `npm run build:example:explorer`.
-- [Line notes](./line-notes-sample.html) shows folded leaders, summaries, details, long tokens and independent range brackets. Serve over HTTP for the automatic placement switch. Compare the same short line with and without automatic placement. The 4ch checkbox updates the preview, Markdown and HTML. Use `{wrap wrap-indent=4}` for one fence or `wrapIndent: 4` for all wrapped blocks. Compare the [wrapping options](./index.html?case=wrap&v=1), including a local override of zero. The wide layout requires row subgrids, container queries and typed `attr()`. The `42.5em` threshold follows the wrapper’s font size. Try a 16px base for a 680px threshold and an 18px base for 765px. Rebuild with `npm run build:example:line-notes`.
-- [Line emphasis and range notes](./line-notes-sample.html#emphasis) shows a note on 42–43 and a code background on 42–44. Switch to the rule or the number column and inspect the Markdown and HTML. Select **Number column** to compare bold, regular and tinted numbers or a tinted background. Switch to **Narrow column** to see the same notes below the code. The number variations and the option to hide the mark are preview-only. [The next example](./line-notes-sample.html#emphasis-plain) starts the emphasis inside a range without line numbers.
-- [Provider matrix](./custom-highlight-provider-matrix.html) compares Shiki color, semantic and role modes and the highlight.js bridge against the corresponding markup. Rebuild with `npm run build:example:custom-highlight`.
+- In [line emphasis and range notes](line-notes-sample.html#emphasis), the bracket ends at 43 and the background continues through 44. Switch to **Narrow column** to see the same notes below. The extra number treatments and **Hide mark** are preview controls. [The next example](line-notes-sample.html#emphasis-plain) has no line numbers.
+- In [line notes](line-notes-sample.html), change the base size from 16px to 18px. The threshold for side notes moves from 680px to 765px. Try the 4ch checkbox and inspect the Markdown and HTML. Use `{wrap wrap-indent=4}` for one fence or `wrapIndent: 4` for all wrapped blocks. [Compare wrapping options](index.html?case=wrap&v=1), including a local override of zero.
+- Compare [color emphasis](palettes.html?sample=emphasis&background=standard) and [monochrome emphasis](monochrome-highlight-compare.html?sample=emphasis&palette=usuzumi&background=standard) on the standard surface. The galleries also offer soft gray and pure white or black. Try [Japanese comments](monochrome-highlight-compare.html?sample=comments&palette=usuzumi), [English comments](monochrome-highlight-compare.html?sample=latin) and [a long TypeScript module](index.html?case=reading&v=2&mode=shiki-mono&palette=usuzumi).
+- In [Go with highlight.js](palettes.html?sample=go&engine=hljs&scheme=light), compare `if`, `len`, `string` and `firstTitle`. Check [Python](palettes.html?sample=python&engine=hljs&scheme=dark) and [SQL](palettes.html?sample=sql&engine=hljs&scheme=light) in the same palettes. HCL uses Shiki only.
 
 ## Reading the provider matrix
 
-Open [the comparison page](./custom-highlight-provider-matrix.html) after rebuilding it. The table compares foreground color variables in the rf-color preset. Each language contributes equally to the mean. A dash excludes an unsupported language or an inapplicable comparison, such as highlight.js in the Shiki-only check.
+The [matrix](custom-highlight-provider-matrix.html) compares each API mode with the same highlighter’s Markup output. Each supported language has equal weight. A dash marks an unavailable comparison. A matching foreground can still represent different token roles.
 
-- **Non-whitespace** is the default. It compares the foreground of non-whitespace UTF-16 code units.
-- **All characters** includes spaces and line breaks. Shiki can merge whitespace into the next colored span in its default HTML.
-- **Shiki · unmerged** compares every position against a second markup render with `mergeWhitespaces: false`. The displayed markup and API payloads retain their usual settings.
+- **Non-whitespace** compares foregrounds on non-whitespace UTF-16 code units.
+- **All characters** includes line breaks and spaces. Shiki can merge whitespace into the next colored span.
+- **Shiki · unmerged** compares all positions with another Markup render using `mergeWhitespaces: false`. The displayed samples retain their usual settings.
 
-An underlined percentage links to a card with differences outside whitespace. Select a dotted token or expand its line entry to inspect the original scope, the assigned role or API scope, and the two colors. Line and column numbers start at one. The controls also work from the keyboard.
+Select an underlined percentage to find a difference outside whitespace. Select a dotted token to see its scope, role and colors. Line and column numbers start at one.
 
-Run `npm run test:provider:matrix` to check the generated page against the preset CSS and Shiki tokens. Run `npm run test:provider:role:holdout` for independent samples, including embedded languages, nested expressions and a complete source module. Color agreement measures one theme. The holdout suite also checks specific roles directly.
+## Rebuilding
+
+Run these commands from the repository root after installing the development dependencies.
+
+```sh
+npm run build:example
+npm run test:example
+npm run test:provider:matrix
+```
+
+- [src/](src/) contains the Node build scripts and sample inputs. Edit [recipes.js](src/recipes.js) for options, [build-explorer.js](src/build-explorer.js) for setup, [build-palettes.js](src/build-palettes.js) for short samples and [provider-samples.js](src/provider-samples.js) for full language samples. [build-shiki.js](src/build-shiki.js) lifts the tokenizer time limit only for the trusted build inputs.
+- [assets/](assets/) contains the browser CSS and scripts. `npm run build:example:explorer` generates `assets/explorer-data.js`, `assets/appearance.css` and both galleries. `npm run test:example` rebuilds those four outputs in memory and checks them against the checkout.
+- To rebuild one comparison, run `npm run build:example:line-notes` for [line notes](src/build-line-notes-sample.js) or `npm run build:example:custom-highlight` for the [matrix](src/build-custom-highlight-compare.js). The matrix audit checks the embedded colors and tokens. Use `npm run test:provider:role:holdout` for independent samples.
+- [index.html](index.html) is hand-written. [line-number-sample.html](line-number-sample.html) and [samp-sample.html](samp-sample.html) redirect old bookmarks to the explorer.
+
+## Browser checks
+
+Serve the **repository root** over HTTP. With Python 3, run `python -m http.server 8000 --bind 127.0.0.1` at the root and open `http://127.0.0.1:8000/example/`.
+
+Use [the explorer](index.html) to exercise the package runtime or [line notes](line-notes-sample.html) to test automatic placement of tall notes. Direct file previews use [a small helper](assets/pre-highlight.js) for the CSS Custom Highlight API and CSS alone for note layout. The examples stay outside the npm package.
+
+For layout and runtime tests, open [the explorer test](../test/example-browser.test.html), [line notes test](../test/line-notes-browser.test.html) and [Custom Highlight API test](../test/custom-highlight/runtime-browser.test.html) over HTTP. Each page should report **Passed**.

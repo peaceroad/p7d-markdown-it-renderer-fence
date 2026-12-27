@@ -11,7 +11,7 @@ import {
   rfColorShikiThemeName,
 } from '@peaceroad/markdown-it-renderer-fence/theme/rf-color'
 import { prewarmShikiHighlighter } from './shiki-prewarm.js'
-import { compareColors, readPayload } from '../../example/provider-parity.js'
+import { compareColors, readPayload } from '../../example/src/provider-parity.js'
 
 const fixturePath = new URL('./provider-role-holdout-fixtures.json', import.meta.url)
 const fixtures = JSON.parse(fs.readFileSync(fixturePath, 'utf8'))

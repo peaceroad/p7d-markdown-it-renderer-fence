@@ -3,14 +3,28 @@
 const needsList = block => {
   const layer = block.lastElementChild
   if (!layer || block.ownerDocument.defaultView.getComputedStyle(layer).display !== 'grid') return false
-  const targets = block.firstElementChild.querySelectorAll('.pre-line-has-end-note')
+  const targets = block.firstElementChild.getElementsByClassName('pre-line-has-end-note')
   const notes = layer.children
-  if (targets.length !== notes.length) return true
-  for (let i = 0; i < notes.length; i++) {
-    const note = notes[i].hasAttribute('data-pre-detail') ? notes[i].firstElementChild : notes[i]
+  const count = notes.length
+  if (targets.length !== count) return true
+  for (let i = 0; i < count; i++) {
+    const item = notes[i]
+    const note = item.hasAttribute('data-pre-detail') ? item.firstElementChild : item
     if (note.offsetHeight > targets[i].offsetHeight + 1) return true
   }
   return false
+}
+
+const restore = block => {
+  if (block.dataset.preLineNotesLayout === 'list') block.dataset.preLineNotesLayout = 'grid'
+}
+
+const fit = candidates => {
+  // Measure all candidates between the two batches of layout changes.
+  candidates.forEach(restore)
+  const below = []
+  for (const block of candidates) if (needsList(block)) below.push(block)
+  for (const block of below) block.dataset.preLineNotesLayout = 'list'
 }
 
 const selector = '.pre-wrapper-line-notes[data-pre-line-notes-layout="grid"]'
@@ -27,20 +41,22 @@ export const observeLineNotes = (root = document) => {
   const view = doc.defaultView
   if (!view) return inactive
   let observer, pending, frame
-  const restore = block => {
-    if (block.dataset.preLineNotesLayout === 'list') block.dataset.preLineNotesLayout = 'grid'
+
+  const cancelPending = () => {
+    if (frame == null) return
+    view.cancelAnimationFrame(frame)
+    frame = undefined
+    pending.clear()
   }
-  const fit = candidates => {
-    // Batch writes on either side of one layout read across all changed fences.
-    candidates.forEach(restore)
-    for (const block of candidates.filter(needsList)) block.dataset.preLineNotesLayout = 'list'
+  const refresh = () => {
+    // A full pass also covers any widths already queued for the next frame.
+    cancelPending()
+    fit(blocks)
   }
-  const refresh = () => fit(blocks)
   doc.fonts?.addEventListener('loadingdone', refresh)
   const stop = () => {
     observer?.disconnect()
-    if (frame != null) view.cancelAnimationFrame(frame)
-    pending?.clear()
+    cancelPending()
     doc.fonts?.removeEventListener('loadingdone', refresh)
     blocks.forEach(restore)
     blocks.length = 0
@@ -55,6 +71,11 @@ export const observeLineNotes = (root = document) => {
 
   const widths = new WeakMap()
   pending = new Set()
+  const flush = () => {
+    frame = undefined
+    fit(pending)
+    pending.clear()
+  }
   observer = new view.ResizeObserver(entries => {
     if (!blocks.length) return
     for (const { target, contentRect } of entries) {
@@ -65,11 +86,7 @@ export const observeLineNotes = (root = document) => {
     }
     if (pending.size && frame == null) {
       // Changing the observed height inside the callback would cause a resize loop.
-      frame = view.requestAnimationFrame(() => {
-        frame = undefined
-        fit([...pending])
-        pending.clear()
-      })
+      frame = view.requestAnimationFrame(flush)
     }
   })
   blocks.forEach(block => observer.observe(block))

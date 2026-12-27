@@ -110,7 +110,7 @@ The plugin does not auto-load CSS or browser runtime JavaScript.
 - optional long-line spacer via `lineEndSpanThreshold`
 - optional pre-wrap via `{wrap}` / `{pre-wrap}`
 - comment markers via `comment-mark`
-- [experimental line notes](#line-notes-experimental) in marked comments or an adjacent `notes` fence
+- [line notes (Preview)](#line-notes-preview) in marked comments or an adjacent `notes` fence
 - Custom Highlight API mode for browser-applied ranges without per-token spans
 - optional first-party theme CSS and Shiki/provider helper exports
 
@@ -168,11 +168,13 @@ Use `.use(rendererFence, { wrapIndent: 4 })` to set a default. A block can overr
 
 Indentation applies when `wrap` is enabled or a line-note layout wraps code automatically. It does not enable wrapping by itself. Browsers with `text-indent: hanging each-line` support keep the original indentation after hard line breaks. The built-in styles cap the added indent at 25% of the available width. The copied code and highlight offsets stay unchanged.
 
-### Line notes (Experimental)
+### Line notes (Preview)
 
 Use a comment ending in `[note]` for a short explanation. To keep the source intact, use [line numbers](#notes-by-line-number) in a `notes` fence immediately below it. Both forms work with plain code, highlight.js and Shiki.
 
-The Markdown syntax, generated HTML and CSS may change during the experiment. To migrate earlier drafts, replace `{note}`, `{note-start}` and `{note-end}` with `[note]`, `[note-start]` and `[note-end]`. Change `// [^count]` to `// [note:count]`, `// [^count] {note-start}` to `// [note-start:count]` and the matching `[^count]:` to `count:` inside `notes`. The old forms stay literal. Document footnotes are independent.
+Line notes are ready for practical use. The Markdown syntax, generated HTML and CSS may still evolve based on feedback from real-world use.
+
+To migrate earlier drafts, replace `{note}`, `{note-start}` and `{note-end}` with `[note]`, `[note-start]` and `[note-end]`. Change `// [^count]` to `// [note:count]`, `// [^count] {note-start}` to `// [note-start:count]` and the matching `[^count]:` to `count:` inside `notes`. The old forms stay literal. Document footnotes are independent.
 
 Enable `lineNoteComments` for marked comments and named references. It defaults to `false`. Numbered definitions work without it.
 
@@ -375,7 +377,7 @@ article {
 
 The base size inherits the surrounding text size by default. At a 16px base, this example uses 15px code, 16px side notes, a shared 26.4px line height and a 256px note column. Specify the row height as a length. The default is `1.55em`, with a minimum of `1.25em` of each line's own type size to accommodate larger text. The default column is `clamp(14em, 32%, 21em)`. The column stays within 45% of the block. A definition's `width` limits its text within that column. Use `--line-note-font-size` and `--line-note-line-height` for the list and details below the code.
 
-CSS alone can expand a row when the note is taller than its code. To keep code spacing even, write a short summary, set `{notes=below}` or load this optional browser helper after inserting the HTML and CSS.
+With CSS alone, [a tall note can expand its row](docs/line-note-layout.md#when-a-note-is-taller-than-its-code). To keep code spacing even, write a short summary, set `{notes=below}` or load this optional browser helper after inserting the HTML and CSS.
 
 ```js
 import { observeLineNotes } from '@peaceroad/markdown-it-renderer-fence/line-notes-runtime'
@@ -411,7 +413,7 @@ For emitted HTML contracts and visual samples, see the files listed in [Docs and
 | `attrsOrder` | output attribute order; supports `data-*` wildcard |
 | `setHighlight` | enable `md.options.highlight` for markup and API fallback to markup. Defaults to `true`. API providers run independently. |
 | `lineNoteLabel` | optional plain-text formatter for [note links and range counts](#combining-renders-and-naming-links) |
-| `lineNoteComments` | extract [experimental line notes](#line-notes-experimental) from comments with `true` or supply `{ highlighter }` to use Shiki grammars. Defaults to `false` |
+| `lineNoteComments` | extract [line notes (Preview)](#line-notes-preview) from comments with `true` or supply `{ highlighter }` to use Shiki grammars. Defaults to `false` |
 | `setLineNumber` | enable line wrapping when `start` / `line-number-start` is valid |
 | `setEmphasizeLines` | enable `em-lines` / `emphasize-lines` |
 | `emphasisStyle` | [line emphasis style](#line-emphasis) for the presets, `auto` (default), `background`, `numbers` or `rule` |
@@ -516,7 +518,7 @@ Use markup mode instead when the target page cannot run runtime JavaScript.
 
 ## Theme
 
-Choose one stylesheet. The three color themes share the Shiki theme name `rf-color`, the same JavaScript helpers and the same API ranges. Start with 朱 (`rf-color-syu.css`), or replace the filename with `rf-color-kohaku.css` for 琥珀 or `rf-color-ruri.css` for 瑠璃.
+[Choose one of the five presets](theme/README.md). The three color themes share the Shiki theme name `rf-color`, the same JavaScript helpers and the same API ranges. Start with 朱 (`rf-color-syu.css`), or replace the filename with `rf-color-kohaku.css` for 琥珀 or `rf-color-ruri.css` for 瑠璃.
 
 ```css
 @import "@peaceroad/markdown-it-renderer-fence/theme/rf-color-syu.css";
@@ -536,7 +538,7 @@ Apply `data-rf-background="gray"` or `data-rf-background="plain"` to a container
 
 **Migrating from rf-basic** — The old entries have been removed. Replace `theme/rf-basic.css` with one of the three color stylesheets. Update JavaScript imports and split CSS paths from `theme/rf-basic` to `theme/rf-color`. Rename `rfBasic…` exports to `rfColor…` and `createRfBasic…` to `createRfColor…`. Register `rfColorShikiTheme` and use `rfColorShikiThemeName` when rendering. Regenerate stored examples that reference the old theme.
 
-For theme design details, see [`theme/rf-color/README.md`](theme/rf-color/README.md) and [`theme/rf-monochrome/README.md`](theme/rf-monochrome/README.md).
+For a site with its own code colors, see [standalone layouts and provider styles](theme/README.md#use-your-own-colors).
 
 ## Helper Exports
 
@@ -576,8 +578,7 @@ From `@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome`:
 - [Docs overview](docs/README.md)
 - [Code Highlighting Design](docs/code-highlighting-design.md)
 - [Custom Highlight Styling Guide](docs/custom-highlight-styling-guide.md)
-- [rf-color Theme README](theme/rf-color/README.md)
-- [rf-monochrome Theme README](theme/rf-monochrome/README.md)
+- [Theme guide](theme/README.md), [color](theme/rf-color/README.md) and [monochrome](theme/rf-monochrome/README.md)
 - [Interactive examples](example/index.html), [three color themes](example/palettes.html) and [how to use them](example/README.md)
 - [Provider matrix](example/custom-highlight-provider-matrix.html), [monochrome comparison](example/monochrome-highlight-compare.html) and [line notes](example/line-notes-sample.html)
 

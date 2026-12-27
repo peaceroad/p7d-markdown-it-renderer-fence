@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import { createExampleHighlighter } from '../../example/build-shiki.js'
+import { createExampleHighlighter } from '../../example/src/build-shiki.js'
 import highlightjs from 'highlight.js'
 import { rfColorShikiTheme, rfColorShikiRoleScopeColorVars } from '@peaceroad/markdown-it-renderer-fence/theme/rf-color'
-import { compareColors, decodeText, readMarkup, readPayload, readPresetColors } from '../../example/provider-parity.js'
+import { compareColors, decodeText, readMarkup, readPayload, readPresetColors } from '../../example/src/provider-parity.js'
 
 const matrixPath = process.argv[2] || new URL('../../example/custom-highlight-provider-matrix.html', import.meta.url)
 const html = fs.readFileSync(matrixPath, 'utf8').replace(/\r\n?/g, '\n')

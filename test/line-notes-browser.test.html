@@ -440,10 +440,24 @@
     const tall = doc.querySelector('#long-note .pre-wrapper-line-notes')
     check(tall.dataset.preLineNotesLayout === 'grid', 'CSS alone keeps tall notes in flow')
     const { observeLineNotes } = await import('../src/entry/line-notes-runtime.js')
+    // A host can schedule a full refresh for the same frame as our width check.
+    const view = doc.defaultView
+    let writes = 0
+    const mutations = new view.MutationObserver(records => { writes += records.length })
+    mutations.observe(tall, { attributeFilter: ['data-pre-line-notes-layout'] })
+    if (view.ResizeObserver) {
+      const host = new view.ResizeObserver(() => {
+        host.disconnect()
+        view.requestAnimationFrame(() => stop.refresh())
+      })
+      host.observe(tall)
+    }
     const stop = observeLineNotes(tall)
     await tick()
     await tick()
+    mutations.disconnect()
     check(tall.dataset.preLineNotesLayout === 'list', 'observe a single wrapper')
+    check(writes === 1, 'full refresh supersedes the queued resize without toggling the layout')
     const body = tall.querySelector('[role="note"]').firstChild
     const originalNote = body.data
     body.data = '短い注'

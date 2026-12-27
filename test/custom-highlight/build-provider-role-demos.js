@@ -127,7 +127,7 @@ ${css}
   <p id="runtime-status"></p>
   ${blocksHtml}
   ${payloadScript}
-  <script src="./pre-highlight.js"></script>
+  <script src="../../example/assets/pre-highlight.js"></script>
   <script>
     window.applyPreHighlights({ useScopeStyles: false })
   </script>

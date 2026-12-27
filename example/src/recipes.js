@@ -153,7 +153,7 @@ const docstring = fence('python {wrap}', 'limit = 12  # Page size. [note]\nmessa
 const settings = '  # Catalog settings\nsection = books\nlimit = 12  # inline'
 
 export const createTopics = highlighter => [
-  topic('notes', 0, ['Line notes (Experimental)', '引き出し線（実験的機能）'],
+  topic('notes', 0, ['Line notes (Preview)', '引き出し線（プレビュー）'],
     ['Enable lineNoteComments to turn marked comments into notes. Write a summary before [note:count] and the detail under count: in the next notes fence. Narrow columns show both together.',
      'lineNoteComments を有効にすると、印を付けたコメントが注になります。[note:count] の前に要点、直下の notes の count: に詳説を書けます。狭い画面では両方をひとつの注にまとめます。'],
     'lineNoteComments [note] [note-start] [note-end] [note:name] [note-start:name] notes=below observeLineNotes width', [

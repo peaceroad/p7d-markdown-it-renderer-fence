@@ -1,12 +1,12 @@
 import { comparisonNav } from './comparison-nav.js'
-import fs from 'fs'
-import path from 'path'
+import fs from 'node:fs'
+import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import mdit from 'markdown-it'
 import mditAttrs from '@peaceroad/markdown-it-attrs'
 import highlightjs from 'highlight.js'
 import { createExampleHighlighter } from './build-shiki.js'
-import { prewarmShikiHighlighter } from '../test/custom-highlight/shiki-prewarm.js'
+import { prewarmShikiHighlighter } from '../../test/custom-highlight/shiki-prewarm.js'
 import { samples } from './provider-samples.js'
 import { compareColors, readMarkup, readPayload, readPresetColors } from './provider-parity.js'
 
@@ -19,7 +19,7 @@ import {
   rfColorShikiThemeName,
 } from '@peaceroad/markdown-it-renderer-fence/theme/rf-color'
 
-const baseDir = fileURLToPath(new URL('.', import.meta.url))
+const exampleDir = fileURLToPath(new URL('../', import.meta.url))
 
 const langs = samples.map((item) => item.lang)
 const shikiHighlighter = await createExampleHighlighter({
@@ -41,7 +41,7 @@ const readCssWithImports = (filePath, seen = new Set()) => {
   })
 }
 
-const exampleThemeCssPath = path.join(baseDir, '..', 'theme', 'rf-color', 'index.css')
+const exampleThemeCssPath = path.join(exampleDir, '..', 'theme', 'rf-color', 'index.css')
 const exampleThemeCss = readCssWithImports(exampleThemeCssPath)
 
 const preset = readPresetColors(exampleThemeCss)
@@ -315,7 +315,7 @@ ${exampleThemeCss}
       .parity-table { font-size: 13px; }
     }
   </style>
-<link rel="stylesheet" href="./comparison-nav.css">
+<link rel="stylesheet" href="./assets/comparison-nav.css">
 </head>
 <body>
 ${comparisonNav('matrix')}
@@ -338,7 +338,7 @@ ${comparisonNav('matrix')}
   <p id="runtime-status"></p>
 ${rows.map(row => row.section).join('\n\n')}
 ${payloadScript}
-  <script src="./pre-highlight.js"></script>
+  <script src="./assets/pre-highlight.js"></script>
   <script>
     // Add links before creating live highlight ranges. Start at the end so
     // offsets into the first text node remain valid for earlier differences.
@@ -363,12 +363,7 @@ ${payloadScript}
 </html>
 `
 
-const htmlPath = path.join(baseDir, 'custom-highlight-provider-matrix.html')
+const htmlPath = path.join(exampleDir, 'custom-highlight-provider-matrix.html')
 fs.writeFileSync(htmlPath, html)
 
-const runtimeSrc = path.join(baseDir, '..', 'test', 'custom-highlight', 'pre-highlight.js')
-const runtimeDest = path.join(baseDir, 'pre-highlight.js')
-fs.copyFileSync(runtimeSrc, runtimeDest)
-
 console.log('Generated custom-highlight-provider-matrix.html')
-console.log('Copied pre-highlight.js')

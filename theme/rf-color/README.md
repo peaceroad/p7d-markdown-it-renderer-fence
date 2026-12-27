@@ -150,10 +150,7 @@ These checks measure foreground contrast and color separation for selected pairs
 - `api/shiki.css`: Custom Highlight API rules for Shiki role-mode ranges.
 - `index.js`: Shiki theme object and provider option helpers.
 
-The private `theme/_shared/rf-core.css` file is an internal source file used to avoid
-duplicating block/layout CSS across themes. Import this theme's public `base.css` instead.
-The theme-neutral structural files are also public as `theme/line-number.css` and `theme/line-notes.css` for consumers that do not want a preset palette.
-Line notes use the available block width. The `42.5em` threshold follows the wrapper’s inherited font size or `--line-note-base-size` (680px at 16px, 765px at 18px). At that width and above, the grid uses container queries, row subgrids and typed `attr()` to position notes from `data-*` attributes. Set `--line-note-column-width` to change the column, `--line-note-inline-gap` for the space beside the line and `--line-note-border-color` for its stroke. A per-note `width` caps the text in this column. Smaller blocks and browsers without the necessary CSS use numbered footnotes with return links. Set `--line-note-label-color` to change the marker color.
+For [standalone layouts](../README.md#use-your-own-colors) and [line note placement](../README.md#line-notes-preview), see the shared theme guide.
 
 ## License
 

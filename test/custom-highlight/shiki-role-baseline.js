@@ -2,7 +2,7 @@
 import fs from 'node:fs'
 import { createHash } from 'node:crypto'
 import { createRequire } from 'node:module'
-import { samples } from '../../example/provider-samples.js'
+import { samples } from '../../example/src/provider-samples.js'
 
 export const matrix = samples.map(({ lang, code }) => ({ id: 'matrix-' + lang, lang, code }))
 const file = new URL('./shiki-role-baseline.json', import.meta.url)
