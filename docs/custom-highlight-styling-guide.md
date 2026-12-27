@@ -187,7 +187,7 @@ Do not expect full token-span parity for properties like:
 - `font-style`
 - `font-weight`
 
-For `em-lines`, put borders and optional background colors on `.pre-lines-emphasis`. Markup and hybrid API mode share this wrapper. The preset draws the rule in CSS without changing token colors or adding a text shadow. The API still registers `hl-pre-lines-emphasis` for custom styles, so applying a translucent background to both selectors can darken the same text twice.
+For `em-lines`, set `--rf-line-emphasis-color` on the `code` or `samp` element and use `--rf-line-emphasis-bg` for an optional fill. Markup and hybrid API mode share the `.pre-lines-emphasis` wrapper. The preset draws the rule on the line-number divider or, without numbers, in the leading margin. It leaves token colors intact. The API still registers `hl-pre-lines-emphasis` for custom styles, so applying a translucent background to both selectors can darken the same text twice.
 
 ## 8. highlight.js Provider Notes
 
@@ -209,7 +209,7 @@ When upgrading an HTML-based API callback, update the preset or custom rules tog
 
 ## 9. Preset Theme
 
-Choose one of the three color presets for CSS-managed API highlights. All three support the same scope names. The monochrome preset uses Markup.
+Choose one of the three color presets for CSS-managed API highlights. All three support the same scope names. Both monochrome presets use Markup. Choose `rf-monochrome.css` for one ink or `rf-monochrome-usuzumi.css` to soften comments on screen.
 
 ### Stylesheets
 
@@ -224,6 +224,7 @@ Choose one of the three color presets for CSS-managed API highlights. All three 
 - `@peaceroad/markdown-it-renderer-fence/theme/rf-color/markup/shiki.css`
 - `@peaceroad/markdown-it-renderer-fence/theme/rf-color/markup/highlightjs.css`
 - `@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome.css`
+- `@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome-usuzumi.css`
 - `@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome/base.css`
 - `@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome/markup/highlightjs.css`
 - `@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome/markup/shiki.css`

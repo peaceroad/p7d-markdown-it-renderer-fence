@@ -3027,6 +3027,21 @@ const runRemovedLineNumberResetAttrTest = () => {
   }
 }
 
+// Only counts too wide for the default gutter need extra HTML.
+for (const parser of [md, mdApiCustom, mdApiFallbackPlain, mdApiFallbackMarkup,
+  mdit().use(mditRendererFence, { omitInlineStyles: true })]) {
+  const render = (attrs, withNotes = true) => parser.render(
+    '~~~txt {wrap ' + attrs + '}\na\nb\nc\n~~~\n' + (withNotes ? '~~~notes\n1-2: pair\n~~~\n' : ''), {})
+  assert.doesNotMatch(render('start=97'), /data-pre-line-digits/)
+  assert.match(render('start=98'), /<pre [^>]*data-pre-line-digits="3"/)
+  assert.doesNotMatch(render('start=98', false), /data-pre-line-digits/)
+  assert.match(render('start=998', false), /<pre [^>]*data-pre-line-digits="4"/)
+  assert.match(render('start=999 line-number-set="3:1"'), /data-pre-line-digits="4"/)
+  assert.match(render('start=1 line-number-set="2:9999"'), /data-pre-line-digits="5"/)
+  assert.doesNotMatch(render('start=98 line-number-skip=2 line-number-set="2:9999"'), /data-pre-line-digits/)
+  assert.doesNotMatch(render('start=bad line-number-set="1:9999"'), /data-pre-line-digits/)
+}
+
 let pass = true
 pass = runTest(md, testData.noOption, pass)
 pass = runTest(md, testData.sampComment, pass)

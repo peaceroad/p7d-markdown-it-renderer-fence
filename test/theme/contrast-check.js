@@ -5,6 +5,11 @@ import { checkPresets, paletteNames } from './build-presets.js'
 
 checkPresets()
 
+for (const [preset, path] of [['rf-monochrome', 'rf-monochrome/index.css'], ['rf-monochrome-usuzumi', 'rf-monochrome-usuzumi.css']]) {
+  assert.equal(import.meta.resolve(`@peaceroad/markdown-it-renderer-fence/theme/${preset}.css`),
+    new URL('../../theme/' + path, import.meta.url).href)
+}
+
 const css = fs.readFileSync(new URL('../../theme/_shared/rf-core.css', import.meta.url), 'utf8')
 const palettes = fs.readFileSync(new URL('../../theme/rf-color/palettes.css', import.meta.url), 'utf8')
 const mono = fs.readFileSync(new URL('../../theme/rf-monochrome/base.css', import.meta.url), 'utf8')
@@ -62,16 +67,19 @@ const paletteRules = {}
 for (const [, selector, body] of (palettes + css + mono).matchAll(/([^{}]+)\{([^{}]+)\}/g)) {
   const vars = declarations(body)
   if (!Object.values(vars).some(v => v.startsWith('light-dark('))) continue
-  const key = selector.includes('[data-rf-palette]') ? 'shared' : selector.match(/data-rf-(?:palette|background|comments)="(\w+)"/)?.[1]
+  const key = vars['rf-monochrome-muted'] ? 'monochrome'
+    : selector.includes('[data-rf-palette]') ? 'shared'
+    : selector.match(/data-rf-(?:palette|background)="(\w+)"/)?.[1]
   assert.ok(key, `unexpected palette rule ${selector}`)
   paletteRules[key] = vars
 }
-for (const key of ['shared', ...paletteNames, 'muted', 'gray', 'plain']) assert.ok(paletteRules[key], key)
+for (const key of ['shared', ...paletteNames, 'monochrome', 'gray', 'plain']) assert.ok(paletteRules[key], key)
 
 const distinctPairs = [
-  ['keyword', 'variable'], ['keyword', 'title'], ['keyword', 'number'],
+  ['keyword', 'variable'], ['keyword', 'title'], ['keyword', 'type'], ['keyword', 'number'],
   ['string', 'number'], ['string', 'attribute'], ['string', 'tag'],
   ['type', 'title'], ['number', 'type'],
+  ['title', 'variable'], ['type', 'variable'], ['string', 'variable'],
 ]
 
 function checkSurface(scheme, root, samp, palette, background) {
@@ -79,7 +87,7 @@ function checkSurface(scheme, root, samp, palette, background) {
   const polarity = root[samp ? 'rf-samp-color-scheme' : 'rf-code-color-scheme'] === 'dark' ? -1 : 1
   const vars = { ...root }
   const override = {
-    ...(palette === 'monochrome' ? paletteRules.muted : paletteRules.shared),
+    ...(palette !== 'monochrome' && paletteRules.shared),
     ...paletteRules[palette],
     ...paletteRules[background],
   }
@@ -108,7 +116,7 @@ function checkSurface(scheme, root, samp, palette, background) {
   const text = check('text', color('rf-code-fg').rgb, 90)
   if (palette === 'monochrome') {
     if (!samp) {
-      const comment = check('muted comment', color('rf-monochrome-comment').rgb)
+      const comment = check('muted comment', color('rf-monochrome-muted').rgb)
       console.log(`${label} · text Lc ${text.toFixed(1)} · muted comment Lc ${comment.toFixed(1)}`)
     }
     return

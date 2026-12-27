@@ -18,6 +18,7 @@
     "./theme/line-notes.css": "./theme/line-notes.css",
     "./theme/rf-monochrome": "./theme/rf-monochrome/index.js",
     "./theme/rf-monochrome.css": "./theme/rf-monochrome/index.css",
+    "./theme/rf-monochrome-usuzumi.css": "./theme/rf-monochrome-usuzumi.css",
     "./theme/rf-monochrome/*": "./theme/rf-monochrome/*"
   },
   "files": [

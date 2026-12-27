@@ -183,20 +183,19 @@ const orderTokenAttrs = (token, opt) => {
   if (token.attrs?.length > 1) token.attrs.sort(opt._compareAttrs)
 }
 
+const setPreAttr = (attrs, name, value) => {
+  const current = attrs.length && attrs.find(pair => pair[0] === name)
+  if (current) current[1] = value
+  else attrs.push([name, value])
+}
+
 const buildPreAttrs = ({ wrapEnabled, wrapIndent }, opt, lines, attrs = []) => {
   const hasAttrs = attrs.length > 0
-  if (wrapEnabled) {
-    const wrap = hasAttrs && attrs.find(attr => attr[0] === 'data-pre-wrap')
-    if (wrap) wrap[1] = 'true'
-    else attrs.push(['data-pre-wrap', 'true'])
-  }
+  if (lines?.lineDigits) setPreAttr(attrs, 'data-pre-line-digits', String(lines.lineDigits))
+  if (wrapEnabled) setPreAttr(attrs, 'data-pre-wrap', 'true')
   // The note column can wrap code even without an explicit wrap attribute.
   const indentEnabled = wrapIndent != null && (wrapEnabled || !!lines?.lineNotePlan)
-  if (indentEnabled) {
-    const attr = hasAttrs && attrs.find(pair => pair[0] === 'data-pre-wrap-indent')
-    if (attr) attr[1] = String(wrapIndent)
-    else attrs.push(['data-pre-wrap-indent', String(wrapIndent)])
-  }
+  if (indentEnabled) setPreAttr(attrs, 'data-pre-wrap-indent', String(wrapIndent))
   if ((wrapEnabled || indentEnabled) && opt.setPreWrapStyle !== false) {
     let value = wrapEnabled ? preWrapStyle : ''
     if (indentEnabled) {

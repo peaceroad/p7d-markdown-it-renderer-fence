@@ -3,7 +3,7 @@
 
 @supports (color: light-dark(black, white)) {
   :root:not([data-rf-palette]) {
-    --rf-syntax-keyword: light-dark(oklch(47.6% 0.112 58), oklch(88% 0.125 84));
+    --rf-syntax-keyword: light-dark(oklch(48.4% 0.126 50), oklch(88% 0.125 84));
     --rf-syntax-number: light-dark(oklch(42% 0.117 355), oklch(87% 0.068 2));
   }
 }

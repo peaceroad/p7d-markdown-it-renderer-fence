@@ -66,6 +66,37 @@
   check(setup().includes('theme/rf-color-syu.css') && !setup().includes('data-rf-'), 'standalone syu')
   select('#theme', 'ruri')
   check(setup().includes('theme/rf-color-ruri.css') && get('#preview code') === active, 'standalone ruri')
+  check(get('#theme [value="mono"]').disabled && get('#theme [value="usuzumi"]').disabled, 'monochrome requires markup')
+  click('#choices [data-value="2"]')
+  for (const renderer of ['api', 'markup']) {
+    click('#renderer [data-value="' + renderer + '"]')
+    const run = get('#preview .pre-lines-emphasis')
+    const style = (node, part) => frame.contentWindow.getComputedStyle(node, part)
+    const rule = style(run.querySelector('.pre-line'), '::after')
+    check(style(run).borderLeftWidth === '0px' && parseFloat(rule.borderLeftWidth) > 1 &&
+      rule.position === 'absolute', renderer + ' uses only the numbered divider')
+  }
+  for (const engine of ['shiki', 'hljs']) {
+    select('#engine', engine)
+    select('#theme', 'mono')
+    await tick()
+    const code = get('#preview code')
+    const comment = code.querySelector('.hljs-comment, [style*="--rf-monochrome-comment"]')
+    const color = el => frame.contentWindow.getComputedStyle(el).color
+    check(comment && color(comment) === color(code) && setup().includes('theme/rf-monochrome.css'), engine + ' one ink')
+    select('#theme', 'usuzumi')
+    await tick()
+    check(get('#preview code') === code && code.textContent === original && color(comment) !== color(code),
+      engine + ' second ink reuses the same markup')
+    check(setup().includes('theme/rf-monochrome-usuzumi.css') && !setup().includes('data-rf-comments') &&
+      !get('#preview').hasAttribute('data-rf-comments'), 'standalone usuzumi')
+    if (engine === 'shiki') check(setup().includes("const theme = 'rf-monochrome'"), 'shared Shiki theme')
+    check(new URL(frame.contentWindow.location.href).searchParams.get('palette') === 'usuzumi', 'share usuzumi')
+    select('#theme', 'mono')
+    check(get('#preview code') === code && color(comment) === color(code), 'restore one ink')
+    select('#theme', 'ruri')
+  }
+  click('#renderer [data-value="api"]')
   click('#catalog [data-id="terminal"]')
   for (const [index, tag] of ['code', 'samp', 'samp', 'code', 'samp'].entries()) {
     click('#choices [data-value="' + index + '"]')
@@ -147,6 +178,8 @@
         pre.innerHTML = '<' + tag + ' data-pre-start="' + start + '">if (n) {\n' +
           '<span class="pre-lines-emphasis">  run()\n</span>\n}</' + tag + '>'
         const code = pre.firstElementChild
+        check(parseFloat(page.defaultView.getComputedStyle(pre.querySelector('.pre-lines-emphasis')).borderLeftWidth) > 1,
+          name + ' forwarded start keeps the margin rule')
         const selection = page.getSelection()
         selection.selectAllChildren(code)
         check(code.innerText === expected && selection.toString().replace(/\r\n/g, '\n') === expected,
@@ -207,6 +240,8 @@
     check(false, 'missing token ' + word)
   }
   check(columns().length === 2, 'both markup engines')
+  check(mono.querySelector('#palette [aria-pressed="true"]').value === 'mono' &&
+    !mono.querySelector('[data-rf-comments="muted"]'), 'one ink by default')
   for (const scheme of ['light', 'dark']) {
     mono.querySelector(`#scheme [value=${scheme}]`).click()
     choose('javascript')
@@ -218,11 +253,27 @@
       check(style(pre).backgroundColor === style(hljs).backgroundColor && style(pre).color === style(hljs).color,
         scheme + ' same monochrome surface with a custom name')
       const fg = style(pre).color
-      mono.querySelector('#comments [value=ink]').click()
+      mono.querySelector('#palette [value=mono]').click()
       check(style(comment).color === fg && style(comment).fontStyle === 'normal', scheme + ' CJK one ink')
       check(style(token(pre, 'const')).fontWeight === '700', 'declaration')
-      mono.querySelector('#comments [value=muted]').click()
-      check(style(comment).color !== fg && style(token(pre, 'const')).color === fg, scheme + ' muted')
+      mono.querySelector('#palette [value=usuzumi]').click()
+      const muted = style(comment).color
+      check(muted !== fg && style(token(pre, 'const')).color === fg, scheme + ' usuzumi')
+      check(mono.querySelector('#preset').textContent.includes('rf-monochrome-usuzumi.css') &&
+        !mono.querySelector('[data-rf-comments]') && mono.querySelector('#explore').href.includes('palette=usuzumi'),
+        'usuzumi setup and deep link')
+      const proof = mono.querySelector('#proof')
+      proof.dataset.rfComments = 'ink'
+      check(style(comment).color === fg, 'local ink in usuzumi')
+      pre.parentElement.dataset.rfComments = 'muted'
+      check(style(comment).color === muted, 'closest comment setting')
+      delete pre.parentElement.dataset.rfComments
+      delete proof.dataset.rfComments
+      mono.querySelector('#palette [value=mono]').click()
+      proof.dataset.rfComments = 'muted'
+      check(style(comment).color === muted, 'local muted matches usuzumi')
+      delete proof.dataset.rfComments
+      mono.querySelector('#palette [value=usuzumi]').click()
     }
     choose('latin')
     for (const pre of columns()) check(style(token(pre, 'Cap the')).fontStyle === 'italic', 'Latin comment')

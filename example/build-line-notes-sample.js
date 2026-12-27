@@ -12,7 +12,7 @@ const samples = [
   {
     title: 'Comments, a range and a named note',
     lang: 'ja',
-    source: `~~~typescript {start=1 wrap em-lines="3-5"}
+    source: `~~~typescript {start=1 wrap}
 function formatAuthors(book: Book) {
   const names = book.authors.map(author => author.name.trim()).filter(name => name.length > 0) // 空の名前を除く。 [note]
   // 著者名がひとつも残らなければ、既定の表記を使う。 [note-start]
@@ -229,7 +229,8 @@ const sections = samples.map(({ id, title, lang, source }, i) => {
     <input type="radio" name="engine" id="shiki" checked> <label for="shiki">Shiki</label>
     <input type="radio" name="engine" id="hljs"> <label for="hljs">highlight.js</label>
     <input type="radio" name="engine" id="plain"> <label for="plain">None</label>
-    <input type="checkbox" id="indent"> <label for="indent">Indent wrapped lines (4ch)</label>
+    <input type="checkbox" id="indent" aria-describedby="indent-help"> <label for="indent">Indent wrapped lines (4ch)</label>
+    <p id="indent-help">For one fence, use <code>{wrap wrap-indent=4}</code>. For all wrapped blocks, set <code>wrapIndent: 4</code>. <a href="./index.html?case=wrap&amp;v=1">Compare settings</a></p>
     <div class="render-shiki">${preview}</div>
     <div class="render-hljs">${compare(withHljs, 'hljs')}</div>
     <div class="render-plain">${compare(plain, 'plain')}</div>
@@ -265,7 +266,8 @@ const page = `<!doctype html>
   legend { float: left; margin-inline-end: 0.9rem; font-weight: 600; }
   fieldset label { margin-inline-end: 0.8rem; }
   fieldset .preview { margin-block-start: 0.85rem; }
-  #indent:checked ~ div { --line-note-wrap-indent: 4ch; }
+  #indent-help { font-size: 0.875rem; margin: 0.35rem 0; }
+  #indent-help a { color: var(--rf-accent); }
   #shiki:not(:checked) ~ .render-shiki, #hljs:not(:checked) ~ .render-hljs, #plain:not(:checked) ~ .render-plain { display: none; }
   .preview { font-size: 1rem; margin-block-end: 0.75rem; }
   #captions figure { margin: 0; min-inline-size: 0; }
@@ -289,7 +291,7 @@ const page = `<!doctype html>
   #compact:checked ~ section .preview { max-inline-size: 25rem; }
   summary { width: fit-content; padding: 0.25em 0; font-size: 0.9rem; }
   details pre { margin-block: 0.5rem 1rem; font-size: 0.875rem; white-space: pre-wrap; overflow-wrap: anywhere; }
-  @media print { .settings, input, label, details { display: none; } }
+  @media print { .settings, input, label, #indent-help, details { display: none; } }
 </style>
 <link rel="stylesheet" href="./comparison-nav.css">
 </head>
@@ -325,6 +327,22 @@ ${sections.join('\n')}
   const settings = document.getElementById('settings')
   const main = document.querySelector('main')
   let stop
+  // Keep the two source views in sync without changing code text or link targets.
+  const indent = document.getElementById('indent')
+  const demo = indent.closest('section')
+  const snippets = [...demo.querySelectorAll('details code')].map(node => [node, node.textContent])
+  indent.onchange = () => {
+    for (const pre of demo.querySelectorAll('.preview pre')) {
+      if (indent.checked) pre.dataset.preWrapIndent = '4'
+      else delete pre.dataset.preWrapIndent
+    }
+    for (const [node, original] of snippets) {
+      node.textContent = !indent.checked ? original : original
+        .replace('{start=1 wrap}', '{start=1 wrap wrap-indent=4}')
+        .replace('data-pre-wrap="true"', 'data-pre-wrap="true" data-pre-wrap-indent="4"')
+    }
+    stop?.refresh()
+  }
   const update = () => {
     const css = []
     for (const [key, value] of new FormData(settings)) {

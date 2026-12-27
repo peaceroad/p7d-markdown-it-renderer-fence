@@ -245,7 +245,7 @@ select:hover:enabled { border-color: var(--purple) }
   .field { min-width: 0; gap: .25rem; font-size: .76rem }
   .device { margin-left: 0; grid-area: 1 / 2 }
   .field:has(#engine) { grid-area: 2 / 1 }
-  .bar:has(#comment-field[hidden]) .field:has(#background) { grid-column: 1 / -1 }
+  .field:has(#background) { grid-column: 1 / -1 }
   .field .switch button { flex: 1; padding-inline: .4rem }
   .select, select { min-width: 0 }
   select { padding-left: .62rem; padding-right: 1.5rem; font-size: .82rem }

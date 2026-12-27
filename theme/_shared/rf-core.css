@@ -73,25 +73,49 @@ pre[data-pre-wrap-indent] {
   text-indent: min(attr(data-pre-wrap-indent ch, 0ch), 25%) hanging each-line;
 }
 
+/* Resolve ch on pre against the same font as the code it indents. */
+pre:where(:has(> code, > samp)) {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+}
+
 pre code,
 pre samp {
   color: inherit;
   background: transparent;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  font-family: inherit;
 }
 
 /* Put the rule in the existing padding so code columns stay aligned. */
 .pre-lines-emphasis {
   background-color: var(--rf-line-emphasis-bg);
-  border-inline-start: 2px solid var(--rf-line-emphasis-color, var(--rf-accent));
-  margin-inline-start: calc(-0.5rem - 2px);
-  padding-inline-start: 0.5rem;
+  --_emphasis-rule: 2px solid var(--rf-line-emphasis-color, var(--rf-accent));
+  border-inline-start: var(--_emphasis-rule);
+  /* Stay outside the note markers when they share the leading margin. */
+  --_rule-gap: calc(var(--_note-gutter, 1rem) - 0.5rem);
+  margin-inline-start: calc(-2px - var(--_rule-gap));
+  padding-inline-start: var(--_rule-gap);
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
 
 pre [data-pre-start]:where(:has(.pre-line)) .pre-lines-emphasis {
   display: block;
+}
+
+/* Only real numbered rows have a divider. The existing counter pseudo-element
+   spans wrapped lines and prints even with background graphics disabled. */
+pre [data-pre-start]:not([data-pre-line-numbers="false"]) .pre-lines-emphasis:has(.pre-line) {
+  border-inline-start: 0;
+  margin-inline-start: 0;
+  padding-inline-start: 0;
+}
+
+.pre-lines-emphasis .pre-line::after {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: var(--_number-rule-position);
+  border-inline-start: var(--_emphasis-rule);
+  pointer-events: none;
 }
 
 ::highlight(hl-pre-line-comment),

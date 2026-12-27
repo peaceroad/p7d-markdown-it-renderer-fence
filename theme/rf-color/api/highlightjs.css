@@ -11,9 +11,7 @@
 }
 
 ::highlight(hl-hljs-deletion),
-::highlight(hl-hljs-keyword),
-::highlight(hl-hljs-built-in),
-::highlight(hl-hljs-built_in) {
+::highlight(hl-hljs-keyword) {
   color: var(--rf-syntax-keyword);
 }
 
@@ -41,6 +39,8 @@
   color: var(--rf-syntax-literal);
 }
 
+::highlight(hl-hljs-built-in),
+::highlight(hl-hljs-built_in),
 ::highlight(hl-hljs-doctag),
 ::highlight(hl-hljs-type) {
   color: var(--rf-syntax-type);

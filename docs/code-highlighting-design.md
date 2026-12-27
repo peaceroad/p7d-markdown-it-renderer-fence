@@ -191,7 +191,7 @@ The built-in role classifier reuses a result within a single fence when the trim
 
 ## 7. Theme Policy
 
-The package provides three color presets for both renderers and one monochrome preset for Markup. Load the stylesheet for the chosen preset explicitly.
+The package provides three color presets for both renderers and two monochrome presets for Markup. Both monochrome stylesheets share the `rf-monochrome` Shiki theme. Load the stylesheet for the chosen preset explicitly.
 
 ### Theme exports
 
@@ -208,6 +208,7 @@ The package provides three color presets for both renderers and one monochrome p
 - `@peaceroad/markdown-it-renderer-fence/theme/rf-color/markup/highlightjs.css`
 - `@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome`
 - `@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome.css`
+- `@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome-usuzumi.css`
 - `@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome/base.css`
 - `@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome/markup/highlightjs.css`
 - `@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome/markup/shiki.css`
@@ -269,7 +270,7 @@ Line features must preserve safe mapping from source lines to rendered lines.
 - Keep the ordered list exposed to accessibility tools with `role="list"` when markers are hidden. Following a wide leader reveals the note’s return link. Both directions work without scripting.
 - A soft wrap adds no indentation by default. `wrap-indent` overrides `wrapIndent` for a single fence. With explicit wrapping or an active note layout, a valid value adds `data-pre-wrap-indent` on `pre`. The preset uses `attr(data-pre-wrap-indent ch)` for the continuation indent. `setPreWrapStyle: false` suppresses only wrapping and indentation styles. `omitInlineStyles: true` also suppresses counter styles. Non-default starts or resets then use explicit `data-pre-line-label` values. The renderer preserves author and highlighter styles.
 - The grid layout replaces `position-anchor` and the old line-count estimate. Update custom selectors targeting the old `div` note items. Regenerate the HTML together with the CSS.
-- Markup and hybrid API output use one `.pre-lines-emphasis` wrapper per merged run unless a boundary cuts through a group of lines. Split the wrapper at that boundary and count whole groups as one grid row. API payloads retain the corresponding non-empty UTF-16 ranges for custom styles. A single blank line can have a visible rule even though it has no text to register.
+- Markup and hybrid API output use one `.pre-lines-emphasis` wrapper per merged run unless a boundary cuts through a group of lines. Split the wrapper at that boundary and count whole groups as one grid row. API payloads retain the corresponding non-empty UTF-16 ranges for custom styles. A single blank line can have a visible rule even though it has no text to register. On numbered rows the counter pseudo-element draws the rule along the divider. Without numbers the wrapper draws it in the leading margin.
 - Malformed sidecars stay as separate fence tokens. A folded numeric sidecar retains its raw definitions for recovery. With `lineFeatureStrategy: 'disable'`, the same recovery applies on API success and both provider fallbacks. If any start is out of bounds or no layout is possible, render the whole sidecar once as escaped text after the block and omit the layout attributes. When the start is valid, clip the end to the final line.
 - `render-lines.js` checks the source count before numbering, emphasis, comment marks, spacers or notes. It accepts an omitted final newline and recognizes Shiki's empty line span or trailing highlight.js closing spans after a final newline. A trailing empty fragment can represent a genuine blank line when the highlighter drops the final newline. It cannot replace a missing nonempty row. On mismatch keep forwarded attributes, explicit wrapping and author and highlighter styles. Suppress generated counters. With extracted comments, retry on the original escaped source and restore any folded definitions.
 - A highlighter may return LF, CRLF or CR, including mixed line endings. Preserve these separators when adding line wrappers.

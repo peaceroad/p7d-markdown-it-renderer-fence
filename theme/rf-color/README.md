@@ -4,7 +4,7 @@ Choose one of three color themes for `@peaceroad/markdown-it-renderer-fence`. Ea
 
 - [朱 (syu)](../rf-color-syu.css) pairs vermilion keywords with ochre numbers.
 - [琥珀 (kohaku)](../rf-color-kohaku.css) pairs amber keywords with berry-colored numbers.
-- [瑠璃 (ruri)](../rf-color-ruri.css) pairs lapis blue keywords with warm ochre numbers and red-violet function names.
+- [瑠璃 (ruri)](../rf-color-ruri.css) pairs lapis blue keywords with burnt orange numbers and red-violet function names.
 
 See [the same code in all three palettes](../../example/palettes.html). For a complete setup, choose the CSS filename once.
 
@@ -64,6 +64,8 @@ import { createRfColorHighlightjsCustomHighlightOptions } from '@peaceroad/markd
 
 Both the full result and standard highlight.js HTML retain compound scope names in API mode. The preset colors class declarations, inherited classes and function names with `--rf-syntax-title`. It treats regular expressions and inline code as strings, groups attribute and ID selectors with class selectors, and keeps Markdown emphasis text and embedded-language containers neutral.
 
+In both modes, highlight.js `built_in` names share the violet `--rf-syntax-type` color. This keeps keywords like `return` distinct from `sum` in Python and `len` in Go. The grammar assigns both `int` and `print` to `built_in` in Python. The preset preserves that classification and the original API scope names.
+
 See [highlight.js provider notes](../../docs/custom-highlight-styling-guide.md#8-highlightjs-provider-notes) if you maintain custom `::highlight()` rules.
 
 ## Appearance
@@ -86,7 +88,7 @@ The renderer owns line-number markup, counter values, skip/set behavior, and lin
 }
 ```
 
-The variables inherit from the container that owns the rendered Markdown. To customize line numbers on inverted terminal surfaces, override them on `pre:has(> samp)` as well.
+The variables inherit from the container that owns the rendered Markdown. Leave `--line-number-width` unset for automatic sizing. If you set it, allow room for the longest line number after any reset. To customize line numbers on inverted terminal surfaces, override them on `pre:has(> samp)` as well.
 
 ## Color design
 
@@ -94,7 +96,7 @@ The three palettes use a neutral background and a line height of 1.55. Variables
 
 On screen, `samp` inverts the code palette. The terminal remaps `--rf-code-fg` and `--rf-code-bg` locally so plain text, Shiki inline styles and API ranges use the same surface. Set `--rf-samp-fg` and `--rf-samp-bg` when customizing that surface. Printing uses the light code palette for both elements.
 
-By default, `em-lines` and `comment-mark` leave the block background visible. Markup and hybrid API output share a 2px rule in the leading margin. Set `--rf-line-emphasis-color` on the code or sample element to change its color.
+By default, `em-lines` and `comment-mark` leave the block background visible. Markup and hybrid API output share a 2px rule. It follows the divider beside numbered rows and stays in the leading margin on unnumbered blocks. A range note can use its own marker in the margin. Set `--rf-line-emphasis-color` on the code or sample element to change its color.
 
 The rule uses `.pre-lines-emphasis` and works with any `scopePrefix`. Earlier API HTML needs to be regenerated to include this wrapper. The `hl-pre-lines-emphasis` range remains available for custom styles. Marked comments use the comment color through `.pre-line-comment` in markup and `::highlight(hl-pre-line-comment)` in API mode. Adjust the latter selector for a custom `scopePrefix`.
 

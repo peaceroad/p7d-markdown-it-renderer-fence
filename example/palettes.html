@@ -38,6 +38,7 @@
 <option value="html">HTML</option>
 <option value="json">JSON</option>
 <option value="yaml">YAML</option>
+<option value="go">Go</option>
 <option value="rust">Rust</option>
 <option value="java">Java</option>
 <option value="css">CSS</option>
@@ -94,7 +95,7 @@
       <div class="pair"></div>
     </section>
   </div>
-  <p class="hint">宣言や分岐を示すキーワード、関数名、数値を見比べてください。朱と琥珀では関数名に藍色を、瑠璃では赤紫を使っています。</p>
+  <p class="hint">朱と琥珀では関数名に青を使います。瑠璃ではキーワードが青、関数名が赤紫、数値がオレンジです。highlight.js が組み込みと判定した語は、どのテーマでも型と同じ紫です。</p>
   <details>
     <summary>ページでの使い方</summary>
     <p>ページの基本配色にする CSS を1つ読み込みます。Shiki のテーマ名は3色とも <code>rf-color</code> です。</p>
@@ -197,6 +198,20 @@
 <span class="line"><span style="color:var(--rf-syntax-tag)">books</span><span style="color:var(--rf-syntax-punctuation)">:</span></span>
 <span class="line"><span style="color:var(--rf-syntax-punctuation)">  -</span><span style="color:var(--rf-syntax-punctuation)"> {</span><span style="color:var(--rf-syntax-tag)"> pages</span><span style="color:var(--rf-syntax-punctuation)">:</span><span style="color:var(--rf-syntax-number)"> 120</span><span style="color:var(--rf-syntax-punctuation)">,</span><span style="color:var(--rf-syntax-tag)"> draft</span><span style="color:var(--rf-syntax-punctuation)">:</span><span style="color:var(--rf-syntax-literal)"> false</span><span style="color:var(--rf-syntax-punctuation)"> }</span></span>
 <span class="line"><span style="color:var(--rf-syntax-punctuation)">  -</span><span style="color:var(--rf-syntax-punctuation)"> {</span><span style="color:var(--rf-syntax-tag)"> pages</span><span style="color:var(--rf-syntax-punctuation)">:</span><span style="color:var(--rf-syntax-number)"> 284</span><span style="color:var(--rf-syntax-punctuation)">,</span><span style="color:var(--rf-syntax-tag)"> draft</span><span style="color:var(--rf-syntax-punctuation)">:</span><span style="color:var(--rf-syntax-literal)"> true</span><span style="color:var(--rf-syntax-punctuation)"> }</span></span>
+<span class="line"></span></code></pre></template>
+<template id="go-hljs"><pre><code class="language-go"><span class="hljs-function"><span class="hljs-keyword">func</span> <span class="hljs-title">firstTitle</span><span class="hljs-params">(titles []<span class="hljs-type">string</span>)</span></span> <span class="hljs-type">string</span> {
+  <span class="hljs-keyword">if</span> <span class="hljs-built_in">len</span>(titles) == <span class="hljs-number">0</span> {
+    <span class="hljs-keyword">return</span> <span class="hljs-string">&quot;Untitled&quot;</span>
+  }
+  <span class="hljs-keyword">return</span> titles[<span class="hljs-number">0</span>]
+}
+</code></pre></template>
+<template id="go-shiki"><pre class="shiki rf-color" style="background-color:var(--rf-code-bg);color:var(--rf-code-fg)" tabindex="0"><code class="language-go"><span class="line"><span style="color:var(--rf-syntax-keyword)">func</span><span style="color:var(--rf-syntax-title)"> firstTitle</span><span style="color:var(--rf-syntax-punctuation)">(</span><span style="color:var(--rf-syntax-variable)">titles</span><span style="color:var(--rf-syntax-punctuation)"> []</span><span style="color:var(--rf-syntax-keyword)">string</span><span style="color:var(--rf-syntax-punctuation)">)</span><span style="color:var(--rf-syntax-keyword)"> string</span><span style="color:var(--rf-syntax-punctuation)"> {</span></span>
+<span class="line"><span style="color:var(--rf-syntax-keyword)">  if</span><span style="color:var(--rf-syntax-title)"> len</span><span style="color:var(--rf-syntax-punctuation)">(</span><span style="color:var(--rf-syntax-variable)">titles</span><span style="color:var(--rf-syntax-punctuation)">)</span><span style="color:var(--rf-syntax-punctuation)"> ==</span><span style="color:var(--rf-syntax-number)"> 0</span><span style="color:var(--rf-syntax-punctuation)"> {</span></span>
+<span class="line"><span style="color:var(--rf-syntax-keyword)">    return</span><span style="color:var(--rf-syntax-punctuation)"> "</span><span style="color:var(--rf-syntax-string)">Untitled</span><span style="color:var(--rf-syntax-punctuation)">"</span></span>
+<span class="line"><span style="color:var(--rf-syntax-punctuation)">  }</span></span>
+<span class="line"><span style="color:var(--rf-syntax-keyword)">  return</span><span style="color:var(--rf-syntax-variable)"> titles</span><span style="color:var(--rf-syntax-punctuation)">[</span><span style="color:var(--rf-syntax-number)">0</span><span style="color:var(--rf-syntax-punctuation)">]</span></span>
+<span class="line"><span style="color:var(--rf-syntax-punctuation)">}</span></span>
 <span class="line"></span></code></pre></template>
 <template id="rust-hljs"><pre><code class="language-rust"><span class="hljs-keyword">pub</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">first_title</span>(books: &amp;[Book]) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Option</span>&lt;&amp;<span class="hljs-type">str</span>&gt; {
     books.<span class="hljs-title function_ invoke__">first</span>().<span class="hljs-title function_ invoke__">map</span>(|b| b.title.<span class="hljs-title function_ invoke__">as_str</span>())

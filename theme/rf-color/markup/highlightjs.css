@@ -1,8 +1,7 @@
 /*! rf-color highlight.js markup scopes | MIT License */
 
 .hljs-deletion,
-.hljs-keyword,
-.hljs-built_in {
+.hljs-keyword {
   color: var(--rf-syntax-keyword);
 }
 
@@ -29,6 +28,7 @@
   color: var(--rf-syntax-literal);
 }
 
+.hljs-built_in,
 .hljs-doctag,
 .hljs-type {
   color: var(--rf-syntax-type);

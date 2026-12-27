@@ -84,25 +84,49 @@ pre[data-pre-wrap-indent] {
   text-indent: min(attr(data-pre-wrap-indent ch, 0ch), 25%) hanging each-line;
 }
 
+/* Resolve ch on pre against the same font as the code it indents. */
+pre:where(:has(> code, > samp)) {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+}
+
 pre code,
 pre samp {
   color: inherit;
   background: transparent;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  font-family: inherit;
 }
 
 /* Put the rule in the existing padding so code columns stay aligned. */
 .pre-lines-emphasis {
   background-color: var(--rf-line-emphasis-bg);
-  border-inline-start: 2px solid var(--rf-line-emphasis-color, var(--rf-accent));
-  margin-inline-start: calc(-0.5rem - 2px);
-  padding-inline-start: 0.5rem;
+  --_emphasis-rule: 2px solid var(--rf-line-emphasis-color, var(--rf-accent));
+  border-inline-start: var(--_emphasis-rule);
+  /* Stay outside the note markers when they share the leading margin. */
+  --_rule-gap: calc(var(--_note-gutter, 1rem) - 0.5rem);
+  margin-inline-start: calc(-2px - var(--_rule-gap));
+  padding-inline-start: var(--_rule-gap);
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
 
 pre [data-pre-start]:where(:has(.pre-line)) .pre-lines-emphasis {
   display: block;
+}
+
+/* Only real numbered rows have a divider. The existing counter pseudo-element
+   spans wrapped lines and prints even with background graphics disabled. */
+pre [data-pre-start]:not([data-pre-line-numbers="false"]) .pre-lines-emphasis:has(.pre-line) {
+  border-inline-start: 0;
+  margin-inline-start: 0;
+  padding-inline-start: 0;
+}
+
+.pre-lines-emphasis .pre-line::after {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: var(--_number-rule-position);
+  border-inline-start: var(--_emphasis-rule);
+  pointer-events: none;
 }
 
 ::highlight(hl-pre-line-comment),
@@ -170,11 +194,22 @@ pre [data-pre-start]:where(:has(.pre-line)) .pre-lines-emphasis {
 /*! Renderer Fence line-number layout | MIT License */
 
 :root {
-  --line-number-width: 2em;
+  --_line-number-default: 2em;
   --line-number-gap: 0.5em;
   --line-number-rule-gap: 0.25em;
   --line-number-color: var(--rf-line-number-fg, #666);
   --line-number-rule-color: var(--rf-line-number-rule, #ccc);
+}
+
+/* Only wider counters carry a digit count. Keep a fallback for older engines. */
+pre[data-pre-line-digits] {
+  --_line-number-default: 4ch;
+}
+
+@supports (width: attr(data-pre-line-digits ch)) {
+  pre[data-pre-line-digits] {
+    --_line-number-default: attr(data-pre-line-digits ch);
+  }
 }
 
 pre :is(code, samp)[data-pre-start] .pre-line {
@@ -189,11 +224,13 @@ pre [data-pre-start]:not([data-pre-line-numbers="false"]) {
 }
 
 pre [data-pre-start]:not([data-pre-line-numbers="false"]) .pre-line {
-  padding-inline-start: calc(var(--line-number-width) + var(--line-number-rule-gap) + var(--line-number-gap));
+  --_number-width: var(--line-number-width, var(--_line-number-default));
+  --_number-rule-position: calc(var(--_number-width) + var(--line-number-rule-gap));
+  padding-inline-start: calc(var(--_number-rule-position) + var(--line-number-gap));
   background-image: linear-gradient(var(--line-number-rule-color), var(--line-number-rule-color));
   background-repeat: no-repeat;
   background-size: 1px 100%;
-  background-position: calc(var(--line-number-width) + var(--line-number-rule-gap)) 0;
+  background-position: var(--_number-rule-position) 0;
 }
 
 /* A forwarded start can survive even when the renderer emits no line wrappers. */
@@ -215,7 +252,8 @@ pre [data-pre-start]:not([data-pre-line-numbers="false"]) .pre-line::before {
   position: absolute;
   inset-inline-start: 0;
   top: 0;
-  width: var(--line-number-width);
+  width: var(--_number-width);
+  white-space: nowrap;
   padding-inline-end: var(--line-number-rule-gap);
   color: var(--line-number-color);
   text-align: right;
@@ -245,6 +283,7 @@ pre :is(code, samp)[data-pre-start] .pre-line.pre-line-no-number::after {
 /*! Renderer Fence line notes | MIT License */
 
 .pre-wrapper-line-notes {
+  --_line-number-default: 2ch;
   --_note-ink: var(--line-note-label-color, var(--rf-accent, currentColor));
   --_note-stroke: color-mix(in srgb, currentColor 72%, transparent);
   /* One local scale for the width threshold, column and shared line box. */
@@ -275,7 +314,8 @@ pre :is(code, samp)[data-pre-start] .pre-line.pre-line-no-number::after {
 
 [data-pre-line-notes-layout] > pre {
   grid-column: 1 / -1;
-  padding-inline-start: 2.75rem;
+  --_note-gutter: 2.5rem;
+  padding-inline-start: var(--_note-gutter);
 }
 
 .pre-wrapper-line-notes pre:has(> samp) {
@@ -286,8 +326,21 @@ pre :is(code, samp)[data-pre-start] .pre-line.pre-line-no-number::after {
   position: relative;
 }
 
-[data-pre-start] .pre-line-range {
+.pre-line-range {
   display: block;
+}
+
+/* In the list layout the number marks the start, the short foot the end. */
+.pre-line-range::before {
+  content: "";
+  position: absolute;
+  inset-block: 1lh 0.5lh;
+  inset-inline-start: calc(1.375rem - var(--_note-gutter));
+  inline-size: 0.4rem;
+  border-inline-start: 1px solid;
+  border-block-end: 1px solid;
+  color: var(--_note-ink);
+  pointer-events: none;
 }
 
 .pre-wrapper-line-notes .pre-line-note-layer {
@@ -342,8 +395,8 @@ pre :is(code, samp)[data-pre-start] .pre-line.pre-line-no-number::after {
   user-select: none;
   position: absolute;
   inset-block-start: 0;
-  inset-inline-start: -2.15rem;
-  inline-size: 1.45rem;
+  inset-inline-start: calc(0.625rem - var(--_note-gutter));
+  inline-size: 1.5rem;
   block-size: 1lh;
 }
 
@@ -354,12 +407,12 @@ pre :is(code, samp)[data-pre-start] .pre-line.pre-line-no-number::after {
   box-sizing: border-box;
   display: inline-grid;
   place-items: center;
-  min-inline-size: 1.58em;
-  block-size: 1.58em;
+  min-inline-size: 1.46em;
+  block-size: 1.46em;
   padding-inline: 0.2em;
   border: 1px solid var(--_note-stroke);
   border-radius: 1em;
-  font: 700 0.875rem/1 system-ui, sans-serif;
+  font: 600 0.8125rem/1 system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
 }
 
@@ -370,11 +423,23 @@ pre :is(code, samp)[data-pre-start] .pre-line.pre-line-no-number::after {
 .pre-line-note-back {
   grid-area: 1 / 1;
   place-self: start center;
-  margin: 0.15em 0.15rem 0;
+  margin-inline: 0.15rem;
+}
+
+.pre-line-note-back,
+.pre-line-note-detail > a {
+  margin-block-start: 0.25em;
+}
+
+.pre-line-note-back,
+.pre-line-note-more,
+.pre-line-note-detail > a {
   position: relative;
 }
 
-.pre-line-note-back::before {
+.pre-line-note-back::before,
+.pre-line-note-more::before,
+.pre-line-note-detail > a::before {
   content: "";
   position: absolute;
   inset: -0.25rem;
@@ -429,7 +494,7 @@ pre :is(code, samp)[data-pre-start] .pre-line.pre-line-no-number::after {
       grid-template: subgrid / subgrid;
       --_gap: var(--line-note-inline-gap, 0.8em);
       --_rule: 1px solid var(--line-note-border-color, var(--_note-stroke));
-      padding-inline-start: 1rem;
+      --_note-gutter: 1rem;
       overflow: visible;
       /* In line-height, 1lh resolves against the parent, even with a
          different font size. Leave room for unusually large glyphs. */
@@ -517,6 +582,10 @@ pre :is(code, samp)[data-pre-start] .pre-line.pre-line-no-number::after {
 
     .pre-line > .pre-line-note-ref::after {
       flex: 0 0 100cqi;
+    }
+
+    .pre-line-range::before {
+      content: none;
     }
 
     /* Each range sizes its own code column. */
@@ -677,7 +746,7 @@ pre :is(code, samp)[data-pre-start] .pre-line.pre-line-no-number::after {
   }
 
   [data-rf-palette="kohaku"] {
-    --rf-syntax-keyword: light-dark(oklch(47.6% 0.112 58), oklch(88% 0.125 84));
+    --rf-syntax-keyword: light-dark(oklch(48.4% 0.126 50), oklch(88% 0.125 84));
     --rf-syntax-number: light-dark(oklch(42% 0.117 355), oklch(87% 0.068 2));
   }
 
@@ -685,12 +754,12 @@ pre :is(code, samp)[data-pre-start] .pre-line.pre-line-no-number::after {
   [data-rf-palette] {
     --rf-code-fg: light-dark(oklch(26% 0.012 255), oklch(94% 0.006 255));
     --rf-syntax-variable: light-dark(oklch(28% 0.017 253), oklch(94% 0.012 225));
-    --rf-syntax-attribute: light-dark(oklch(34% 0.04 268), oklch(91% 0.031 260));
+    --rf-syntax-attribute: light-dark(oklch(38% 0.071 265), oklch(91% 0.031 260));
     --rf-syntax-punctuation: light-dark(oklch(39% 0.012 250), oklch(87% 0.01 255));
     --rf-syntax-comment: light-dark(oklch(46% 0.014 225), oklch(85.5% 0.011 214));
-    --rf-syntax-title: light-dark(oklch(40% 0.101 253), oklch(86.5% 0.068 233));
-    --rf-syntax-type: light-dark(oklch(41% 0.088 301), oklch(87% 0.068 302));
-    --rf-syntax-string: light-dark(oklch(42% 0.082 169), oklch(88% 0.081 173));
+    --rf-syntax-title: light-dark(oklch(43% 0.135 258), oklch(86.5% 0.068 233));
+    --rf-syntax-type: light-dark(oklch(43% 0.128 301), oklch(87% 0.068 302));
+    --rf-syntax-string: light-dark(oklch(45% 0.105 157), oklch(88% 0.081 173));
     --rf-syntax-literal: var(--rf-syntax-number);
     --rf-syntax-tag: var(--rf-syntax-title);
     --rf-syntax-meta: var(--rf-syntax-punctuation);
@@ -712,9 +781,9 @@ pre :is(code, samp)[data-pre-start] .pre-line.pre-line-no-number::after {
   }
 
   [data-rf-palette="ruri"] {
-    --rf-syntax-keyword: light-dark(oklch(44% 0.169 262), oklch(86% 0.07 248));
-    --rf-syntax-title: light-dark(oklch(40% 0.083 354), oklch(87% 0.067 359));
-    --rf-syntax-number: light-dark(oklch(43.5% 0.105 57), oklch(89% 0.078 80));
+    --rf-syntax-keyword: light-dark(oklch(45% 0.18 262), oklch(86% 0.07 248));
+    --rf-syntax-title: light-dark(oklch(43% 0.118 350), oklch(87% 0.067 359));
+    --rf-syntax-number: light-dark(oklch(47.5% 0.13 47), oklch(86.4% 0.082 64));
     --rf-syntax-tag: var(--rf-syntax-keyword);
     --rf-accent: var(--rf-syntax-keyword);
   }
@@ -802,9 +871,7 @@ pre :is(code, samp)[data-pre-start] .pre-line.pre-line-no-number::after {
 }
 
 ::highlight(hl-hljs-deletion),
-::highlight(hl-hljs-keyword),
-::highlight(hl-hljs-built-in),
-::highlight(hl-hljs-built_in) {
+::highlight(hl-hljs-keyword) {
   color: var(--rf-syntax-keyword);
 }
 
@@ -832,6 +899,8 @@ pre :is(code, samp)[data-pre-start] .pre-line.pre-line-no-number::after {
   color: var(--rf-syntax-literal);
 }
 
+::highlight(hl-hljs-built-in),
+::highlight(hl-hljs-built_in),
 ::highlight(hl-hljs-doctag),
 ::highlight(hl-hljs-type) {
   color: var(--rf-syntax-type);
@@ -905,8 +974,7 @@ pre.shiki:has(> samp) {
 /*! rf-color highlight.js markup scopes | MIT License */
 
 .hljs-deletion,
-.hljs-keyword,
-.hljs-built_in {
+.hljs-keyword {
   color: var(--rf-syntax-keyword);
 }
 
@@ -933,6 +1001,7 @@ pre.shiki:has(> samp) {
   color: var(--rf-syntax-literal);
 }
 
+.hljs-built_in,
 .hljs-doctag,
 .hljs-type {
   color: var(--rf-syntax-type);

@@ -44,6 +44,12 @@ title: 北の旅
 books:
   - { pages: 120, draft: false }
   - { pages: 284, draft: true }`],
+  ['go', 'Go', `func firstTitle(titles []string) string {
+  if len(titles) == 0 {
+    return "Untitled"
+  }
+  return titles[0]
+}`],
   ['rust', 'Rust', `pub fn first_title(books: &[Book]) -> Option<&str> {
     books.first().map(|b| b.title.as_str())
 }`],
@@ -121,7 +127,9 @@ export async function buildPalettePage(highlighter, renderers, mono) {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${title} · Renderer Fence</title>
-  <link rel="stylesheet" href="../theme/${mono ? 'rf-monochrome/index.css' : 'rf-color-syu.css'}">
+  ${mono ? `<link rel="stylesheet" id="mono" href="../theme/rf-monochrome/index.css">
+  <link rel="stylesheet" id="usuzumi" href="../theme/rf-monochrome-usuzumi.css" media="not all">`
+    : '<link rel="stylesheet" href="../theme/rf-color-syu.css">'}
   <link rel="stylesheet" href="./appearance.css" media="screen">
   <link rel="stylesheet" href="./comparison-nav.css">
   <link rel="stylesheet" href="./palettes.css">
@@ -159,9 +167,9 @@ ${options(samples, 'full-')}
         <button id="gray" value="gray">薄いグレー</button><button value="standard">標準</button><button value="plain" id="pure">白</button>
       </div>
     </div>${mono ? `
-    <div class="field">コメントの濃さ
-      <div class="switch" id="comments" role="group" aria-label="コメントの濃さ">
-        <button value="ink">一色</button><button value="muted">淡く</button>
+    <div class="field">テーマ
+      <div class="switch" id="palette" role="group" aria-label="モノクロのテーマ">
+        <button value="mono">墨一色</button><button value="usuzumi">薄墨</button>
       </div>
     </div>` : ''}
     <a id="explore" href="./index.html?case=reading">長いコードで見る<span aria-hidden="true"> ↗</span></a>
@@ -178,12 +186,13 @@ ${options(samples, 'full-')}
     </section>
   </div>
   <p class="hint">${mono
-    ? '宣言やキーと、値や記号の太さを見比べてください。コメントは周囲の言語指定に従い、日本語のページでは正体、英語のページでは斜体になります。端末の入出力は通常の太さにそろえます。'
-    : '宣言や分岐を示すキーワード、関数名、数値を見比べてください。朱と琥珀では関数名に藍色を、瑠璃では赤紫を使っています。'}</p>
+    ? '「墨一色」はコードとコメントを同じ濃さで表示します。「薄墨」は画面でコメントだけを淡くします。印刷と端末出力はどちらも一色です。'
+    : '朱と琥珀では関数名に青を使います。瑠璃ではキーワードが青、関数名が赤紫、数値がオレンジです。highlight.js が組み込みと判定した語は、どのテーマでも型と同じ紫です。'}</p>
   <details>
     <summary>ページでの使い方</summary>
-    ${mono ? `<p>Markup で使います。Shiki のテーマ名は <code>rf-monochrome</code> です。コメントを淡くしても、印刷時は一色に戻ります。</p>
-    <pre><code>@import "@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome.css";</code></pre>`
+    ${mono ? `<p>Markup で次の CSS を1つ読み込みます。どちらも Shiki のテーマ名は <code>rf-monochrome</code> です。</p>
+    <pre><code id="preset"></code></pre>
+    <p>ページの一部だけ変える場合は、囲む要素に <code>data-rf-comments="muted"</code>（薄墨）か <code>data-rf-comments="ink"</code>（墨一色）を指定します。</p>`
     : `<p>ページの基本配色にする CSS を1つ読み込みます。Shiki のテーマ名は3色とも <code>rf-color</code> です。</p>
     <pre><code>/* 朱 */
 @import "@peaceroad/markdown-it-renderer-fence/theme/rf-color-syu.css";</code></pre>

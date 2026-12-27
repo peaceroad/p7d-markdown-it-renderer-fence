@@ -28,6 +28,7 @@ const markupMd = MarkdownIt({ highlight }).use(rendererFence)
 
 const samples = [
   ['typescript', 'class Tree extends Node {}'],
+  ['go', 'func count(titles []string) int { return len(titles) }'],
   ['javascript', '/** @param {string} name */\nfunction greet(name) { return console.log(/\\w+/.test(name), "😀<&") }'],
   ['css', '#menu > .item[data-kind="hot"]:hover { color: red }'],
   ['markdown', '# Title\n\n- **Bold** and _emphasis_ with `code`\n  [link](https://example.com)\n\n> Quote'],
@@ -71,6 +72,10 @@ assert.deepEqual(names(from({ _emitter: fullResult._emitter, get value() { asser
 assert.throws(() => from({ _emitter: { rootNode: {} } }), /emitter/)
 assert.deepEqual(names(from({ ranges: [['direct', 0, 5]], get _emitter() { assert.fail('unused emitter') } })),
   [['hl-direct', 0, 5]])
+assert.equal(preset.markup.get('.hljs-keyword'), 'var(--rf-syntax-keyword)')
+assert.equal(preset.markup.get('.hljs-built_in'), 'var(--rf-syntax-type)')
+assert.equal(preset.api.get('hl-hljs-built_in'), 'var(--rf-syntax-type)')
+assert.equal(preset.api.get('hl-hljs-built-in'), 'var(--rf-syntax-type)')
 assert.equal(preset.api.get('hl-hljs-title-class-inherited'), 'var(--rf-syntax-title)')
 assert.equal(preset.api.get('hl-hljs-regexp'), 'var(--rf-syntax-string)')
 assert.equal(preset.api.get('hl-hljs-selector-attr'), 'var(--rf-syntax-attribute)')

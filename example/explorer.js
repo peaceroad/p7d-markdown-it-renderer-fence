@@ -12,7 +12,7 @@
   let variant = topic.variants[Number(prefs.get('v'))] || topic.variants[0]
   let preferred = prefs.get('mode') || 'shiki'
   let palette = ['syu', 'kohaku', 'ruri'].includes(prefs.get('palette')) ? prefs.get('palette') : 'syu'
-  if (prefs.get('comments') === 'muted') $('comments').value = 'muted'
+  let monochrome = prefs.get('palette') === 'usuzumi' || prefs.get('comments') === 'muted' ? 'usuzumi' : 'mono'
   $('background').value = ['gray', 'plain'].includes(prefs.get('background')) ? prefs.get('background') : 'standard'
   let mode
   let tab = prefs.get('tab') || defaultTab(topic)
@@ -24,7 +24,6 @@
 
   const labels = {
     examples: ['Examples', '表示例'], themes: ['Monochrome', 'モノクロ見本'], palettes: ['Palettes', '配色見本'],
-    comments: ['Comments', 'コメント'], ink: ['One ink', '一色'], muted: ['Muted', '淡く'],
     background: ['Background', '背景'], standard: ['Standard', '標準'], gray: ['Gray', 'グレー'], pure: ['White / black', '白／黒'],
     matrix: ['Provider matrix', 'プロバイダー比較'], notes: ['Line notes', '引き出し線の比較'],
     appearance: ['Appearance', '画面の配色'], light: ['Light', 'ライト'], dark: ['Dark', 'ダーク'],
@@ -43,7 +42,7 @@
     inspector: ['Source and output', '入力と出力'], markdown: ['Markdown', 'Markdown'],
     setup: ['Setup', '設定'], html: ['HTML', 'HTML'], payload: ['Payload', 'データ'], decision: ['Decision', '診断'],
     unsupported: ['This browser cannot display CSS highlights.', 'このブラウザーでは CSS ハイライトを表示できません。'],
-    mono: ['Monochrome requires Markup.', 'rf-monochrome は Markup 専用です。'],
+    mono: ['Monochrome requires Markup.', 'モノクロ2種は Markup 専用です。'],
     restricted: ['This example uses a specific renderer or highlighter.', 'この例は特定のレンダラーまたはハイライター専用です。'],
   }
   const local = pair => pair[language === 'ja' ? 1 : 0]
@@ -158,9 +157,8 @@
     url.search = new URLSearchParams({
       case: topic.id, v: topic.variants.indexOf(variant), mode, lang: language,
       scheme: appearance, width, tab,
-      palette, background: $('background').value,
+      palette: mode.endsWith('-mono') ? monochrome : palette, background: $('background').value,
     })
-    if (mode.endsWith('-mono') && $('comments').value === 'muted') url.searchParams.set('comments', 'muted')
     return url
   }
   function syncUrl() {
@@ -191,13 +189,12 @@
     }
     $('engine').disabled = [...$('engine').options].filter(opt => !opt.disabled).length === 1
     const fixedColors = api && topic.id === 'themes' && !!Object.values(variant.renders[mode].payload)[0]?.variants
-    $('theme').value = kind === 'mono' ? 'mono' : fixedColors ? 'github' : palette
+    $('theme').value = kind === 'mono' ? monochrome : fixedColors ? 'github' : palette
     $('theme').disabled = fixedColors
-    $('theme').querySelector('[value=mono]').disabled = api
+    for (const name of ['mono', 'usuzumi']) {
+      $('theme').querySelector('[value=' + name + ']').disabled = api || !available.includes(engine + '-mono')
+    }
     $('theme').title = fixedColors ? t('restricted') : api ? t('mono') : ''
-    $('comment-field').hidden = kind !== 'mono'
-    $('color').media = kind === 'mono' ? 'not all' : 'all'
-    $('mono').media = kind === 'mono' ? 'all' : 'not all'
     pressed('width', width)
     $('preview').dataset.width = width
   }
@@ -206,10 +203,10 @@
   function applyPalette() {
     const preview = $('preview')
     const theme = $('theme').value
-    const named = theme !== 'mono' && theme !== 'github'
-    const muted = theme === 'mono' && $('comments').value === 'muted'
-    if (muted) preview.dataset.rfComments = 'muted'
-    else delete preview.dataset.rfComments
+    const mono = mode.endsWith('-mono')
+    const named = !mono && theme !== 'github'
+    const sheet = mono ? theme : 'color'
+    for (const name of ['color', 'mono', 'usuzumi']) $(name).media = name === sheet ? 'all' : 'not all'
     const background = $('background').value
     if (named) preview.dataset.rfPalette = theme
     else delete preview.dataset.rfPalette
@@ -220,10 +217,9 @@
     panels.setup = setup.replace('const env = {}', () =>
       'const source = ' + JSON.stringify(variant.source) + '\nconst env = {}')
     if (named) panels.setup = panels.setup.replace('/theme/rf-color-syu.css', `/theme/rf-color-${theme}.css`)
-    const surface = background !== 'standard' ? ` data-rf-background="${background}"` : ''
-    const tone = muted ? ' data-rf-comments="muted"' : ''
-    if (surface || tone) {
-      panels.setup += `\n// Wrap the rendered HTML in <div${surface}${tone}>…</div>`
+    if (theme === 'usuzumi') panels.setup = panels.setup.replace('/theme/rf-monochrome.css', '/theme/rf-monochrome-usuzumi.css')
+    if (background !== 'standard') {
+      panels.setup += `\n// Wrap the rendered HTML in <div data-rf-background="${background}">…</div>`
     }
   }
 
@@ -416,13 +412,14 @@
   $('engine').onchange = () => switchMode(mode.replace(/^[^-]+/, $('engine').value))
   $('theme').onchange = () => {
     const next = $('theme').value
-    if (next !== 'mono') palette = next
-    if (next === 'mono' || mode.endsWith('-mono')) {
-      switchMode($('engine').value + (next === 'mono' ? '-mono' : ''))
+    const mono = next === 'mono' || next === 'usuzumi'
+    if (mono) monochrome = next
+    else palette = next
+    if (mono !== mode.endsWith('-mono')) {
+      switchMode($('engine').value + (mono ? '-mono' : ''))
     } else changePalette()
   }
   $('background').onchange = changePalette
-  $('comments').onchange = changePalette
   $('width').onclick = event => {
     const chosen = event.target.closest('button')?.dataset.value
     if (!chosen) return

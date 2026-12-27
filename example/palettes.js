@@ -34,7 +34,7 @@
     const mode = engine.value === 'both' ? 'hljs' : engine.value
     link.href = './index.html?' + new URLSearchParams({
       case: 'reading', lang: 'ja', mode: mono ? mode + '-mono' : mode,
-      ...(mono && { comments: query.get('comments') }),
+      ...(mono && { palette: query.get('palette') }),
       scheme: query.get('scheme'), background: query.get('background'),
     })
     for (const a of document.querySelectorAll('.pair a')) {
@@ -91,15 +91,22 @@
     get('surface').textContent = attr
       ? `この背景にするには、コードを囲む要素に${attr} を追加します。`
       : '標準の背景には追加の指定は不要です。'
-    const muted = query.get('comments') === 'muted'
-    if (mono && muted) get('proof').dataset.rfComments = 'muted'
-    else delete get('proof').dataset.rfComments
+    get('usage').parentElement.hidden = mono && !attr
     get('usage').textContent = mono
-      ? `<div${muted ? ' data-rf-comments="muted"' : ''}${attr}>…</div>`
+      ? `<div${attr}>…</div>`
       : columns.map(([key]) => `<div data-rf-palette="${key}"${attr}>…</div>`).join('\n')
   }
   setting('background', 'gray', usage)
-  if (mono) setting('comments', 'ink', usage)
+  if (mono) {
+    const defaultPalette = query.get('comments') === 'muted' ? 'usuzumi' : 'mono'
+    query.delete('comments')
+    setting('palette', defaultPalette, value => {
+      for (const id of ['mono', 'usuzumi']) get(id).media = id === value ? 'all' : 'not all'
+      const theme = value === 'usuzumi' ? 'rf-monochrome-usuzumi' : 'rf-monochrome'
+      document.querySelector('h1 span').textContent = theme
+      get('preset').textContent = `@import "@peaceroad/markdown-it-renderer-fence/theme/${theme}.css";`
+    })
+  }
   query.set('engine', engine.value)
   for (const select of [sample, engine]) select.onchange = () => {
     query.set(select.id, select.value)

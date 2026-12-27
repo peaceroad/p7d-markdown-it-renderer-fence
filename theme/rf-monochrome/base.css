@@ -16,10 +16,19 @@ pre:has(> samp) {
   --line-note-label-color: currentColor;
 }
 
-/* One ink on paper. A reader may opt into a second tone on screen. */
+/* Both entries share the same second ink. The nearest explicit choice wins. */
 @media screen {
-  [data-rf-comments="muted"] pre:has(> code) {
-    --rf-monochrome-comment: light-dark(oklch(44% 0 0), oklch(87% 0 0));
+  :root {
+    --rf-monochrome-muted: light-dark(oklch(44% 0 0), oklch(87% 0 0));
+  }
+
+  [data-rf-comments="muted"] {
+    --rf-monochrome-comment: var(--rf-monochrome-muted);
+  }
+
+  [data-rf-comments="ink"],
+  pre:has(> samp) {
+    --rf-monochrome-comment: initial;
   }
 }
 

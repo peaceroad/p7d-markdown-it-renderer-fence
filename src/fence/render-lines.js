@@ -265,6 +265,8 @@ const renderFenceLines = (content, context, opt, mode) => {
   const useLabels = needLineNumber && opt.omitInlineStyles && (startNumber !== 1 || !!sets?.length)
   const labelThrough = advanced && lineNotePlan?.hasRanges ? createRangeLabeler(lineNotePlan.items) : null
   let nextLabel = startNumber
+  // Resets and skipped rows can move the widest label away from the end.
+  let maxLabel = needLineNumber && !advanced ? startNumber + lineCount - 1 : -1
   let skipIndex = 0
   let skip = skipRanges?.[0]
 
@@ -308,9 +310,10 @@ const renderFenceLines = (content, context, opt, mode) => {
       if (labelThrough && (hidden || (number != null && number !== nextLabel))) {
         labelThrough(n, nextLabel, hidden)
       }
-      if ((useLabels || labelThrough) && !hidden) {
+      if ((useLabels || advanced) && !hidden) {
         const visible = number ?? nextLabel
         if (useLabels) number = visible
+        if (visible > maxLabel) maxLabel = visible
         nextLabel = visible + 1
       }
       let note = null
@@ -343,7 +346,9 @@ const renderFenceLines = (content, context, opt, mode) => {
   }
   if (groups) wrapLineNoteGroups(lines, lineNotePlan, ranges ?? [])
   const result = lines.join(breaks || needLineWrap ? '' : '\n')
-  return { content: result, lineNotePlan }
+  // Short listings fit the preset gutters without extra HTML.
+  const lineDigits = maxLabel >= (lineNotePlan ? 100 : 1000) ? String(maxLabel).length : 0
+  return { content: result, lineNotePlan, lineDigits }
 }
 
 export {

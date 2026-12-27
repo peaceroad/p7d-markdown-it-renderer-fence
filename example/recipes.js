@@ -19,7 +19,7 @@ const marked = citation
   .replace('0) {', '0) { // Use the title alone if the author is unknown. [note-start]')
   .replace('  }', '  } // [note-end]')
   .replace('+ title', '+ title // Keep the original author order. [note]')
-const noteInfo = 'typescript {start=1 em-lines=5-7 wrap}'
+const noteInfo = 'typescript {start=1 wrap}'
 export const typeNotes = fence('typescript {start=10 line-number-set="4:20" wrap}',
   `const keys = <T extends Record<string, unknown>>(row: T) => // 列名を取り出す。 [note-start]
   Object.keys(row) // [note-end]
@@ -178,7 +178,7 @@ const count = articles.length // 下書きはここまでに除外済み。`,
   topic('reading', 0, ['Long code', '長いコード'],
     ['Read a TypeScript module with Japanese comments. Compare line density, keyword weight and wrapping.',
      '読書記録をタグ別に集計する TypeScript の例です。コメントの濃さ、文字の強弱、長い行の折り返しを見比べてください。'],
-    'rf-color-syu rf-color-kohaku rf-color-ruri rf-monochrome TypeScript 50 100 lines', [
+    'rf-color-syu rf-color-kohaku rf-color-ruri rf-monochrome rf-monochrome-usuzumi 薄墨 TypeScript 50 100 lines', [
       choice(['Numbered', '行番号あり'], fence('typescript {start=1 wrap}', reading)),
       choice(['Unnumbered', '行番号なし'], fence('typescript {wrap}', reading)),
       choice(['Highlighted', '強調あり'], fence('typescript {start=1 wrap em-lines=16-19,28-29,51-52}', reading)),
@@ -201,8 +201,8 @@ const count = articles.length // 下書きはここまでに除外済み。`,
       choice(['Both', '両方'], line('start=41 line-number-skip=2-3 line-number-set="5:90"')),
     ]),
   topic('emphasis', 0, ['Emphasis', '行の強調'],
-    ['em-lines draws a rule in the margin. Adjacent ranges merge. An open end includes the last line.',
-     'em-lines は左端の縦線で強調します。隣接する範囲は結合され、末尾を省略すると最終行まで含みます。'],
+    ['em-lines marks the divider after the line numbers, or the left margin without numbers. Adjacent ranges merge. An open end includes the last line.',
+     'em-lines は行番号とコードの間に縦線を引きます。行番号がない場合は左端に引きます。隣接する範囲は結合され、末尾を省略すると最終行まで含みます。'],
     'em-lines emphasize-lines setEmphasizeLines', [
       choice(['Range', '範囲'], line('start=1 em-lines=3-5')),
       choice(['Separate lines', '複数箇所'], line('emphasize-lines="1,4-"')),
@@ -214,9 +214,11 @@ const count = articles.length // 下書きはここまでに除外済み。`,
      'wrap または pre-wrap で長い行を折り返します。wrap-indent は全体設定の wrapIndent を上書きします。コピーする文字列に空白は加わりません。'],
     'wrap pre-wrap wrap-indent wrapIndent setPreWrapStyle', [
       choice(['Wrap', '折り返す'], wrap('start=1 wrap')),
-      choice(['Indent 4ch', '4ch 下げる'], wrap('start=1 wrap wrap-indent=4'), { wrapIndent: 2 }, { hint: 'wrapIndent: 2  →  {wrap-indent=4}' }),
+      choice(['Indent 4ch', '4ch 下げる'], wrap('start=1 wrap wrap-indent=4')),
       choice(['CSS only', 'CSS で指定'], wrap('start=1 pre-wrap'), { wrapIndent: 2, setPreWrapStyle: false }),
       choice(['Scroll', '横スクロール'], wrap('start=1')),
+      choice(['Default 4ch', '全体を 4ch に設定'], wrap('start=1 wrap'), { wrapIndent: 4 }),
+      choice(['Override with 0', 'このブロックだけ解除'], wrap('start=1 wrap wrap-indent=0'), { wrapIndent: 4 }),
     ]),
   topic('comments', 0, ['Comment marks', 'コメント行'],
     ['Mark a whole line by its first non-space characters. The marker and text remain in the code.',

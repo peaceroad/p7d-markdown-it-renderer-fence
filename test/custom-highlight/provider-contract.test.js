@@ -106,8 +106,8 @@ assert.strictEqual(packageJson.exports['./theme'], undefined, 'package should no
 assert.ok(packageJson.exports['./theme/rf-color'], 'package should expose the rf-color JS helper entry')
 assert.deepStrictEqual(
   Object.keys(packageJson.exports).filter(name => name.startsWith('./theme/rf-') && name.endsWith('.css')).sort(),
-  ['rf-color-kohaku', 'rf-color-ruri', 'rf-color-syu', 'rf-monochrome'].map(name => './theme/' + name + '.css'),
-  'expose exactly the four complete preset stylesheets',
+  ['rf-color-kohaku', 'rf-color-ruri', 'rf-color-syu', 'rf-monochrome-usuzumi', 'rf-monochrome'].map(name => './theme/' + name + '.css'),
+  'expose exactly the five complete preset stylesheets',
 )
 assert.ok(packageJson.exports['./theme/rf-color/*'], 'package should expose rf-color split theme files via a pattern')
 assert.ok(packageJson.exports['./theme/line-number.css'], 'package should expose theme-neutral line-number CSS')

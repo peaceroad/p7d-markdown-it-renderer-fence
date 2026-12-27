@@ -1,19 +1,29 @@
-# rf-monochrome Theme
+# Monochrome themes
 
-`rf-monochrome` is a one-color markup-mode preset for `@peaceroad/markdown-it-renderer-fence`.
-It uses the shared renderer-fence code surface plus bold/italic cues instead of syntax colors. It is intended for print, photocopy-safe output, or documents that must keep code in a single text color.
+Choose one stylesheet for Shiki or highlight.js Markup. Neither requires any HTML attributes.
 
-## Scope
+- `rf-monochrome.css` (墨一色) uses one ink for both code and comments.
+- `rf-monochrome-usuzumi.css` (薄墨) softens highlighted comments on screen. All other tokens, weights and italic styles stay the same. Both presets use one ink for printed code and terminal output.
 
-This is intentionally a markup-mode theme. Browser Custom Highlight API rules cannot reliably apply `font-weight` or `font-style`, so API-mode monochrome would mostly be `color: currentColor` and would not provide the intended structure cues.
-
-## highlight.js markup
+For one ink, load this stylesheet.
 
 ```css
 @import "@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome.css";
 ```
 
-or, if you want split imports:
+For softer comments, use this import instead.
+
+```css
+@import "@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome-usuzumi.css";
+```
+
+## Scope
+
+Both themes use Markup. Browser Custom Highlight API rules cannot reliably apply `font-weight` or `font-style`, so API-mode monochrome would mostly be `color: currentColor` and would not provide the intended structure cues.
+
+## highlight.js markup
+
+Both stylesheets include the highlight.js class rules. If you only need the one-ink highlight.js rules, you can split the imports.
 
 ```css
 @import "@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome/base.css";
@@ -22,11 +32,13 @@ or, if you want split imports:
 
 ## Shiki markup
 
-Use the Shiki theme object plus base CSS:
+Register the same `rfMonochromeShikiTheme` object for both presets and select `rf-monochrome` when highlighting. The stylesheet selects the comment tone.
 
 ```js
 import { rfMonochromeShikiTheme } from '@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome'
 ```
+
+If you only need the one-ink Shiki rules, you can split the imports.
 
 ```css
 @import "@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome/base.css";
@@ -37,7 +49,7 @@ Shiki writes inline styles. The factory includes `--rf-monochrome-bg` and `--rf-
 
 ## Comment tone and background
 
-Comments use the same ink as code by default. To soften them on screen, set `data-rf-comments="muted"` on a container around the rendered Markdown. This affects both highlighters and leaves terminal output and print at one ink. The background is independent. Choose `gray`, `plain` or omit `data-rf-background` for the standard surface.
+To override the stylesheet for one section, use `data-rf-comments="muted"` for softer comments or `data-rf-comments="ink"` for one ink. The closest setting wins. Only highlighted comments change. The background is independent. Choose `gray`, `plain` or omit `data-rf-background` for the standard surface.
 
 ```html
 <article data-rf-comments="muted" data-rf-background="gray">
@@ -45,7 +57,7 @@ Comments use the same ink as code by default. To soften them on screen, set `dat
 </article>
 ```
 
-[Compare the highlighters](../../example/monochrome-highlight-compare.html?comments=muted) on the same samples, or check the [long TypeScript example](../../example/index.html?case=reading&mode=shiki-mono). Run `npm run test:theme:contrast` for the screen text and muted comment APCA checks.
+[Compare the default ink](../../example/monochrome-highlight-compare.html?sample=comments) with [muted comments](../../example/monochrome-highlight-compare.html?sample=comments&palette=usuzumi) in both highlighters, or check the [long TypeScript example](../../example/index.html?case=reading&mode=shiki-mono). Run `npm run test:theme:contrast` for the screen text and muted comment APCA checks.
 
 ## Design notes
 
@@ -55,7 +67,7 @@ Comments use the same ink as code by default. To soften them on screen, set `dat
 - Comments use italic by default. Shiki keeps a shebang upright when the grammar identifies it explicitly. A grammar that only reports a comment uses the ordinary comment style.
 - Doc tags and ordinary function/method titles stay normal weight so they do not compete with structural keywords. Shiki may classify constructor-like tokens as `storage.type`; keeping those bold avoids a broader override that would also neutralize `const` / `let` / `var` declarations inside method bodies.
 - Terminal-like `<samp>` blocks suppress token-level bold/italic so prompts, commands, and output do not look inconsistently emphasized.
-- A thin rule in the leading margin marks emphasized lines. Comments and emphasis keep the block background visible. Print styles use black code and terminal text on white, including when background printing is disabled.
+- A rule beside the line numbers marks emphasized lines. Unnumbered blocks use the leading margin. Comments and emphasis keep the block background visible. Print styles use black code and terminal text on white, including when background printing is disabled.
 
 Italic comments are only a default. When the rendered code inherits `lang="ja"`, `lang="zh"`, or `lang="ko"` from the document or a nearer container, the preset automatically renders comment tokens upright. CSS `:lang()` matching also covers subtags such as `ja-JP`.
 
@@ -82,7 +94,8 @@ Metadata is normal by default. Sites that prefer italic preprocessor or metadata
 
 ## File roles
 
-- `index.css`: complete monochrome markup preset.
+- `index.css` supplies the complete one-ink preset.
+- [`../rf-monochrome-usuzumi.css`](../rf-monochrome-usuzumi.css) imports that preset and selects the shared muted tone for screen use.
 - `base.css`: public base import; it loads shared renderer-fence block/layout CSS plus package-owned line-number and line-notes layout.
 - `markup/highlightjs.css`: highlight.js monochrome class rules.
 - `markup/shiki.css` handles Shiki surfaces, terminal typography and CJK comments.

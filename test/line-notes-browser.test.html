@@ -33,6 +33,38 @@
   const range = code.querySelector('.pre-line-range > .pre-line-note-ref')
   const source = code.textContent
   check(!source.includes('//') && list.children.length === 3, 'extracted comments')
+  check(!code.querySelector('.pre-lines-emphasis'), 'the first example has only the range annotation')
+  const pseudo = (node, part) => doc.defaultView.getComputedStyle(node, part)
+  function checkEmphasis() {
+    const run = doc.querySelector('.preview [data-pre-row-span="2"]')
+    const group = run.closest('code')
+    const lines = run.querySelectorAll('.pre-line')
+    check(lines.length === 3 && style(run).borderLeftWidth === '0px', 'one rule for lines 42 to 44')
+    for (const line of lines) {
+      const rule = pseudo(line, '::after')
+      const offset = parseFloat(style(line).backgroundPositionX)
+      check(parseFloat(rule.borderLeftWidth) > 1 && Math.abs(parseFloat(rule.left) - offset) < 1 &&
+        Math.abs(parseFloat(rule.height) - box(line).height) < 1, 'divider spans each wrapped row')
+    }
+    group.dataset.preLineNumbers = 'false'
+    check(parseFloat(style(run).borderLeftWidth) > 1 && pseudo(lines[0], '::after').content === 'none',
+      'unnumbered notes keep a single margin rule')
+    delete group.dataset.preLineNumbers
+  }
+  function checkMarkers() {
+    const diameter = parseFloat(pseudo(ref, '::after').width)
+    const gap = box(single).left - (box(ref).left + (box(ref).width + diameter) / 2)
+    check(diameter >= 18 && diameter <= 20 && box(ref).width >= 24, 'compact marker with a larger target')
+    check(gap >= 6 && gap <= 12, 'marker clears the number column')
+    const tail = pseudo(range.parentElement, '::before')
+    // A 1px rule can measure less than one CSS pixel at fractional display scales.
+    check(tail.content !== 'none' && parseFloat(tail.borderLeftWidth) > 0 &&
+      parseFloat(tail.borderBottomWidth) > 0, 'range has a vertical rule and a foot')
+    check(Math.abs(parseFloat(tail.top) - box(range).height) < 1 &&
+      Math.abs(box(range.parentElement).bottom - parseFloat(tail.bottom) - center(rows[4])) < 1,
+      'range runs from below the marker to the middle of the last row')
+    check(Math.abs(box(list.querySelector('.pre-line-note-back')).width - diameter) < 1, 'matching return marker')
+  }
   const supportsGrid = CSS.supports('grid-template-rows: subgrid') &&
     CSS.supports('grid-row: span attr(data-pre-row-span type(<integer>))') &&
     CSS.supports('container-type: inline-size')
@@ -84,6 +116,9 @@
       const more = summary.querySelector('.pre-line-note-more')
       const back = detail.querySelector('a')
       check(box(more).width && box(back).width && more.textContent === back.textContent, 'matching detail numbers')
+      const body = detail.lastElementChild
+      const firstLine = box(body).top + parseFloat(style(body).lineHeight) / 2
+      check(box(back).width <= 20 && Math.abs(center(back) - firstLine) < 2, 'compact detail marker')
       more.click()
       await tick()
       check(doc.querySelector(':target') === detail.lastElementChild, 'detail link')
@@ -130,6 +165,7 @@
     checkBelow()
     check(style(list).display === 'flex' && box(list).top >= box(block.querySelector('pre')).bottom - 1, 'fallback list')
     check(box(list.querySelector('a')).width > 0, 'fallback return link')
+    checkMarkers()
     checkSelection()
     await checkLinks()
   } else {
@@ -169,6 +205,7 @@
     const fit = doc.getElementById('fit')
     if (fit.checked) fit.click()
     check(style(list).display === 'grid', 'wide column')
+    check(pseudo(range.parentElement, '::before').content === 'none', 'no list tail beside a wide range')
     check(!block.hasAttribute('style') && !list.querySelector('[style]'), 'no inline note styles')
     check(style(list.lastElementChild).gridRowStart === '4', 'grid row after a range')
     check(style(block.querySelector('pre')).gridRowEnd === 'span 7', 'five rows plus two inset tracks')
@@ -179,6 +216,7 @@
     const note = doc.querySelector('.preview [data-pre-note-width="13rem"]')
     const emphasis = doc.querySelector('.preview [data-pre-row-span="2"]')
     check(style(emphasis).gridRowStart === 'span 2', 'emphasis spans two layout rows')
+    checkEmphasis()
     check(!emphasis.hasAttribute('style') && !note.hasAttribute('style'), 'attribute-based span and width')
     const originalWidth = note.dataset.preNoteWidth
     const filler = doc.createTextNode('M'.repeat(70))
@@ -212,10 +250,23 @@
       if (CSS.supports('text-indent', '4ch hanging each-line')) {
         const toggle = doc.getElementById('indent')
         toggle.click()
+        const markup = preview.nextElementSibling.querySelector('code')
+        const markdown = toggle.closest('section').querySelector(':scope > details code')
+        check(sample.parentNode.dataset.preWrapIndent === '4' &&
+          markup.textContent.includes('data-pre-wrap-indent="4"') && markdown.textContent.includes('wrap-indent=4'),
+          id + ' indent setting is copyable')
         const indented = [...range.getClientRects()].filter(rect => rect.width)
-        check(continuation(indented) > boxes[0].left + 10, id + ' optional indent')
+        const probe = doc.createElement('span')
+        probe.style.cssText = 'position: absolute; width: 4ch'
+        line.append(probe)
+        const fourColumns = box(probe).width
+        probe.remove()
+        check(Math.abs(continuation(indented) - boxes[0].left - fourColumns) < 1, id + ' 4ch in the code font')
         check(Math.abs(indented[0].left - boxes[0].left) < 2 && sample.textContent === source, id + ' original indent and copy')
         toggle.click()
+        check(!sample.parentNode.hasAttribute('data-pre-wrap-indent') &&
+          !markup.textContent.includes('data-pre-wrap-indent') && !markdown.textContent.includes('wrap-indent='),
+          id + ' reset indentation')
       }
       check(box(link).left > last.right && Math.abs(center(link) - (last.top + last.bottom) / 2) < 6, id + ' leader')
       check(box(link).right < box(firstNote).left && sample.scrollWidth <= sample.clientWidth + 1, id + ' clearance')
@@ -237,7 +288,7 @@
     const gap = bracketGap(range)
     check(gap >= 8 && gap < 28, 'bracket close to short code')
     const shortPosition = box(range).left
-    check(Math.abs(center(range) - (box(rows[2]).top + box(rows[4]).bottom) / 2) < 3, 'bracket and emphasis rows')
+    check(Math.abs(center(range) - (box(rows[2]).top + box(rows[4]).bottom) / 2) < 3, 'bracket between the first and last row')
 
     // One unbroken token must leave room for the leader, even at the smallest wide width.
     const preview = block.parentNode
@@ -377,6 +428,8 @@
     await tick()
     check(code.textContent === source && box(list).top >= box(block.querySelector('pre')).bottom - 1, 'narrow list')
     checkBelow()
+    checkMarkers()
+    checkEmphasis()
     checkCaption(false)
     await checkLinks(annotated.querySelector('code'))
     await checkLinks(pairedCode)

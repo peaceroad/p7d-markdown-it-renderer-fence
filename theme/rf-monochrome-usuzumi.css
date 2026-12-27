@@ -1,0 +1,8 @@
+/*! rf-monochrome-usuzumi | MIT License */
+@import "./rf-monochrome/index.css";
+
+@media screen {
+  :where(:root) {
+    --rf-monochrome-comment: var(--rf-monochrome-muted);
+  }
+}

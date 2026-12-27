@@ -79,7 +79,8 @@ const md = MarkdownIt({
 | `@peaceroad/markdown-it-renderer-fence/theme/line-number.css` | theme-neutral line-number layout CSS |
 | `@peaceroad/markdown-it-renderer-fence/theme/line-notes.css` | theme-neutral line-notes layout CSS |
 | `@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome` | one-color Shiki markup theme object |
-| `@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome.css` | complete one-color markup preset CSS |
+| `@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome.css` | 墨一色 · one ink for code and comments (Markup) |
+| `@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome-usuzumi.css` | 薄墨 · quieter comments on screen (Markup) |
 
 Use `@peaceroad/markdown-it-renderer-fence/theme/rf-color` for JavaScript helpers. CSS assets are exposed as CSS subpaths.
 
@@ -145,12 +146,12 @@ index.js
 Enable wrapping with `{wrap}`. The spellings `wrap`, `pre-wrap` and `data-pre-wrap` take the last supplied value. An empty value or `true` enables wrapping. The default adds no indentation to a soft wrap. To indent just the continuation rows of one block, set `wrap-indent` in units of `ch` (the width of a zero in the current font).
 
 ~~~md
-```ts {wrap wrap-indent=2}
+```ts {wrap wrap-indent=4}
 const authors = book.authors.map(author => author.name.trim()).filter(Boolean)
 ```
 ~~~
 
-Use `.use(rendererFence, { wrapIndent: 2 })` to set a default. A block can override it, including `{wrap wrap-indent=0}` to turn it off. Use non-negative whole numbers. Invalid values fall back to the default.
+Use `.use(rendererFence, { wrapIndent: 4 })` to set a default. A block can override it, including `{wrap wrap-indent=0}` to turn it off. Use non-negative whole numbers. Invalid values fall back to the default. [Compare the fence setting](example/index.html?case=wrap&v=1) with [the global default](example/index.html?case=wrap&v=4).
 
 Indentation applies when `wrap` is enabled or a line-note layout wraps code automatically. It does not enable wrapping by itself. Browsers with `text-indent: hanging each-line` support keep the original indentation after hard line breaks. The built-in styles cap the added indent at 25% of the available width. The copied code and highlight offsets stay unchanged.
 
@@ -341,7 +342,7 @@ Link labels and range counts use Japanese for `env.locale` values such as `ja` o
 
 #### Layout
 
-The preset uses a numbered list below the code in narrow columns, for overlapping numeric ranges and when you specify `{notes=below}` on the code fence. Add `wrap` to wrap long code in the list layout. Select a number to follow the note or return to the code.
+The preset uses a numbered list below the code in narrow columns, for overlapping numeric ranges and when you specify `{notes=below}` on the code fence. Add `wrap` to wrap long code in the list layout. Select a number to follow the note or return to the code. For a range, the marker beside the first line extends to the last line in the list layout. The wide layout uses a bracket on the right. Add `em-lines` only when you also want an independent emphasis rule beside the code.
 
 Notes can appear on the right when the block is at least `42.5em` wide and the browser supports container queries, row subgrids and [typed `attr()`](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Values/attr). The threshold follows the local base size, from 680px at 16px to 765px at 18px. The leader starts after the last wrapped character and turns up to the start of a multiline note. Each range has its own bracket. A summary stays beside the code and its numbered link points to the full explanation below.
 
@@ -442,7 +443,7 @@ For detailed API-mode styling, runtime, role-mode, and payload guidance, see [Cu
 
 API mode renders escaped code text and emits payload ranges. The smaller DOM can help interactive pages. Compare the compressed HTML including the payload against markup on your own samples. Repeated markup can compress particularly well. For CSS-managed Shiki roles that only set text color, try `shikiRoleSkipWhitespace: true` to reduce the number of ranges. Keep the default when standalone spaces and tabs need their own decorations. Call the runtime in the browser to apply syntax colors and comment marks.
 
-With `em-lines`, markup and hybrid API output both wrap each merged group of lines in `.pre-lines-emphasis`. The preset draws a rule in the leading margin, even before the runtime runs. Regenerate existing API HTML when upgrading the preset CSS to get this wrapper.
+With `em-lines`, markup and hybrid API output both wrap each merged group of lines in `.pre-lines-emphasis`. The preset marks the divider between line numbers and code, including wrapped rows. Without line numbers, it draws a rule in the leading margin. Both work before the API runtime runs. Regenerate existing API HTML when upgrading the preset CSS to get this wrapper.
 
 With numbering or line notes, each `.pre-line` includes its own original line break. Regenerate stored HTML to preserve blank lines during browser selection. For a copy button, use `code.textContent` or `samp.textContent`. The layout can add extra breaks to `innerText`.
 
@@ -509,15 +510,15 @@ Choose one stylesheet. The three color themes share the Shiki theme name `rf-col
 
 The color preset covers fenced code blocks, `samp`, line-number/line-notes layout, other line features, highlight.js markup classes, Shiki role-mode API scopes, and highlight.js API scopes. It does not style inline Markdown code.
 
-With `omitInlineStyles: true`, the preset starts the counter at 1. Custom starts and resets use explicit `data-pre-line-label` values on numbered lines. This adds some HTML but keeps the numbers correct even on browsers that only support string-valued `attr()`. Override `--line-number-width`, `--line-number-gap`, `--line-number-rule-gap`, `--line-number-color`, and `--line-number-rule-color` after importing the structural or preset CSS.
+With `omitInlineStyles: true`, the preset starts the counter at 1. Custom starts and resets use explicit `data-pre-line-label` values on numbered lines. This adds some HTML but keeps the numbers correct even on browsers that only support string-valued `attr()`. The preset reserves two digits beside note markers and `2em` in ordinary blocks. Wider line numbers get a `data-pre-line-digits` count on `pre`, accounting for skipped rows and resets. Browsers without typed `attr()` reserve four digits for these wider labels. For a custom gutter, override `--line-number-width`, `--line-number-gap`, `--line-number-rule-gap`, `--line-number-color`, and `--line-number-rule-color` after importing the structural or preset CSS.
 
-For one-color output use Markup with the monochrome stylesheet and, for Shiki, the `rfMonochromeShikiTheme` object.
+For monochrome Markup, choose `rf-monochrome.css` (墨一色) for one ink or `rf-monochrome-usuzumi.css` (薄墨) for softer comments on screen. Load just one stylesheet. Both use `rfMonochromeShikiTheme` with Shiki, and both keep terminal output and print in one ink.
 
 ```css
-@import "@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome.css";
+@import "@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome-usuzumi.css";
 ```
 
-Apply `data-rf-background="gray"` or `data-rf-background="plain"` to a container around the rendered Markdown to change the background. Color themes accept `data-rf-palette="syu"`, `"kohaku"` or `"ruri"` on the same container. Monochrome accepts `data-rf-comments="muted"` to soften comments on screen while keeping print in one ink.
+Apply `data-rf-background="gray"` or `data-rf-background="plain"` to a container around the rendered Markdown to change the background. Color themes accept `data-rf-palette="syu"`, `"kohaku"` or `"ruri"` on the same container. The two monochrome presets need no HTML attributes. For a local override, use `data-rf-comments="ink"` or `data-rf-comments="muted"`. [Compare both presets](example/monochrome-highlight-compare.html?sample=comments&palette=usuzumi).
 
 **Migrating from rf-basic** — The old entries have been removed. Replace `theme/rf-basic.css` with one of the three color stylesheets. Update JavaScript imports and split CSS paths from `theme/rf-basic` to `theme/rf-color`. Rename `rfBasic…` exports to `rfColor…` and `createRfBasic…` to `createRfColor…`. Register `rfColorShikiTheme` and use `rfColorShikiThemeName` when rendering. Regenerate stored examples that reference the old theme.
 

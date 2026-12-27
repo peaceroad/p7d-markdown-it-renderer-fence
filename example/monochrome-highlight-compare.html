@@ -5,7 +5,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>モノクロ · Renderer Fence</title>
-  <link rel="stylesheet" href="../theme/rf-monochrome/index.css">
+  <link rel="stylesheet" id="mono" href="../theme/rf-monochrome/index.css">
+  <link rel="stylesheet" id="usuzumi" href="../theme/rf-monochrome-usuzumi.css" media="not all">
   <link rel="stylesheet" href="./appearance.css" media="screen">
   <link rel="stylesheet" href="./comparison-nav.css">
   <link rel="stylesheet" href="./palettes.css">
@@ -38,6 +39,7 @@
 <option value="html">HTML</option>
 <option value="json">JSON</option>
 <option value="yaml">YAML</option>
+<option value="go">Go</option>
 <option value="rust">Rust</option>
 <option value="java">Java</option>
 <option value="css">CSS</option>
@@ -81,9 +83,9 @@
         <button id="gray" value="gray">薄いグレー</button><button value="standard">標準</button><button value="plain" id="pure">白</button>
       </div>
     </div>
-    <div class="field">コメントの濃さ
-      <div class="switch" id="comments" role="group" aria-label="コメントの濃さ">
-        <button value="ink">一色</button><button value="muted">淡く</button>
+    <div class="field">テーマ
+      <div class="switch" id="palette" role="group" aria-label="モノクロのテーマ">
+        <button value="mono">墨一色</button><button value="usuzumi">薄墨</button>
       </div>
     </div>
     <a id="explore" href="./index.html?case=reading">長いコードで見る<span aria-hidden="true"> ↗</span></a>
@@ -99,11 +101,12 @@
       <div class="pair"></div>
     </section>
   </div>
-  <p class="hint">宣言やキーと、値や記号の太さを見比べてください。コメントは周囲の言語指定に従い、日本語のページでは正体、英語のページでは斜体になります。端末の入出力は通常の太さにそろえます。</p>
+  <p class="hint">「墨一色」はコードとコメントを同じ濃さで表示します。「薄墨」は画面でコメントだけを淡くします。印刷と端末出力はどちらも一色です。</p>
   <details>
     <summary>ページでの使い方</summary>
-    <p>Markup で使います。Shiki のテーマ名は <code>rf-monochrome</code> です。コメントを淡くしても、印刷時は一色に戻ります。</p>
-    <pre><code>@import "@peaceroad/markdown-it-renderer-fence/theme/rf-monochrome.css";</code></pre>
+    <p>Markup で次の CSS を1つ読み込みます。どちらも Shiki のテーマ名は <code>rf-monochrome</code> です。</p>
+    <pre><code id="preset"></code></pre>
+    <p>ページの一部だけ変える場合は、囲む要素に <code>data-rf-comments="muted"</code>（薄墨）か <code>data-rf-comments="ink"</code>（墨一色）を指定します。</p>
     <p id="surface"></p>
     <pre><code id="usage"></code></pre>
   </details>
@@ -196,6 +199,20 @@
 <span class="line"><span style="color:currentColor;font-weight:bold">books</span><span style="color:currentColor">:</span></span>
 <span class="line"><span style="color:currentColor">  - { </span><span style="color:currentColor;font-weight:bold">pages</span><span style="color:currentColor">: 120, </span><span style="color:currentColor;font-weight:bold">draft</span><span style="color:currentColor">: false }</span></span>
 <span class="line"><span style="color:currentColor">  - { </span><span style="color:currentColor;font-weight:bold">pages</span><span style="color:currentColor">: 284, </span><span style="color:currentColor;font-weight:bold">draft</span><span style="color:currentColor">: true }</span></span>
+<span class="line"></span></code></pre></template>
+<template id="go-hljs"><pre><code class="language-go"><span class="hljs-function"><span class="hljs-keyword">func</span> <span class="hljs-title">firstTitle</span><span class="hljs-params">(titles []<span class="hljs-type">string</span>)</span></span> <span class="hljs-type">string</span> {
+  <span class="hljs-keyword">if</span> <span class="hljs-built_in">len</span>(titles) == <span class="hljs-number">0</span> {
+    <span class="hljs-keyword">return</span> <span class="hljs-string">&quot;Untitled&quot;</span>
+  }
+  <span class="hljs-keyword">return</span> titles[<span class="hljs-number">0</span>]
+}
+</code></pre></template>
+<template id="go-shiki"><pre class="shiki rf-monochrome" style="background-color:var(--rf-monochrome-bg, transparent);color:currentColor" tabindex="0"><code class="language-go"><span class="line"><span style="color:currentColor;font-weight:bold">func</span><span style="color:currentColor"> firstTitle(titles []</span><span style="color:currentColor;font-weight:bold">string</span><span style="color:currentColor">) </span><span style="color:currentColor;font-weight:bold">string</span><span style="color:currentColor"> {</span></span>
+<span class="line"><span style="color:currentColor;font-weight:bold">  if</span><span style="color:currentColor"> len(titles) == 0 {</span></span>
+<span class="line"><span style="color:currentColor;font-weight:bold">    return</span><span style="color:currentColor"> "Untitled"</span></span>
+<span class="line"><span style="color:currentColor">  }</span></span>
+<span class="line"><span style="color:currentColor;font-weight:bold">  return</span><span style="color:currentColor"> titles[0]</span></span>
+<span class="line"><span style="color:currentColor">}</span></span>
 <span class="line"></span></code></pre></template>
 <template id="rust-hljs"><pre><code class="language-rust"><span class="hljs-keyword">pub</span> <span class="hljs-keyword">fn</span> <span class="hljs-title function_">first_title</span>(books: &amp;[Book]) <span class="hljs-punctuation">-&gt;</span> <span class="hljs-type">Option</span>&lt;&amp;<span class="hljs-type">str</span>&gt; {
     books.<span class="hljs-title function_ invoke__">first</span>().<span class="hljs-title function_ invoke__">map</span>(|b| b.title.<span class="hljs-title function_ invoke__">as_str</span>())

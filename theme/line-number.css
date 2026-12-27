@@ -1,11 +1,22 @@
 /*! Renderer Fence line-number layout | MIT License */
 
 :root {
-  --line-number-width: 2em;
+  --_line-number-default: 2em;
   --line-number-gap: 0.5em;
   --line-number-rule-gap: 0.25em;
   --line-number-color: var(--rf-line-number-fg, #666);
   --line-number-rule-color: var(--rf-line-number-rule, #ccc);
+}
+
+/* Only wider counters carry a digit count. Keep a fallback for older engines. */
+pre[data-pre-line-digits] {
+  --_line-number-default: 4ch;
+}
+
+@supports (width: attr(data-pre-line-digits ch)) {
+  pre[data-pre-line-digits] {
+    --_line-number-default: attr(data-pre-line-digits ch);
+  }
 }
 
 pre :is(code, samp)[data-pre-start] .pre-line {
@@ -20,11 +31,13 @@ pre [data-pre-start]:not([data-pre-line-numbers="false"]) {
 }
 
 pre [data-pre-start]:not([data-pre-line-numbers="false"]) .pre-line {
-  padding-inline-start: calc(var(--line-number-width) + var(--line-number-rule-gap) + var(--line-number-gap));
+  --_number-width: var(--line-number-width, var(--_line-number-default));
+  --_number-rule-position: calc(var(--_number-width) + var(--line-number-rule-gap));
+  padding-inline-start: calc(var(--_number-rule-position) + var(--line-number-gap));
   background-image: linear-gradient(var(--line-number-rule-color), var(--line-number-rule-color));
   background-repeat: no-repeat;
   background-size: 1px 100%;
-  background-position: calc(var(--line-number-width) + var(--line-number-rule-gap)) 0;
+  background-position: var(--_number-rule-position) 0;
 }
 
 /* A forwarded start can survive even when the renderer emits no line wrappers. */
@@ -46,7 +59,8 @@ pre [data-pre-start]:not([data-pre-line-numbers="false"]) .pre-line::before {
   position: absolute;
   inset-inline-start: 0;
   top: 0;
-  width: var(--line-number-width);
+  width: var(--_number-width);
+  white-space: nowrap;
   padding-inline-end: var(--line-number-rule-gap);
   color: var(--line-number-color);
   text-align: right;
